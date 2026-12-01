@@ -398,6 +398,18 @@ local function registerHire(order,p,building,fresh,prepared)
  if not ok or not ready then reportHireWait(pid,ok and why or ready) end
  return {pid=pid,pending=true}
 end
+function M.bindChief(s,bb)
+ local h=chiefs[s.key]
+ local chief=Live.call(h,'getCharacter')
+ if sid(chief)~='7310-KenshiShop.mod' or Live.call(chief,'isDead')~=false then return false end
+ local package=Live.call(bb,'getCurrentPackage')
+ local targetID=id(chief)
+ if not package or not targetID then return false end
+ if Live.call(field(package,'missionTarget'),'toString')==targetID then return true,false end
+ local written=pcall(function() package.missionTarget=h end)
+ local ready=written and Live.call(field(package,'missionTarget'),'toString')==targetID
+ return ready,ready
+end
 function M.hiredDuty(s,ms)
  if not Store.ready() or not attached[s.pid] or not s.work or not s.work.done then return end
  local row=Store.get().patrols[s.pid]
@@ -411,16 +423,12 @@ function M.hiredDuty(s,ms)
   return
  end
  if s.cfg.role=='dog' then
-  local h=chiefs[s.key]
-  local chief=Live.call(h,'getCharacter')
-  if sid(chief)~='7310-KenshiShop.mod' or Live.call(chief,'isDead')~=false then return end
-  local package=Live.call(Live.call(ms[1].char,'getBlackboard'),'getCurrentPackage')
-  if not package then return end
-  local targetID=id(chief)
-  if not targetID then return end
-  if Live.call(field(package,'missionTarget'),'toString')~=targetID then
-   local written=pcall(function() package.missionTarget=h end)
-   if not written or Live.call(field(package,'missionTarget'),'toString')~=targetID then return end
+  local c=ms[1].char
+  local ready,changed=M.bindChief(s,Live.call(c,'getBlackboard'))
+  if not ready then return end
+  if changed then
+   Live.call(field(Live.call(c,'getAI'),'resultsCache'),'resetAllCaches')
+   Live.call(Live.call(c,'getOrdersReciever'),'setNeedGOAP')
   end
   if order and order.status=='pending' then
    order.status='complete'
@@ -691,6 +699,8 @@ local function hire(ctx,nonce,kind)
   if kind=='cat' and not order.pid then
    report('MARS_ALLOCATION_PENDING',reason)
    notify('Оплата получена. Проверяю, появился ли Марс. Повторно платить не нужно.',kind)
+  elseif kind=='cat' and not attached[order.pid] then
+   notify('Марс нанят. Его отправка в бар ещё готовится.',kind)
   else
    local message=({cat='Марс уже на пути в бар.',dog='Бим оплачен. Ждём его у башни.'})[kind]
    notify(message or 'Отряд оплачен. Ожидается назначение задач.',kind)

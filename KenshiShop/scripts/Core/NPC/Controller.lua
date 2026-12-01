@@ -23,6 +23,8 @@ local AUDIT_MINUTES=10
 local TELEPORT_WAIT_MINUTES=2
 local GATE_VERIFY_MINUTES=0.25
 local MAX_ORDERS=3
+local function serviceDelivery(s)return s.cfg.pet or s.cfg.role=='undertaker'end
+local function orderTest(s)return serviceDelivery(s) and 3 or ORDER_TEST_MINUTES end
 local function emit(s,event,details,key)
  key=key or event
  if s.once[key] then return end
@@ -75,12 +77,10 @@ local function invalidateRoster(s,reason)
  emit(s,'ROSTER_CHANGED','reason='..tostring(reason)..' survivor_setup_preserved=true',
   'roster_'..tostring(s.rosterFingerprint)..'_'..tostring(reason))
 end
--- Alpha.74 BAR GUARDS ONLY: large interiors extend beyond the 26-unit
--- building-center radius. The engine's RootObject.isInsideBuilding is a
--- native hand pointing at the ACTUAL containing building. Compare its stable
--- handle to the bar being delivered to; never count a neighbouring building.
-local function barGuardInside(s,c)
- if s.cfg.shop~='bar' or s.cfg.role~='guard' then return false end
+-- A native building handle confirms arrival inside the assigned bar or tower
+-- even when the NPC is farther from the exterior approach than the radius.
+local function insideDeliveryBuilding(s,c)
+ if not s.cfg.pet and (s.cfg.shop~='bar' or s.cfg.role~='guard') then return false end
  local ok,handle=pcall(function()return c.isInsideBuilding end)
  if not ok or not handle or Live.call(handle,'isNull')==true then return false end
  local identity=Live.call(handle,'toString')
@@ -88,22 +88,31 @@ local function barGuardInside(s,c)
 end
 local function atDeliveryTarget(s,rec)
  return rec and (rec.distance<=radius(s)
-  or (s.cfg.shop=='bar' and s.cfg.role=='guard' and rec.nativeInsideBar==true))
+  or rec.nativeInside==true)
 end
 local function snapshot(s,ms,b,arrivalRadius)
  local target=Live.call(b,'getPosition')
  if not T.valid(target) then return nil,'BUILDING_POSITION_INVALID' end
+ if serviceDelivery(s) then
+  if not s.approach then
+   local from=Live.call(ms[1].char,'getPosition')
+   local approach=T.valid(from) and T.serviceApproach(b,getGameWorld(),from)
+   if not approach then return nil,'SERVICE_APPROACH_UNAVAILABLE' end
+   s.approach=Live.copy(approach)
+  end
+  target=s.approach
+ end
  local snap,near={},0
  for _,m in ipairs(ms)do
   local p=Live.call(m.char,'getPosition')
   if not T.valid(p) then return nil,'POSITION_INVALID '..m.key end
   local d=T.distance2D(p,target)
-  local isInside=barGuardInside(s,m.char)
-  local rec={pos=Live.copy(p),distance=d,char=m.char,nativeInsideBar=isInside}
+  local isInside=insideDeliveryBuilding(s,m.char)
+  local rec={pos=Live.copy(p),distance=d,char=m.char,nativeInside=isInside}
   snap[m.key]=rec
   if atDeliveryTarget(s,rec) then
    near=near+1
-   if isInside and d>(arrivalRadius or ARRIVAL_RADIUS) then
+   if isInside and not s.cfg.pet and d>(arrivalRadius or ARRIVAL_RADIUS) then
     emit(s,'BAR_GUARD_INTERIOR_VERIFIED','member='..m.key..' via=native_isInsideBuilding handle='..s.key
       ..' center_distance='..string.format('%.1f',d)..' counted_for_arrival=true',
       'bar_inside_'..m.key)
@@ -128,7 +137,7 @@ local function dispatch(s,rec,reason,last)
   return false
  end
  if last then o.gateTry=o.gateTry+1 else o.tries=o.tries+1 end
- o.mode='await';o.testAt=s.now+ORDER_TEST_MINUTES;o.previous=rec
+ o.mode='await';o.testAt=s.now+orderTest(s);o.previous=rec
  emit(s,'ORDER','member='..rec.id..' attempt='..(last and 'POST_GATE' or tostring(o.tries))..' reason='..reason..' target='..T.fmt(s.target),rec.id..'_order_'..o.tries..'_'..o.gateTry)
  return true
 end
@@ -171,7 +180,7 @@ local function beginOrders(s,ms,snap,reason,eligible)
   end
  end
  if count==0 then s.phase='DELIVERY_PAUSED';s.nextCheck=s.now+AUDIT_MINUTES
- else s.nextCheck=s.now+ORDER_TEST_MINUTES end
+ else s.nextCheck=s.now+orderTest(s) end
 end
 local function fallbackGate(s,ms,ap,snap)
  local candidates,all={},true
@@ -230,7 +239,7 @@ local function verifyGate(s,snap)
   end
  end
  if done==0 then return fatal(s,'GATE_TELEPORT_NOT_VERIFIED') end
- s.phase='DELIVER';s.nextCheck=s.now+ORDER_TEST_MINUTES
+ s.phase='DELIVER';s.nextCheck=s.now+orderTest(s)
 end
 local function deliveryStep(s,ms,ap,snap)
  if s.phase=='VERIFY_GATE' then return verifyGate(s,snap) end
@@ -248,6 +257,11 @@ local function deliveryStep(s,ms,ap,snap)
    end
   end
   if count>0 then
+   if serviceDelivery(s) and not s.approachRetried then
+    s.approachRetried=true;s.approach=nil;s.phase='RETRY_APPROACH';s.nextCheck=s.now+5
+    emit(s,'APPROACH_RETRY','one navigation refresh after stalled delivery')
+    return
+   end
    local ok,reason=fallbackGate(s,ms,ap,snap)
    if not ok then fatal(s,reason) end
    return
@@ -296,11 +310,11 @@ local function deliveryStep(s,ms,ap,snap)
    if o.mode=='failed' then failed=true end
   end
   if failed then fatal(s,'NO_MOVEMENT_AFTER_LAST_TEST')
-  elseif active then s.nextCheck=s.now+ORDER_TEST_MINUTES
+  elseif active then s.nextCheck=s.now+orderTest(s)
   else
    s.phase='MOVING';s.nextCheck=s.now+AUDIT_MINUTES
   end
- else s.nextCheck=s.now+ORDER_TEST_MINUTES end
+ else s.nextCheck=s.now+orderTest(s) end
 end
 local function loadProbe(s,ms,snap)
  local safe=Live.safeToOrder(ms)
@@ -365,7 +379,7 @@ local function audit(s,ms,snap)
   if anyFailed then return fatal(s,'MOVEMENT_STOPPED_AFTER_GATE') end
   if anyExhausted then
    s.phase='WAIT_TELEPORT';s.teleDue=s.now+TELEPORT_WAIT_MINUTES;s.nextCheck=s.teleDue
-  elseif anyAwait then s.phase='DELIVER';s.nextCheck=s.now+ORDER_TEST_MINUTES
+  elseif anyAwait then s.phase='DELIVER';s.nextCheck=s.now+orderTest(s)
   else s.nextCheck=s.now+AUDIT_MINUTES end
   return
  end
@@ -401,7 +415,7 @@ function M.new(cfg)
    -- version stopped monitoring four stores and lost unfinished delivery.
    s.previousClock=now;s.nextCheck=0;s.phase=cfg.serviceHired and 'WAIT_ACTIVE' or 'WAIT_SAVED'
    s.saved=true;s.platoon=nil;s.orders={};s.baseline=nil;s.work=nil;s.catalog=nil;s.duty=nil;s.nextSupplyCheck=nil;s.supplyResetAt=nil;s.supplyFailures=nil
-   s.teleDue=nil
+   s.teleDue=nil;s.approach=nil;s.approachRetried=nil;s.approachChecks=nil
    emit(s,'CLOCK_RESET_RECOVER','game_clock_decreased; read_only_saved_squad_lookup; no_new_spawn','clock_reset_recover_'..s.frames)
    return
   end
@@ -477,7 +491,14 @@ function M.new(cfg)
    return
   end
   local snap,why=snapshot(s,ms,b,radius(s))
-  if not snap then s.nextCheck=now+AUDIT_MINUTES;emit(s,'SCAN_FAIL',why,'scan_'..why);return end
+  if not snap then
+   if why=='SERVICE_APPROACH_UNAVAILABLE' then
+    s.approachChecks=(s.approachChecks or 0)+1
+    if s.approachChecks>=3 then return fatal(s,why)end
+   end
+   s.nextCheck=now+AUDIT_MINUTES;emit(s,'SCAN_FAIL',why,'scan_'..why);return
+  end
+  s.approachChecks=nil
   s.near=snap.near;s.counted=#ms;s.target=snap.target
   if s.phase=='WAIT_ACTIVE' then
    local newSetup=not s.saved and not s.setupDone
@@ -514,6 +535,7 @@ function M.new(cfg)
    return arrived(s,ms,b)
   end
   if s.phase=='LOAD_PROBE' then return loadProbe(s,ms,snap) end
+  if s.phase=='RETRY_APPROACH' then return beginOrders(s,ms,snap,'service_approach_retry')end
   if s.phase=='DELIVER' or s.phase=='WAIT_TELEPORT' or s.phase=='VERIFY_GATE' then
    return deliveryStep(s,ms,ap,snap)
   end

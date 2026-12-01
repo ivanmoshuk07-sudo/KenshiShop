@@ -15,6 +15,7 @@ from build_beta8_4 import DESCRIPTION, DUTY_NAME, REPLACED_GOALS, update
 from build_beta8_8 import ASK, DOG, DUTY as DOG_DUTY, FOLLOW, NO, OFFER, RACE, SQUAD as DOG_SQUAD, YES
 import build_beta8_9 as mars
 import build_beta8_11 as passive_mars
+import build_beta8_12 as bim
 
 
 def main():
@@ -25,13 +26,23 @@ def main():
         source.flush()
         baseline = km.ler(source.name)
 
-    previous = subprocess.check_output(['git', 'show', f'v1.0-beta.8.10:{path}'], cwd=ROOT)
+    previous = subprocess.check_output(['git', 'show', f'v1.0-beta.8.11:{path}'], cwd=ROOT)
     with tempfile.NamedTemporaryFile() as source:
         source.write(previous)
         source.flush()
-        assert km.serializar(passive_mars.update(km.ler(source.name))) == (ROOT / path).read_bytes()
+        assert km.serializar(bim.update(km.ler(source.name))) == (ROOT / path).read_bytes()
+        updated = km.ler(source.name)
 
-    updated = km.ler(ROOT / path)
+    current = {r['strid']: r for r in km.ler(ROOT / path)['records']}
+    checks = ((FOLLOW, 44, 2), (bim.PATROL, 36, 2), (bim.SCAVENGE, 230, 1))
+    for task, enum, priority in checks:
+        fields = dict(current[sid(task)]['long'])
+        assert fields[b'enum'] == enum and fields[b'classification'] == priority
+    goals = dict(current[sid(DOG_DUTY)]['extra'])[b'Leader AI Goals']
+    assert current[sid(DOG_DUTY)]['name'] == bim.DUTY_NAME
+    assert [(start, end) for ref, start, end, _ in goals if ref == sid(bim.PATROL)] == [(0, 6), (23, 24)]
+    race_goals = [ref[0] for ref in dict(current[sid(RACE)]['extra'])[b'AI Goals']]
+    assert sid(bim.SCAVENGE) in race_goals and bim.SCAVENGE_VANILLA not in race_goals
     by_id = {r['strid']: r for r in updated['records']}
     assert updated['unknown'] == 11900
     race = by_id[sid(mars.RACE)]

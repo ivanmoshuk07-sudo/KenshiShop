@@ -14,6 +14,7 @@ function M.isWorkingPackage(cfg,name)
  if cfg.role=='patrol' and cfg.restPlace=='tower' and name=='KSB2 Indoor guards' then return true end
  if cfg.role=='undertaker' and name=='KS Undertaker duty' then return true end
  if cfg.role=='cat' and name=='KS Mars bar and town' then return true end
+ if cfg.role=='dog' and name=='KS Bim town watch' then return true end
  local _,label=M.package(cfg)
  if not label then return false end
  for _,version in ipairs({'KSB2','KS90','KS87','KS86','KS85','KS84','KS83','KS82'})do
@@ -28,7 +29,7 @@ function M.package(cfg)
  elseif cfg.role=='guard' then return '10002-KenshiShop.mod','KSB2 Indoor guards'
  elseif cfg.role=='chief' then return '10003-KenshiShop.mod','KSB2 Police chief'
  elseif cfg.role=='undertaker' then return '11602-KenshiShop.mod','KS Undertaker service'
- elseif cfg.role=='dog' then return '11703-KenshiShop.mod','KS Bim town watch'
+ elseif cfg.role=='dog' then return '11703-KenshiShop.mod','KS Bim chief and town'
  elseif cfg.role=='cat' then return '11803-KenshiShop.mod','KS Mars passive bar and town'
  elseif cfg.role=='patrol' then
   if cfg.patrolNight then return '11001-KenshiShop.mod','KSB3 Hired night patrol' end
@@ -43,6 +44,13 @@ local function fail(s,r,why)
  return false
 end
 function M.ensurePassive(c)
+ local stats=Live.call(c,'getStats')
+ local flag=Origin.field(stats,'passiveCombatMode')
+ if type(flag)=='boolean' then
+  if flag then return true end
+  local ok=pcall(function()stats.passiveCombatMode=true end)
+  return ok and Origin.field(stats,'passiveCombatMode')==true
+ end
  local orders=MessageForB and MessageForB.StandingOrder
  local passive=orders and orders.M_SET_ORDER_PASSIVE or 13
  if Live.call(c,'getStandingOrder',passive)==true then return true end
@@ -163,11 +171,17 @@ function M.ensure(s,ms)
  if r.installed then r.missionDrifts=(r.missionDrifts or 0)+1 end
  local bound,why=Service.bind(s,bb)
  if not bound then return fail(s,r,'SERVICE_ASSIGN '..tostring(why)) end
+ if s.cfg.role=='dog' then
+  local services=rawget(_G,'KenshiShopPoliceServices')
+  if services and services.bindChief then services.bindChief(s,bb)end
+ end
  local awake,err=Activate.ensure(r,ms)
  if not awake then return fail(s,r,'NATIVE_ACTIVATION '..tostring(err)) end
  r.done=true;r.installed=true
  local priorities=s.cfg.role=='undertaker' and 'urgent=3 furnace_job=native'
-  or (s.cfg.role=='cat' and 'passive=true' or 'urgent=3 rescue=2 work=1')
+  or (s.cfg.role=='cat' and 'passive=true')
+  or (s.cfg.role=='dog' and 'urgent=3 work=2')
+  or 'urgent=3 rescue=2 work=1'
  say(s,'READY','package='..id..' label='..label..' service='..tostring(Origin.id(s.building:getTown()))..' '..priorities..' gameplay=UNVERIFIED')
  return true
 end

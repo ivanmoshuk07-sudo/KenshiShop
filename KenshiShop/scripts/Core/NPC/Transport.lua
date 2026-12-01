@@ -18,9 +18,30 @@ local function outside(town,pos)
  return ok and not within
 end
 local function navsafe(world,p)
- if not world.navmesh then return false end
+ if not world or not world.navmesh then return false end
  local ok,yes=pcall(world.navmesh.getPositionValid,world.navmesh,p)
  return ok and yes==true
+end
+-- Use the entrance or the exterior interaction marker. A model's origin
+-- can be on the other side of a wall or under the furnace collision.
+function M.serviceApproach(building,world,from)
+ local center=Origin.call(building,'getPosition')
+ if not M.valid(center) then return nil end
+ local door=Origin.call(building,'getDoor')
+ for _,point in ipairs({
+  Origin.call(door,'getDoorPosOutside') or false,
+  Origin.call(building,'getPositionMarker',from) or false,
+  center,
+ })do
+  if M.valid(point) and M.distance2D(point,center)<=170 and navsafe(world,point) then return point end
+ end
+ for _,distance in ipairs({35,65})do
+  for i=0,7 do
+   local a=i*math.pi/4
+   local point={x=center.x+distance*math.cos(a),y=center.y,z=center.z+distance*math.sin(a)}
+   if navsafe(world,point) then return point end
+  end
+ end
 end
 function M.selectOutside(building,world)
  local town=assert(building:getTown(),'TOWN_MISSING')
@@ -76,7 +97,7 @@ function M.preflight(building,config)
 end
 function M.spawn(p,building,config,beforeHome)
  MemberIndex.reset()
- local outsideOnly=config.pet or (config.shop=='police' and config.role=='patrol')
+ local outsideOnly=config.pet or config.role=='undertaker' or (config.shop=='police' and config.role=='patrol')
  local home=building
  if outsideOnly then home=nil end
  local target=building:getHandle()
@@ -107,7 +128,7 @@ function M.spawn(p,building,config,beforeHome)
    owns:setHomeBuilding(target,kind)
    assert(Origin.handleID(owns._homeBuilding)==Origin.handleID(target),'PATROL_HOME_LOADING')
   end)
-  if not ok then Log.console('NPC_PATROL_HOME_PENDING '..tostring(why)) end
+  if not ok then Log.console('NPC_OUTSIDE_HOME_PENDING role='..config.role..' '..tostring(why))end
  end
  return platoon,prepared
 end

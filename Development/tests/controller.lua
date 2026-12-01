@@ -155,4 +155,31 @@ test('a protected new squad member resumes delivery when safe without stopping i
  assert(spawns==beforeSpawns+1 and moves==beforeMoves+2)
  d.resetSession();assert(next(frames)==nil)
 end)
+test('a newly summoned undertaker can recover a stalled approach without loading the save',function()
+ local building,p=home('new-furnace','undertaker')
+ table.remove(p.members)
+ local member=p.members[1].char
+ local x,approaches,orders=300,0,{}
+ function member:getPosition()return {x=x,y=0,z=0}end
+ function member:setDestination(p) orders[#orders+1]=p.x end
+ local transport=package.loaded['Core.NPC.Transport']
+ transport.serviceApproach=function()
+  approaches=approaches+1
+  return {x=approaches==1 and 60 or 90,y=0,z=0}
+ end
+ transport.safeGatePoint=function()error('gate fallback must wait for one checked approach retry')end
+ transport.spawn=function()spawns=spawns+1;return p end
+ package.loaded['Core.NPC.LiveState'].halted=function()return false end
+ local d=Controller.new({shop='crematorium',role='undertaker',template='11601-KenshiShop.mod',faction='400-KenshiShop.mod',count=1})
+ local beforeSpawns=spawns
+ assert(d.start(building))
+ run(0);assert(#orders==1 and orders[1]==60)
+ run(1);assert(#orders==1,'give a fresh NPC time to start moving')
+ run(2);run(3);run(3);run(2)
+ assert(#orders==3 and approaches==1)
+ run(5);assert(#orders==4 and orders[4]==90 and approaches==2)
+ x=90;run(3);delivered(d,building)
+ assert(spawns==beforeSpawns+1 and #orders==4 and approaches==2)
+ d.resetSession()
+end)
 print('Controller integration checks: '..total)

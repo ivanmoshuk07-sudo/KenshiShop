@@ -188,6 +188,51 @@ test('Mars passive order is verified and applied only when needed',function()
  order=false;c.setStandingOrder=function()end
  assert(not Work.ensurePassive(c))
 end)
+test('autonomous Mars uses the engine passive flag even when the order API returns false',function()
+ local writes=0
+ local flag=setmetatable({},{
+  __index=function(_,key)assert(key=='passiveCombatMode');return writes>0 end,
+  __newindex=function(_,key,value)assert(key=='passiveCombatMode' and value==true);writes=writes+1 end,
+ })
+ local c={
+  getStats=function()return flag end,
+  getStandingOrder=function()return false end,
+  setStandingOrder=function()error('must use the autonomous actor flag')end,
+ }
+ assert(Work.ensurePassive(c) and Work.ensurePassive(c) and writes==1)
+end)
+test('delivery uses the native entrance and validates the point before accepting it',function()
+ fixture(origin)
+ local door={x=50,y=1,z=5}
+ local marker={x=0,y=1,z=35}
+ local b=state.building
+ b.getDoor=function()return {getDoorPosOutside=function()return door end}end
+ b.getPositionMarker=function(_,point)assert(point.x==300);return marker end
+ local world={navmesh={getPositionValid=function(_,point)return point==door or point==marker end}}
+ assert(Transport.serviceApproach(b,world,{x=300,y=0,z=0})==door)
+ world.navmesh.getPositionValid=function(_,point)return point==marker end
+ assert(Transport.serviceApproach(b,world,{x=300,y=0,z=0})==marker)
+ world.navmesh.getPositionValid=function()return false end
+ assert(not Transport.serviceApproach(b,world,{x=300,y=0,z=0}))
+end)
+test('Joe uses the same outside allocation and post-spawn home as hired pets',function()
+ fixture(origin)
+ local cfg=require('Core.Police.Services.Config').copy('11601-KenshiShop.mod')
+ local spawn={x=250,y=0,z=50}
+ local allocated=false
+ local p={getOwnerships=function()return owns end}
+ owns.setHomeBuilding=function(self,target,kind)
+  assert(allocated and kind==1)
+  self._homeBuilding=target
+ end
+ local world={theFactory={createRandomSquad=function(_,_,position,_,count,home)
+  assert(position==spawn and count==1 and home==nil)
+  allocated=true;return p
+ end}}
+ local plan={world=world,origin=origin,town=service,faction=npc,spawn=spawn,template={}}
+ assert(Transport.spawn(plan,state.building,cfg)==p)
+ assert(allocated and O.handleID(owns._homeBuilding)=='building')
+end)
 test('saved Mars keeps his home and switches once to passive duty',function()
  fixture(origin)
  state.cfg=require('Core.Police.Services.Config').copy('11802-KenshiShop.mod')
@@ -208,6 +253,29 @@ test('saved Mars keeps his home and switches once to passive duty',function()
  assert(order==true and Work.isWorkingPackage(state.cfg,bb.name) and Service.verify(state,bb))
  assert(replacements==1 and wakes==1 and owns._homeTown==origin)
  assert(O.handleID(owns._homeBuilding)=='building')
+end)
+test('saved Bim binds the chief before activating the new watch package',function()
+ fixture(origin)
+ state.cfg=require('Core.Police.Services.Config').copy('11702-KenshiShop.mod')
+ table.remove(ms,2)
+ bb.name='KS Bim town watch'
+ local bound=0
+ KenshiShopPoliceServices={bindChief=function(s,blackboard)
+  assert(s==state and blackboard==bb and Service.verify(s,bb) and wakes==0)
+  assert(blackboard.name=='KS Bim chief and town')
+  bound=bound+1
+ end}
+ ms[1].char.reThinkCurrentAIAction=function()assert(bound==1)end
+ function getGameWorld()
+  return {gamedata={getData=function(_,id,kind)
+   assert(id=='11703-KenshiShop.mod' and kind==72)
+   return {name='KS Bim chief and town'}
+  end}}
+ end
+ assert(Work.isWorkingPackage(state.cfg,bb.name))
+ assert(Work.ensure(state,ms) and Work.ensure(state,ms))
+ assert(replacements==1 and wakes==1 and bound==1)
+ KenshiShopPoliceServices=nil
 end)
 test('mission town binds exact building town while native home remains unchanged',function()
  fixture(origin);assert(Home.ensure(state,ms,bb));assert(Service.bind(state,bb))
