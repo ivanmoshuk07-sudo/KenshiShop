@@ -41,9 +41,12 @@ local function building(key,player,complete,id)
  local state={isComplete=complete,needMats=function(self)return not self.isComplete end,
   getTotalMats=function()return 8 end,getTotalMatsPresent=function(self)return self.isComplete and 8 or 4 end}
  local b={key=key,buildState=state,isValid=function()return true end,isDestroyed=function()return false end,
+  isPhysical=function()return true end,hasInterior=function()return true end,
   isCreated=function(self)return self.buildState==nil or self.buildState.isComplete end,
   getBuildState=function(self)return self.buildState end,
   getGameData=function()return {stringID=id or Config.crematorium}end,
+  getTownHandle=function(self)return {toString=function()return self.town or 'town'end}end,
+  getPosition=function(self)return {x=self.x or 0,y=0,z=0}end,
   getTown=function()return {getFaction=function()return {isThePlayer=function()return player end}end}end}
  function b:getHandle()
   return {toString=function()return key end,getBuilding=function()return buildings[key]end}
@@ -72,6 +75,7 @@ assert(not driver.start(building('foreign',false,true)) and not spawns.foreign)
 package.loaded['Core.NPC.NativeCare']={tick=function()error('corpse is not a rescue patient')end}
 package.loaded['Core.NPC.PostDuty']={tick=function()error('undertaker does not occupy a scripted post')end}
 local Duty=require('Core.NPC.Duty')
+local Tavern=require('Core.Crematorium.Tavern')
 local function handle(id)return {toString=function()return id end}end
 local function machine(id)
  return {getSpecialFunction=function()return 11 end,getDefaultTask=function()return 136 end,
@@ -84,6 +88,14 @@ local function assignment(id)
  b.isPhysical=function()return true end
  local jobs={}
  local busy,enabled,adds=false,false,0
+ local leaderJobs={{key=58,priority=3,weight=1}}
+ function leaderJobs:removeAt(slot)table.remove(self,slot)end
+ local bb={leaderJobs=leaderJobs}
+ function bb:addSquadJob(who,task,subject,priority,weight,targeting,ending,first,last)
+  assert(who==2 and task==156 and priority==1 and targeting==0 and ending==0 and first==0 and last==24)
+  assert(enabled and #jobs==2)
+  self.leaderJobs[#self.leaderJobs+1]={key=task,subject=subject,priority=priority,weight=weight}
+ end
  local o={
   getPermajobCount=function()return #jobs end,
   getPermajobData=function(_,i)return jobs[i+1]end,
@@ -91,8 +103,9 @@ local function assignment(id)
   setJobsEnabled=function(_,value)enabled=value end,
   hasOrders=function()return false end,
   getCurrentGoal=function()return {key=function()return enabled and 137 or 0 end}end,
+  setNeedGOAP=function()error('must not interrupt native corpse work')end,
  }
- local c={getOrdersReciever=function()return o end,
+ local c={getOrdersReciever=function()return o end,getBlackboard=function()return bb end,
   getCarryingObject=function()return {isNull=function()return true end}end}
  for _,name in ipairs({'isDead','isDown','isUnconcious','isCrippled','isBeingCarried','isInCombatMode','isFleeing'})do
   c[name]=function()return false end
@@ -107,9 +120,9 @@ local function assignment(id)
  end
  local s={cfg=Config.copy(Config.undertaker),building=b,work={done=false},now=1,key=id}
  local ms={{key='joe-'..id,char=c}}
- return s,ms,jobs,o,function(v)busy=v end,function()return adds end
+ return s,ms,jobs,o,function(v)busy=v end,function()return adds end,leaderJobs
 end
-local s,ms,jobs,orders,setBusy,adds=assignment('a')
+local s,ms,jobs,orders,setBusy,adds,leaderJobs=assignment('a')
 assert(Duty.tick(s,ms) and adds()==0)
 s.work.done=true
 setBusy(true)
@@ -122,12 +135,38 @@ s.now=3;Duty.tick(s,ms)
 assert(s.work.postAudit.rows['joe-a'].result=='CORPSE_DISPOSAL_ACTIVE')
 assert(s.work.postAudit.rows['joe-a'].post=='furnace-a')
 assert(Duty.tick(s,ms) and adds()==1)
+assert(#leaderJobs==1)
+
+local foreign=building('foreign-bar',true,true,'100-KenshiShop.mod')
+foreign.town='foreign-town'
+local partial=building('partial-bar',true,false,'100-KenshiShop.mod')
+local near=building('near-bar',true,true,'100-KenshiShop.mod');near.x=5
+local far=building('far-bar',true,true,'100-KenshiShop.mod');far.x=30
+for _,tavern in ipairs({foreign,partial,far,near})do Tavern.observe(tavern)end
+setBusy(true)
+assert(Duty.tick(s,ms) and #leaderJobs==1)
+setBusy(false)
+s.now=18
+assert(Duty.tick(s,ms) and #leaderJobs==2)
+assert(leaderJobs[2].subject:toString()=='near-bar')
+assert(leaderJobs[1].key==58 and #jobs==2 and adds()==1)
 
 -- A load recovers the native job, even if Joe is outside the delivery radius.
+Tavern.resetSession()
 orders:setJobsEnabled(false)
 s.work={done=true}
 assert(Duty.tick(s,ms) and adds()==1 and orders:isJobsEnabled())
 assert(s.work.cremationJob.target=='furnace-a')
+assert(#leaderJobs==2 and leaderJobs[2].subject:toString()=='near-bar')
+
+near.isDestroyed=function()return true end
+Tavern.observe(far)
+s.now=33
+assert(Duty.tick(s,ms) and #leaderJobs==2 and leaderJobs[2].subject:toString()=='far-bar')
+far.isDestroyed=function()return true end
+s.now=48
+assert(Duty.tick(s,ms) and #leaderJobs==1 and leaderJobs[1].key==58)
+assert(#jobs==2 and adds()==1)
 local second,secondMS,_,_,_,secondAdds=assignment('b')
 second.work.done=true
 assert(Duty.tick(second,secondMS) and secondAdds()==1 and second.work.cremationJob.target=='furnace-b')
@@ -137,4 +176,4 @@ jobs[1].subject=handle('furnace-other')
 s.work={done=true}
 for _=1,5 do Duty.tick(s,ms)end
 assert(adds()==1 and s.work.cremationJob.attempts==3 and not s.work.cremationJob.target)
-print('PASS construction, resume, permanent native job, exact furnace, combat deferral and duplicate prevention')
+print('PASS construction, permanent furnace job, same-town tavern rest, save recovery and duplicate prevention')

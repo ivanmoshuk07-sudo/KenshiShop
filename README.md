@@ -1,8 +1,10 @@
 # KenshiShop — 1.0 beta.8.3
 
-**[Скачать полный мод beta.8.4](https://github.com/ivanmoshuk07-sudo/KenshiShop/releases/download/v1.0-beta.8.4/KenshiShop_1.0-beta.8.4_FULL.zip)** · [Инструкция и изменения](README_BETA8_RU.md) · [Прежняя полная beta.8.2](https://github.com/ivanmoshuk07-sudo/KenshiShop/releases/download/v1.0-beta.8.2/KenshiShop_1.0-beta.8.2_FULL.zip)
+**[Скачать полный мод beta.8.5](https://github.com/ivanmoshuk07-sudo/KenshiShop/releases/download/v1.0-beta.8.5/KenshiShop_1.0-beta.8.5_FULL.zip)** · [Инструкция и изменения](README_BETA8_RU.md) · [Прежняя полная beta.8.4](https://github.com/ivanmoshuk07-sudo/KenshiShop/releases/download/v1.0-beta.8.4/KenshiShop_1.0-beta.8.4_FULL.zip)
 
 На IV уровне технологий исследуйте «KS: Крематорий (IV)» и постройте крематорий из раздела KenshiShop. К новой печи отправляется один Могильщик Джо. По прибытии он получает постоянную задачу «Утилизация трупов» для этой печи. Поиск, перенос и сжигание тел выполняет ИИ Kenshi.
+
+Когда работы нет, Джо ждёт внутри таверны KenshiShop в своём городе.
 
 ## Установка
 
