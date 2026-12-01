@@ -92,7 +92,7 @@ local function assignment(id)
  function leaderJobs:removeAt(slot)table.remove(self,slot)end
  local bb={leaderJobs=leaderJobs}
  function bb:addSquadJob(who,task,subject,priority,weight,targeting,ending,first,last)
-  assert(who==2 and task==156 and priority==1 and targeting==0 and ending==0 and first==0 and last==24)
+  assert(who==2 and (task==156 or task==87) and priority==1 and targeting==0 and ending==0 and first==0 and last==24)
   assert(enabled and #jobs==2)
   self.leaderJobs[#self.leaderJobs+1]={key=task,subject=subject,priority=priority,weight=weight,startTime=first,endTime=last}
  end
@@ -170,6 +170,42 @@ assert(#jobs==2 and adds()==1)
 local second,secondMS,_,_,_,secondAdds=assignment('b')
 second.work.done=true
 assert(Duty.tick(second,secondMS) and secondAdds()==1 and second.work.cremationJob.target=='furnace-b')
+
+-- Joe uses the native default task of a verified free chair in his tavern.
+Tavern.resetSession()
+local sittingBar=building('sitting-bar',true,true,'100-KenshiShop.mod')
+local seat=building('tavern-seat',true,true,'3461-otto.mod')
+function seat:furnitureParentBuilding()return sittingBar end
+function seat:isPhysical()return true end
+function seat:getIsOutsideFurniture()return false end
+local free=false
+local c=secondMS[1].char
+function c:getHandle()return handle('joe-b')end
+local machine={
+ getSpecialFunction=function()return 17 end,
+ getDefaultTask=function()return 87 end,
+ getHandle=function()return seat:getHandle()end,
+ couldIOperate=function(_,who)assert(who:toString()=='joe-b');return true end,
+ isFreeSlot=function()return free end,
+}
+function seat:getUseableStuff()return machine end
+function sittingBar:findAllFurnitureWithFunction(out,key)
+ assert(key==17)
+ out[1]=seat
+end
+lektor={new=function(kind)assert(kind=='Building*');return {}end}
+Tavern.observe(sittingBar)
+second.now=20;Duty.tick(second,secondMS)
+local seatJobs=c:getBlackboard().leaderJobs
+assert(#seatJobs==2 and seatJobs[2].key==156 and seatJobs[2].subject:toString()=='sitting-bar')
+free=true;second.now=35;Duty.tick(second,secondMS)
+assert(#seatJobs==2 and seatJobs[2].key==87 and seatJobs[2].priority==1)
+assert(seatJobs[2].subject:toString()=='tavern-seat' and secondAdds()==1)
+local assigned=seatJobs[2]
+second.now=50;Duty.tick(second,secondMS)
+assert(#seatJobs==2 and seatJobs[2]==assigned and secondAdds()==1)
+lektor=nil
+print('PASS Joe uses a verified native chair job without replacing his furnace job')
 
 -- A different furnace job must never be overwritten or duplicated.
 jobs[1].subject=handle('furnace-other')

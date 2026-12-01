@@ -16,6 +16,7 @@ from build_beta8_8 import ASK, DOG, DUTY as DOG_DUTY, FOLLOW, NO, OFFER, RACE, S
 import build_beta8_9 as mars
 import build_beta8_11 as passive_mars
 import build_beta8_12 as bim
+import build_beta8_13 as rounds
 
 
 def main():
@@ -30,10 +31,15 @@ def main():
     with tempfile.NamedTemporaryFile() as source:
         source.write(previous)
         source.flush()
-        assert km.serializar(bim.update(km.ler(source.name))) == (ROOT / path).read_bytes()
+        assert km.serializar(rounds.update(bim.update(km.ler(source.name)))) == (ROOT / path).read_bytes()
         updated = km.ler(source.name)
 
     current = {r['strid']: r for r in km.ler(ROOT / path)['records']}
+    assert current[sid(mars.DUTY)]['name'] == rounds.DUTY_NAME
+    assert dict(current[sid(mars.DUTY)]['extra'])[b'Leader AI Goals'] == [
+        (sid(10014), 0, 6, 0), (sid(10014), 23, 24, 0),
+    ]
+    assert dict(current[sid(10014)]['long'])[b'classification'] == 1
     checks = ((FOLLOW, 44, 2), (bim.PATROL, 36, 2), (bim.SCAVENGE, 230, 1))
     for task, enum, priority in checks:
         fields = dict(current[sid(task)]['long'])

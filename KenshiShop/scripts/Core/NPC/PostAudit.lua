@@ -17,6 +17,12 @@ function M.probe(s,c,key)
   local job=s.work.cremationJob
   row.post=job and job.target
   row.result=steps[active] or (row.post and 'AWAITING_NATIVE_DISPOSAL' or 'CREMATION_JOB_PENDING')
+  local rest=s.work.rest
+  if not steps[active] and rest and rest.ready and rest.seat then
+   row.expected=rest.seatTask
+   row.post=rest.seat
+   row.result=active==rest.seatTask and 'TAVERN_SEAT_ACTIVE' or 'TAVERN_SEAT_ASSIGNED'
+  end
   return row
  end
  if s.cfg.role=='patrol' then
@@ -48,6 +54,12 @@ function M.probe(s,c,key)
   local root=Live.call(O.field(goal,'subject'),'getRootObjectBase')
   row.floor=Live.call(root,'getFloor');row.layoutFloor=duty.node.floor;row.floorMatch=row.floor==row.layoutFloor
   row.geometry=duty.node.outside and 'NATIVE_DOOR_POST' or 'EXPLICIT_NATIVE_POST'
+  return row
+ end
+ if s.cfg.role=='cat' then
+  local day=hour and hour>=6 and hour<23
+  row.expected=day and 51 or 36
+  row.result=not day and active==36 and 'NATIVE_TOWN_PATROL' or 'WAITING_FOR_ROUND'
   return row
  end
  local method=({trader='findShopkeeperNode',guard='findGuardNodeForBuilding_indoorOnly',chief='findGuardNodeForBuilding_inOrOut'})[s.cfg.role]

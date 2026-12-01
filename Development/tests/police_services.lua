@@ -263,6 +263,15 @@ test('Mars costs 100 once, keeps the bartender resident, and restores the same p
  bank=100;catClick()
  assert(bank==100 and spawns==1 and protectedCats>=2 and monitors.hired1 and not Services.catOffer(bartender,player))
 end)
+test('verified Mars handoff restores the bartender after a native resident overwrite',function()
+ fixture();catClick();local p=native.hired1
+ bar.residentSquad=hand('hired1',p)
+ local s={cfg=Config.copy(Config.cat),building=bar,key=bar:getHandle():toString(),pid='hired1'}
+ assert(Services.restoreBarResident(s) and bar.residentSquad:getPlatoon()==barOwner)
+ assert(Services.restoreBarResident(s) and bank==99900 and spawns==1)
+ bar.residentSquad=hand('foreign-cat',p);s.pid='unregistered'
+ assert(not Services.restoreBarResident(s) and bar.residentSquad:toString()=='foreign-cat')
+end)
 test('a verified null Mars allocation refunds exactly once and leaves a later deliberate hire available',function()
  fixture();local transport=package.loaded['Core.NPC.Transport'];local spawn=transport.spawn
  bank=100;transport.spawn=function()return nil end

@@ -35,13 +35,17 @@ function M.ensure(s,ms,bb)
    assert(Origin.handleID(state.homeBuilding)==s.key,'MEMBER_STATE_HOME_NOT_APPLIED '..mate.key)
    local own=assert(c:getOwnerships(),'MEMBER_OWNERSHIPS_UNAVAILABLE '..mate.key)
    if not seen[own]then seen[own]=Origin.id(Origin.assign(own,origin,kind))end
-   own:setHomeBuilding(b:getHandle(),kind)
+   if s.cfg.role~='cat' or Origin.handleID(own._homeBuilding)~=s.key then
+    own:setHomeBuilding(b:getHandle(),kind)
+   end
    -- Native setHomeBuilding also tries setHomeTown. Its player-status guard
    -- must preserve the existing NPC origin; do not bypass it.
    assert(Origin.handleID(own._homeBuilding)==s.key,'MEMBER_HOME_NOT_APPLIED '..mate.key)
    assert(Origin.id(own._homeTown)==seen[own],'MEMBER_ORIGIN_CHANGED '..mate.key)
   end
-  owns:setHomeBuilding(b:getHandle(),kind)
+  if s.cfg.role~='cat' or Origin.handleID(owns._homeBuilding)~=s.key then
+   owns:setHomeBuilding(b:getHandle(),kind)
+  end
   assert(Origin.handleID(owns._homeBuilding)==s.key,'HOME_BUILDING_NOT_APPLIED')
   assert(Origin.id(owns._homeTown)==Origin.id(origin),'PLATOON_ORIGIN_CHANGED')
   bb.targetTown=service -- compatibility context; not the mission resolver

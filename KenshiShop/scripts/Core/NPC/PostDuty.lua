@@ -62,7 +62,8 @@ function M.tick(s,ms)
  if not s.work or not s.work.done or not s.building or type(s.now)~='number' then return end
  local role=s.cfg.role
  if role=='patrol' then return end
- local rotate=role=='guard'
+ local day=M.day(s.now)
+ local rotate=role=='guard' or (role=='cat' and day)
  if role=='trader' and (s.cfg.shop=='bar' or s.cfg.shop=='robotics') then return end
  local state=s.postDuty or {members={},floorByMember={}};s.postDuty=state
  local roster=rosterKey(ms)
@@ -91,7 +92,6 @@ function M.tick(s,ms)
   state.physicalAt=s.now+10
  end
  if not awake then return end
- local day=M.day(s.now)
  if rollback then
   for _,r in pairs(state.members)do r.nextAt=s.now end
  end
@@ -131,16 +131,25 @@ function M.tick(s,ms)
   local floor=role=='guard' and state.floorByMember[m.key] or 0
   local mode=role=='guard' and ('FLOOR_'..floor) or (day and 'DAY' or 'NIGHT')
   local due=r.mode~=mode or (rotate and s.now>=(r.nextAt or 0))
+  if role=='cat' and r.requestedMode~=mode then
+   r.requestedMode=mode;r.tries=0
+  end
   if due and r.tries<3 then
    local safe,why=Jobs.safe(m.char)
    if not safe then report(s,r,'DEFER',why)
-   elseif role=='trader' and day then
+   elseif (role=='trader' and day) or (role=='cat' and not day) then
     local ok,err=Jobs.clear(m.char)
     if ok then
      if r.node then Nodes.claim(s,nil,false,m)end
      r.node=nil;r.mode=mode;r.tries=0
-     report(s,r,'NATIVE_SHOPKEEPER','task=20')
+     if role=='cat' then
+      r.nextAt=nil
+      report(s,r,'NATIVE_TOWN_PATROL','task=36')
+     else report(s,r,'NATIVE_SHOPKEEPER','task=20')end
     else report(s,r,'DEFER',err)end
+   elseif role=='cat' and Live.call(m.char,'canGoIndoors',s.building)==false then
+    r.tries=r.tries+1
+    report(s,r,'WAIT_NODE','NATIVE_INDOOR_ACCESS_DENIED')
    else
     local list=M.candidates(s.cfg.shop,role,floor)
     local nextIndex=r.index%math.max(1,#list)+1
@@ -150,7 +159,11 @@ function M.tick(s,ms)
      local candidate=(nextIndex+offset-1)%#list+1
      if Nodes.available(s,list[candidate],outside,m.key)then index=list[candidate];nextIndex=candidate;break end
     end
-    if not index then report(s,r,'NO_POST','floor='..floor)
+    if not index then
+     if role=='cat' then r.mode=mode;r.nextAt=s.now+30 end
+     report(s,r,'NO_POST','floor='..floor)
+    elseif role=='cat' and r.mode==mode and r.node and nextIndex==r.index then
+     r.nextAt=s.now+30
     else
      local node,err
      node,err=Nodes.target(s,s.building,ms,index,outside)
@@ -158,13 +171,13 @@ function M.tick(s,ms)
       if err~='WAIT_NATIVE_INTERIOR' then r.tries=r.tries+1 end
       report(s,r,'WAIT_NODE',err)
      else
-      local ok,detail=Jobs.assign(m.char,node)
+      local ok,detail=Jobs.assign(m.char,node,role=='cat' and 6 or nil,role=='cat' and 23 or nil)
       if ok then
        local newMode=r.mode~=mode
        r.mode=mode;r.index=nextIndex;r.nextAt=s.now+30;r.tries=0;r.node=node
        r.observeAt=tracePosts and s.now+2 or nil
        Nodes.claim(s,index,outside,m)
-       if rotate and not r.labelled then
+       if role=='guard' and not r.labelled then
         local name='KS: Охрана ('..(floor+1)..' этаж)'
         local fn;pcall(function()fn=m.char.setName end)
         if type(fn)=='function' then

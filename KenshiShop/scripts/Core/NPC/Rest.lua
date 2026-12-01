@@ -8,6 +8,8 @@ local Config=require('Core.Police.Services.Config')
 
 local BAR='100-KenshiShop.mod'
 local ENTER_BUILDING=156
+local CHAIR=17
+local OPERATE_MACHINE,OPERATE_AUTOMATIC=87,152
 local LOW_PRIORITY=1
 local WEIGHT=1.085
 local CHECK_MINUTES=15
@@ -66,8 +68,12 @@ local function nearest(home,town)
  return best
 end
 
+local function isSeatTask(task)
+ return task==OPERATE_MACHINE or task==OPERATE_AUTOMATIC
+end
+
 local function ours(task)
- return task.key==ENTER_BUILDING and task.priority==LOW_PRIORITY
+ return (task.key==ENTER_BUILDING or isSeatTask(task.key)) and task.priority==LOW_PRIORITY
   and type(task.weight)=='number' and math.abs(task.weight-WEIGHT)<0.00001
 end
 
@@ -83,7 +89,8 @@ local ALL_DAY={{0,24}}
 local DAYS={{6,23}}
 local NIGHTS={{0,6},{23,24}}
 
-local function setJobs(bb,group,target,hours)
+local function setJobs(bb,group,target,hours,key)
+ key=key or ENTER_BUILDING
  local jobs=jobsFor(bb,group)
  local id=Origin.handleID(target)
  local kept,changed={},false
@@ -91,7 +98,7 @@ local function setJobs(bb,group,target,hours)
   local task=jobs[slot]
   if ours(task) then
    local match
-   if id and Origin.handleID(task.subject)==id then
+   if task.key==key and id and Origin.handleID(task.subject)==id then
     for index,shift in ipairs(hours)do
      if task.startTime==shift[1] and task.endTime==shift[2] and not kept[index] then match=index;break end
     end
@@ -104,9 +111,9 @@ local function setJobs(bb,group,target,hours)
  for index,shift in ipairs(hours)do
   if not kept[index] then
    local count=#jobs
-   bb:addSquadJob(group.type,ENTER_BUILDING,target,LOW_PRIORITY,WEIGHT,0,0,shift[1],shift[2])
+   bb:addSquadJob(group.type,key,target,LOW_PRIORITY,WEIGHT,0,0,shift[1],shift[2])
    local job=jobs[count+1]
-   assert(#jobs==count+1 and ours(job) and Origin.handleID(job.subject)==id
+   assert(#jobs==count+1 and ours(job) and job.key==key and Origin.handleID(job.subject)==id
     and job.startTime==shift[1] and job.endTime==shift[2],'NATIVE_REST_JOB_NOT_REGISTERED')
    changed=true
   end
@@ -114,7 +121,41 @@ local function setJobs(bb,group,target,hours)
  return changed
 end
 
-local function bind(s,bb,town,patrol)
+local function seatInBar(chair,barID,member)
+ if Live.call(chair,'isValid')~=true or Live.call(chair,'isPhysical')~=true
+  or Live.call(chair,'isDestroyed')~=false or Live.call(chair,'getIsOutsideFurniture')~=false
+  or Origin.id(Live.call(chair,'furnitureParentBuilding'))~=barID then return end
+ local seat=Live.call(chair,'getUseableStuff')
+ if Live.call(seat,'getSpecialFunction')~=CHAIR then return end
+ local key=Live.call(seat,'getDefaultTask')
+ if not isSeatTask(key) then return end
+ if Origin.handleID(Live.call(seat,'getOccupant'))~=Origin.handleID(member)
+  and (Live.call(seat,'couldIOperate',member)~=true or Live.call(seat,'isFreeSlot',member)~=true) then return end
+ local handle=Live.call(seat,'getHandle')
+ if Origin.handleID(handle) then return handle,key end
+end
+
+local function findSeat(bar,barID,char,jobs)
+ if not bar or not barID then return end
+ local member=Live.call(char,'getHandle')
+ if not Origin.handleID(member) then return end
+ for _,job in ipairs(jobs)do
+  if ours(job) and isSeatTask(job.key) then
+   local handle,key=seatInBar(Live.call(job.subject,'getBuilding'),barID,member)
+   if handle then return handle,key end
+  end
+ end
+ if not lektor or type(lektor.new)~='function' then return end
+ local seats=lektor.new('Building*')
+ local ok=pcall(function()bar:findAllFurnitureWithFunction(seats,CHAIR)end)
+ if not ok or #seats>MAX_TAVERNS then return end
+ for i=1,#seats do
+  local handle,key=seatInBar(seats[i],barID,member)
+  if handle then return handle,key end
+ end
+end
+
+local function bind(s,bb,town,patrol,char)
  local tower=s.cfg.restPlace=='tower'
  local target
  if tower then
@@ -124,7 +165,14 @@ local function bind(s,bb,town,patrol)
   local jobs=jobsFor(bb,LEADER)
   for i=1,#jobs do
    local task=jobs[i]
-   if ours(task) and readyBuilding(task.subject,town,BAR) then target=task.subject;break end
+   if ours(task) then
+    local candidate=task.subject
+    if not patrol and isSeatTask(task.key) then
+     local chair=Live.call(candidate,'getBuilding')
+     candidate=Live.call(Live.call(chair,'furnitureParentBuilding'),'getHandle')
+    end
+    if readyBuilding(candidate,town,BAR) then target=candidate;break end
+   end
   end
   target=target or nearest(s.building,town)
  end
@@ -136,7 +184,12 @@ local function bind(s,bb,town,patrol)
   for _,group in ipairs(GROUPS)do
    if setJobs(bb,group,target,hours) then changed=true end
   end
- else changed=setJobs(bb,LEADER,target,hours) end
+ else
+  local bar=Live.call(target,'getBuilding')
+  local seat,key=findSeat(bar,Origin.handleID(target),char,jobsFor(bb,LEADER))
+  changed=setJobs(bb,LEADER,seat or target,hours,key)
+  if seat then return Origin.handleID(target),changed,Origin.handleID(seat),key end
+ end
  return Origin.handleID(target) or (tower and 'NO_TOWER' or 'NO_TAVERN'),changed
 end
 
@@ -161,21 +214,23 @@ function M.tick(s,ms)
  local bb=Live.call(char,'getBlackboard')
  local orders=Live.call(char,'getOrdersReciever')
  if not town or not bb or Live.call(orders,'hasOrders')~=false or Live.halted(char) then return end
- local ok,target,changed=pcall(bind,s,bb,town,patrol)
+ local ok,target,changed,seat,seatTask=pcall(bind,s,bb,town,patrol,char)
  state.ready=ok
  if not ok then state.failures=state.failures+1 else state.failures=0 end
  if ok and changed then
   for _,m in ipairs(ms)do
    local receiver=Live.call(m.char,'getOrdersReciever')
    local task=Live.call(Live.call(receiver,'getCurrentGoal'),'key')
-   if (task==0 or task==14 or task==ENTER_BUILDING) and Live.call(receiver,'hasOrders')==false
+   if (task==0 or task==14 or task==ENTER_BUILDING or (not patrol and isSeatTask(task)))
+    and Live.call(receiver,'hasOrders')==false
     and not Live.halted(m.char) then Live.call(receiver,'setNeedGOAP') end
   end
  end
- if state.status~=target then
-  state.status=target
+ if state.status~=target or state.seat~=seat then
+  state.status=target;state.seat=seat;state.seatTask=seatTask
   Log.console('NPC_REST building='..s.key..' leader='..leader.key
-   ..' '..(ok and 'target=' or 'error=')..tostring(target))
+   ..' '..(ok and 'target=' or 'error=')..tostring(target)
+   ..(seat and ' seat='..seat..' task='..seatTask or ''))
  end
 end
 

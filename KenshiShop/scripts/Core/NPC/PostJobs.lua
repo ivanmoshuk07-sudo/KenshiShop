@@ -49,7 +49,7 @@ function M.clear(c)
  local ok,err=pcall(function()o:removeGoal(51);wake(c,o)end)
  return ok,err
 end
-function M.assign(c,node)
+function M.assign(c,node,startTime,endTime)
  local safe,why=M.safe(c);if not safe then return false,why end
  local o,g,bucket,tasks,slot=M.find(c)
  if not o then return false,'ORDERS_UNAVAILABLE'end
@@ -83,8 +83,10 @@ function M.assign(c,node)
   end
   assert(g and bucket==PRIORITY and g.priority==PRIORITY,'POST_JOB_PRIORITY_VERIFY_FAILED')
   g.weight=MARK
-  g.subject=node.handle;g.resetsWhenDone=true;g.startTime=0;g.endTime=24
+  g.subject=node.handle;g.resetsWhenDone=true
+  g.startTime=startTime or 0;g.endTime=endTime or 24
   assert(g.subject:toString()==node.handle:toString(),'POST_SUBJECT_VERIFY_FAILED')
+  assert(g.startTime==(startTime or 0) and g.endTime==(endTime or 24),'POST_TIME_VERIFY_FAILED')
   wake(c,o)
  end)
  return ok,err

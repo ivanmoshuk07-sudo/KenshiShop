@@ -309,6 +309,19 @@ local function restoreTowerResident(building,preferred,paid,discovered)
  report('TOWER_RESIDENT_RESTORED','building='..id(building)..' pid='..Live.call(restore,'getPlatoonStringID'))
  return restore
 end
+function M.restoreBarResident(s)
+ local b=s.building
+ if s.cfg.role~='cat' or sid(b)~=Config.bar then return false,'NOT_MARS_BAR' end
+ local current=resident(b)
+ if nativeTemplate(current)~=Config.cat then return true end
+ local row=Store.get().patrols[s.pid]
+ if not row or Live.call(current,'getPlatoonStringID')~=s.pid or row.building~=s.key then
+  return false,'UNVERIFIED_CAT_RESIDENT'
+ end
+ local order=Store.get().orders[row.order]
+ local restored,why=restoreTowerResident(b,order and order.metadata.residentPID,true)
+ return restored~=nil,why
+end
 local function hireHome(p,building)
  local owns=Live.call(p,'getOwnerships')
  local handle=field(owns,'_homeBuilding')
@@ -418,7 +431,7 @@ function M.hiredDuty(s,ms)
  if s.cfg.role=='cat' then
   if order and order.status=='pending' then
    order.status='complete'
-   notify('Марс уже в баре.', 'cat')
+   notify('Марс прибыл. Днём он гуляет в баре, ночью обходит город.', 'cat')
   end
   return
  end
