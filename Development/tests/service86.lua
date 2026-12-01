@@ -188,6 +188,27 @@ test('Mars passive order is verified and applied only when needed',function()
  order=false;c.setStandingOrder=function()end
  assert(not Work.ensurePassive(c))
 end)
+test('saved Mars keeps his home and switches once to passive duty',function()
+ fixture(origin)
+ state.cfg=require('Core.Police.Services.Config').copy('11802-KenshiShop.mod')
+ table.remove(ms,2)
+ bb.name='KS Mars bar and town'
+ local order=false
+ local c=ms[1].char
+ c.getStandingOrder=function(_,kind)assert(kind==13);return order end
+ c.setStandingOrder=function(_,kind,value)assert(kind==13);order=value end
+ function getGameWorld()
+  return {gamedata={getData=function(_,id,kind)
+   assert(id=='11803-KenshiShop.mod' and kind==72)
+   return {name='KS Mars passive bar and town'}
+  end}}
+ end
+ assert(Work.isWorkingPackage(state.cfg,bb.name))
+ assert(Work.ensure(state,ms) and Work.ensure(state,ms))
+ assert(order==true and Work.isWorkingPackage(state.cfg,bb.name) and Service.verify(state,bb))
+ assert(replacements==1 and wakes==1 and owns._homeTown==origin)
+ assert(O.handleID(owns._homeBuilding)=='building')
+end)
 test('mission town binds exact building town while native home remains unchanged',function()
  fixture(origin);assert(Home.ensure(state,ms,bb));assert(Service.bind(state,bb))
  assert(O.handleID(bb:getMissionTown(false))=='service' and O.handleID(bb:getMissionTown(true))=='service')

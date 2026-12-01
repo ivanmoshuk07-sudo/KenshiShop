@@ -13,6 +13,7 @@ function M.isWorkingPackage(cfg,name)
  if cfg.role=='patrol' and cfg.patrolNight then return name=='KSB3 Hired night patrol' end
  if cfg.role=='patrol' and cfg.restPlace=='tower' and name=='KSB2 Indoor guards' then return true end
  if cfg.role=='undertaker' and name=='KS Undertaker duty' then return true end
+ if cfg.role=='cat' and name=='KS Mars bar and town' then return true end
  local _,label=M.package(cfg)
  if not label then return false end
  for _,version in ipairs({'KSB2','KS90','KS87','KS86','KS85','KS84','KS83','KS82'})do
@@ -28,7 +29,7 @@ function M.package(cfg)
  elseif cfg.role=='chief' then return '10003-KenshiShop.mod','KSB2 Police chief'
  elseif cfg.role=='undertaker' then return '11602-KenshiShop.mod','KS Undertaker service'
  elseif cfg.role=='dog' then return '11703-KenshiShop.mod','KS Bim town watch'
- elseif cfg.role=='cat' then return '11803-KenshiShop.mod','KS Mars bar and town'
+ elseif cfg.role=='cat' then return '11803-KenshiShop.mod','KS Mars passive bar and town'
  elseif cfg.role=='patrol' then
   if cfg.patrolNight then return '11001-KenshiShop.mod','KSB3 Hired night patrol' end
   return '10004-KenshiShop.mod','KSB2 Town patrol'

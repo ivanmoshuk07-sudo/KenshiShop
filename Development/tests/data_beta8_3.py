@@ -14,6 +14,7 @@ from build_beta8_3 import (BUILDING, DISPOSE_CORPSE, DUTY, JOE,
 from build_beta8_4 import DESCRIPTION, DUTY_NAME, REPLACED_GOALS, update
 from build_beta8_8 import ASK, DOG, DUTY as DOG_DUTY, FOLLOW, NO, OFFER, RACE, SQUAD as DOG_SQUAD, YES
 import build_beta8_9 as mars
+import build_beta8_11 as passive_mars
 
 
 def main():
@@ -23,6 +24,12 @@ def main():
         source.write(original)
         source.flush()
         baseline = km.ler(source.name)
+
+    previous = subprocess.check_output(['git', 'show', f'v1.0-beta.8.10:{path}'], cwd=ROOT)
+    with tempfile.NamedTemporaryFile() as source:
+        source.write(previous)
+        source.flush()
+        assert km.serializar(passive_mars.update(km.ler(source.name))) == (ROOT / path).read_bytes()
 
     updated = km.ler(ROOT / path)
     by_id = {r['strid']: r for r in updated['records']}
@@ -37,9 +44,9 @@ def main():
     assert cat_refs[b'weapon'] == [(sid(mars.BITE), 0, 0, 0)]
     assert not dict(by_id[sid(mars.BITE)]['bool'])[b'has collision']
     assert dict(by_id[sid(mars.SQUAD)]['extra'])[b'animals'] == [(sid(mars.CAT), 1, 1, 100)]
-    assert dict(by_id[sid(mars.TRANSIT)]['extra']) == {b'Leader AI Goals': [(b'2543-gamedata.base', 0, 24, 0)]}
+    assert by_id[sid(mars.TRANSIT)]['extra'] == []
+    assert by_id[sid(mars.DUTY)]['name'] == passive_mars.DUTY_NAME
     assert dict(by_id[sid(mars.DUTY)]['extra']) == {b'Leader AI Goals': [
-        (b'2543-gamedata.base', 0, 24, 0),
         (b'1136-gamedata.base', 6, 23, 0),
         (sid(10014), 0, 6, 0),
         (sid(10014), 23, 24, 0),
