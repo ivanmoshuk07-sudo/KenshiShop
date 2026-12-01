@@ -36,10 +36,14 @@ local function building(key,sid,homeTown)
  buildings[key]=b;return b
 end
 local tower=building('tower',Config.tower)
+local bar=building('bar',Config.bar)
 local shop=building('shop','102-KenshiShop.mod')
 local chief={getGameData=function()return {stringID='7310-KenshiShop.mod'}end,getFaction=function()return npcFaction end,
  isDead=function()return false end,getOwnerships=function()return {_homeBuilding=hand('tower',tower)}end}
 function chief:getHandle()return hand(self.key or 'chief',self)end
+local bartender={getGameData=function()return {stringID=Config.bartender}end,getFaction=chief.getFaction,
+ isDead=chief.isDead,getOwnerships=function()return {_homeBuilding=bar:getHandle()}end}
+function bartender:getHandle()return hand('bartender',self)end
 local player={isPlayerCharacter=function()return true end,getFaction=function()return playerFaction end,getMoney=function()return bank end}
 function player:getHandle()return hand('player',self)end
 local function member(key)
@@ -56,6 +60,7 @@ local function squad(pid,template,home,actors)
  return p
 end
 local original=squad('original','311-KenshiShop.mod',tower,{member('survivor')})
+local barOwner=squad('bar-owner','300-KenshiShop.mod',bar)
 native.original=original
 local world={showPlayerAMessage_withLog=function(_,text)notices[#notices+1]=text end}
 function getGameWorld()return world end
@@ -90,12 +95,15 @@ local function driver(cfg)
 end
 package.loaded['Core.NPC.Controller']={new=driver}
 for _,cfg in pairs(Config.templates)do if cfg.driver then package.loaded[cfg.driver]=driver()end end
-package.loaded['Core.NPC.RoleAI']={ensure=function(s)s.work=s.work or {};s.work.done=true;return true end}
-local dogAPIReady,protectedDogs=true,0
+package.loaded['Core.NPC.RoleAI']={ensure=function(s)s.work=s.work or {};s.work.done=true;return true end,
+ ensurePassive=function(c)assert(c:getGameData().stringID==Config.catCharacter);c.passive=true;return true end}
+local dogAPIReady,protectedDogs,protectedCats=true,0,0
 package.loaded['Core.NPC.NativeBridge']={
  dogProtectionReady=function()return dogAPIReady end,
  protectDog=function(med,race)
-  assert(med.bim and race==Config.dogRace);protectedDogs=protectedDogs+1;return true
+  assert(med.pet and race==med.pet.race)
+  if race==Config.catRace then protectedCats=protectedCats+1 else protectedDogs=protectedDogs+1 end
+  return true
  end,
 }
 package.loaded['Core.NPC.Transport']={preflight=function()assert(not blockSpawn,'NO_VALID_OUTSIDE_NAVMESH_POSITION');return {}end,
@@ -103,13 +111,14 @@ package.loaded['Core.NPC.Transport']={preflight=function()assert(not blockSpawn,
  spawn=function(_,b,cfg)
   spawns=spawns+1;local pid='hired'..spawns
   local p=squad(pid,cfg.template,b,{member(pid..'-1')})
-  if cfg.role=='dog' then
+  if cfg.pet then
+   local pet=Config.pets[cfg.role]
    local dog=p.members[1].char
    p.bimPackage={}
-   function dog:getGameData()return {stringID=Config.dogCharacter}end
+   function dog:getGameData()return {stringID=pet.character}end
    function dog:getFaction()return npcFaction end
-   function dog:getRace()return {data={stringID=Config.dogRace}}end
-   function dog:getMedical()return {bim=true}end
+   function dog:getRace()return {data={stringID=pet.race}}end
+   function dog:getMedical()return {pet=pet}end
    function dog:getBlackboard()return {getCurrentPackage=function()return p.bimPackage end}end
   else
    p.members[2]=member(pid..'-2');p.members[3]=member(pid..'-3')
@@ -167,11 +176,12 @@ local Services=require('Core.Police.Services')
 assert(Services.start())
 local function data()return {sdata={},addString=function(self,key,value)self.sdata[key]=value end}end
 local function fixture()
- Services.resetSession();native={original=original};original.members={member('survivor')};original.home=tower
+ Services.resetSession();native={original=original,['bar-owner']=barOwner};original.members={member('survivor')};original.home=tower
  monitors={};stopped={};monitorBuildings={};monitorConfigs={};tower.refuseResidentSet=false
  tower:setResidentSquad(original);dutyReady=true;readyWorld=true
+ bar:setResidentSquad(barOwner)
  clock=100;bank=100000;spawns=0;adopts=0;finishes=0;logs={};notices={}
- dogAPIReady=true;protectedDogs=0
+ dogAPIReady=true;protectedDogs=0;protectedCats=0
  lastSpawnRecord=nil;lastSpawnTemplate=nil
  dialogueAttaches=0;rosterObservations=0;priorPatrols={};patrolsAvailable=true
  blockSpawn=false;waitFinish=false;unknownMember=false;scanAvailable=true
@@ -207,6 +217,26 @@ local function recover()
  clock=clock+11;for i=1,64 do Services.tick()end
  exerciseDuty()
 end
+test('Mars costs 100 once, keeps the bartender resident, and restores the same passive cat after load',function()
+ fixture()
+ assert(Services.catOffer(bartender,player) and not Services.catOffer(chief,player))
+ assert(bank==100000 and spawns==0)
+ local function catClick()
+  assert(Services.request('cat',bartender,player));Services.tick();exerciseDuty()
+ end
+ bank=99;catClick();assert(bank==99 and spawns==0)
+ bank=100;dogAPIReady=false;catClick();assert(bank==100 and spawns==0)
+ dogAPIReady=true;catClick();assert(bank==0 and spawns==1 and protectedCats==1 and protectedDogs==0)
+ local p=native.hired1
+ assert(#p.members==1 and p.members[1].char.passive and p.squadTemplate.stringID==Config.cat)
+ assert(bar.residentSquad:getPlatoon()==barOwner and tower.residentSquad:getPlatoon()==original)
+ assert(Store.get().orders['1'].status=='complete' and Services.hireOffer(chief,player)==1)
+ local save=data();emit('PlayerInterface::serialise',{},save);emit('PlayerInterface::loadFromSerialise',{},save)
+ emit('Character::_NV_loadFromSerialisePostCreationStage',p.members[1].char)
+ recover()
+ bank=100;catClick()
+ assert(bank==100 and spawns==1 and protectedCats>=2 and monitors.hired1 and not Services.catOffer(bartender,player))
+end)
 test('Bim costs 100 once, keeps the tower resident and follows only its current chief',function()
  fixture();assert(Services.dogOffer(chief,player))
  assert(bank==100000 and spawns==0)

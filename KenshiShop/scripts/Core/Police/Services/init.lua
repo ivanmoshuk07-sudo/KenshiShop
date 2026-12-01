@@ -21,7 +21,7 @@ local M={}
 local queue,drivers,attached,dialogueStatus={},{},{},{}
 local hireWait={}
 local chiefs={}
-local dogLoadReady=false
+local petLoadReady=false
 local started,hooksReady,hooksInstalled,loadedSeen=false,false,false,false
 local frames,nextScan,epoch,sequence=0,0,0,0
 local indexed,recoverOrders,recoverPatrols,recoveryQueue=false,{},{},{}
@@ -34,35 +34,38 @@ local function field(o,k)local ok,v=pcall(function()return o[k]end);if ok then r
 local function sid(o)return field(Live.call(o,'getGameData'),'stringID')end
 local function id(o)return Live.call(Live.call(o,'getHandle'),'toString')end
 local function report(event,detail)Log.console('NPC_CHIEF_'..event..' '..tostring(detail or ''))end
-local function notify(text)
+local function notify(text,kind)
  report('MESSAGE',text)
  local w=getGameWorld()
  if w and type(field(w,'showPlayerAMessage_withLog'))=='function' then
-  pcall(w.showPlayerAMessage_withLog,w,'Начальник охраны: '..text,true)
+  local speaker=kind=='cat' and 'Бармен' or 'Начальник охраны'
+  pcall(w.showPlayerAMessage_withLog,w,speaker..': '..text,true)
  end
 end
 local function failed(kind,why,order)
  report('ORDER_FAILED','kind='..kind..' status='..tostring(order and order.status)..' reason='..tostring(why))
  if why=='INSUFFICIENT_FUNDS' then
-  notify('Недостаточно кат. Требуется '..({hire='20 000',replace='10 000',dog='100'})[kind]..'.')
- elseif order and order.status=='refunded' then notify('Заказ не выполнен. Оплата полностью возвращена.')
+  notify('Недостаточно кат. Требуется '..({hire='20 000',replace='10 000',dog='100',cat='100'})[kind]..'.',kind)
+ elseif order and order.status=='refunded' then notify('Заказ не выполнен. Оплата полностью возвращена.',kind)
  elseif order and (order.status=='pending_payment' or order.status=='refund_pending') then
-  notify('Результат расчёта требует проверки. Повторное списание по этому заказу отключено.')
- else notify('Заказ пока недоступен. Деньги не списаны.')end
+  notify('Результат расчёта требует проверки. Повторное списание по этому заказу отключено.',kind)
+ else notify('Заказ пока недоступен. Деньги не списаны.',kind)end
 end
-local function context(chief,player)
- if sid(chief)~='7310-KenshiShop.mod' or Live.call(chief,'isDead')~=false then return nil,'CHIEF_UNAVAILABLE'end
+local function context(chief,player,cat)
+ local speakerID=cat and Config.bartender or '7310-KenshiShop.mod'
+ if sid(chief)~=speakerID or Live.call(chief,'isDead')~=false then return nil,'SERVICE_SPEAKER_UNAVAILABLE'end
  local faction=Live.call(chief,'getFaction')
  if field(Live.call(faction,'getData'),'stringID')~=Config.faction then return nil,'CHIEF_FACTION_MISMATCH'end
  if Live.call(player,'isPlayerCharacter')~=true or Live.call(Live.call(player,'getFaction'),'isThePlayer')~=true then return nil,'PLAYER_UNAVAILABLE'end
  local own=Live.call(chief,'getOwnerships')
  local building=Live.call(field(own,'_homeBuilding'),'getBuilding')
  local town=Live.call(building,'getTown')
- if not building or Live.call(building,'isValid')~=true or sid(building)~=Config.tower
+ local buildingSID=cat and Config.bar or Config.tower
+ if not building or Live.call(building,'isValid')~=true or sid(building)~=buildingSID
   or Live.call(Live.call(town,'getFaction'),'isThePlayer')~=true then return nil,'CHIEF_TOWER_UNAVAILABLE'end
  local key,townID=id(building),id(town)
  if type(key)~='string' or key=='' or type(townID)~='string' or townID=='' then return nil,'CHIEF_TOWN_UNAVAILABLE'end
- chiefs[key]=Live.call(chief,'getHandle')
+ if not cat then chiefs[key]=Live.call(chief,'getHandle') end
  return {chief=chief,player=player,building=building,key=key,town=townID,townObject=town}
 end
 local function playerWallet(player)
@@ -145,16 +148,22 @@ function M.listLosses(chief,player)
 end
 local function hiredConfig(pid,row)
  local number=row.number or (row.template==Config.hiredGuard and 2 or 1)
- local cfg=row.template==Config.dog and Config.copy(Config.dog) or Config.forHire(number,row.template or Config.hired)
+ local cfg=Config.copy(row.template or Config.hired)
+ if cfg and not cfg.pet then cfg=Config.forHire(number,cfg.template) end
  if not cfg then return nil end
  cfg.existingID=pid
  return cfg
+end
+local function hireKind(template)
+ if template==Config.dog then return 'dog' end
+ if template==Config.cat then return 'cat' end
+ return 'hire'
 end
 local function syncHireReceipt(pid,row)
  -- The patrol registry follows the current native platoon. An extinct squad
  -- can be replaced with a new PID while its original paid receipt survives.
  local order=Store.get().orders[row.order]
- if not order or order.kind~=(row.template==Config.dog and 'dog' or 'hire') or type(order.metadata)~='table'
+ if not order or order.kind~=hireKind(row.template) or type(order.metadata)~='table'
   or order.metadata.building~=row.building or order.metadata.town~=row.town then return nil end
  local oldPID=order.pid
  order.pid=pid;row.pid=pid
@@ -247,12 +256,14 @@ end
 local function nativeTemplate(p)return field(field(p,'squadTemplate'),'stringID')end
 local function nativeFaction(p)return field(Live.call(Live.call(p,'getFaction'),'getData'),'stringID')end
 local function isHired(p)
- local template=nativeTemplate(p)
- return template==Config.hired or template==Config.hiredGuard or template==Config.dog
+ local cfg=Config.templates[nativeTemplate(p)]
+ return cfg and cfg.serviceHired==true
 end
 local function regularResident(building,p)
  local template=nativeTemplate(p)
- if template~='310-KenshiShop.mod' and template~='311-KenshiShop.mod' then return false end
+ if sid(building)==Config.bar then
+  if template~='300-KenshiShop.mod' then return false end
+ elseif template~='310-KenshiShop.mod' and template~='311-KenshiShop.mod' then return false end
  if nativeFaction(p)~=Config.faction then return false end
  local home=field(Live.call(p,'getOwnerships'),'_homeBuilding')
  return Live.call(home,'toString')==id(building)
@@ -264,7 +275,8 @@ local function findResident(building,preferred)
  end
  -- Newer beta.11 receipts may point at the preceding hired patrol. Resolve
  -- the original squads by town building and their exact templates.
- for _,template in ipairs({'311-KenshiShop.mod','310-KenshiShop.mod'})do
+ local templates=sid(building)==Config.bar and {'300-KenshiShop.mod'} or {'311-KenshiShop.mod','310-KenshiShop.mod'}
+ for _,template in ipairs(templates)do
   local p=Existing.find(building,Config.templates[template])
   if regularResident(building,p) then return p end
  end
@@ -304,15 +316,15 @@ local function hireHome(p,building)
  end)
  return ok and Live.call(field(owns,'_homeBuilding'),'toString')==id(building)
 end
-local function protectDog(c)
- if sid(c)~=Config.dogCharacter or nativeFaction(c)~=Config.faction
-  or field(field(Live.call(c,'getRace'),'data'),'stringID')~=Config.dogRace then return false end
+local function protectPet(c,pet)
+ if sid(c)~=pet.character or nativeFaction(c)~=Config.faction
+  or field(field(Live.call(c,'getRace'),'data'),'stringID')~=pet.race then return false end
  local med=Live.call(c,'getMedical')
  local key=id(c)
  if not med or not key then return false end
- local ok,why=Native.protectDog(med,Config.dogRace)
- if not ok then report('BIM_PROTECTION_UNAVAILABLE',why);return false end
- report('BIM_PROTECTED',key)
+ local ok,why=Native.protectDog(med,pet.race)
+ if not ok then report('PET_PROTECTION_UNAVAILABLE',why);return false end
+ report('PET_PROTECTED',key)
  return true
 end
 local function finishHired(order,p,building,fresh)
@@ -339,9 +351,10 @@ local function finishHired(order,p,building,fresh)
  end
  local cfg=hiredConfig(pid,row)
  if not cfg then return false,'HIRED_TEMPLATE_MISMATCH' end
- if cfg.role=='dog' then
+ if cfg.pet then
   local mates=actorCount(p,cfg)
-  if not mates or #mates~=1 or not protectDog(mates[1].char) then return false,'BIM_PROTECTION_PENDING' end
+  if not mates or #mates~=1 or not protectPet(mates[1].char,Config.pets[cfg.role]) then return false,'PET_PROTECTION_PENDING' end
+  if cfg.role=='cat' and not Work.ensurePassive(mates[1].char) then return false,'MARS_PASSIVE_PENDING' end
  end
  local ok,why=driverFor(p,cfg).adopt(building,p,{fresh=fresh==true})
  if not ok then return false,why end
@@ -360,6 +373,13 @@ function M.hiredDuty(s,ms)
  local row=Store.get().patrols[s.pid]
  if not row or row.building~=s.key then return end
  local order=Store.get().orders[row.order]
+ if s.cfg.role=='cat' then
+  if order and order.status=='pending' then
+   order.status='complete'
+   notify('Марс уже в баре.', 'cat')
+  end
+  return
+ end
  if s.cfg.role=='dog' then
   local h=chiefs[s.key]
   local chief=Live.call(h,'getCharacter')
@@ -403,7 +423,7 @@ local function track(order)
  if not order then return end
  if order.kind=='replace' then
   recoverOrders[order.id]=order.status=='pending' and order.pid and order.member and true or nil
- elseif (order.kind=='hire' or order.kind=='dog') and order.pid then
+ elseif (order.kind=='hire' or Config.pets[order.kind]) and order.pid then
   recoverPatrols[order.pid]=not attached[order.pid] and true or nil
  end
 end
@@ -437,7 +457,7 @@ local function prepareNativePatrols(ctx)
   end
  end
  for pid,row in pairs(state.patrols)do
-  if row.town==ctx.town and row.template~=Config.dog then
+  if row.town==ctx.town and hireKind(row.template)=='hire' then
    highest=math.max(highest,tonumber(row.number) or 0)
    if not seen[pid] then count=count+1;seen[pid]=true end
   end
@@ -474,28 +494,33 @@ function M.hireOffer(chief,player)
  if ctx.nextPatrolNumber>MAX_HIRES then return nil,'HIRE_LIMIT' end
  return ctx.nextPatrolNumber,nil,ctx.openNewLedger
 end
-local function dogAvailable(ctx)
+local function petAvailable(ctx,kind)
+ local cat=kind=='cat'
+ local already=cat and 'MARS_ALREADY_HIRED' or 'BIM_ALREADY_HIRED'
  for _,order in pairs(Store.get().orders)do
-  if type(order)=='table' and order.kind=='dog' and order.metadata and order.metadata.town==ctx.town
-   and order.status~='refunded' and order.status~='cancelled' then return false,'BIM_ALREADY_HIRED' end
+  if type(order)=='table' and order.kind==kind and order.metadata and order.metadata.town==ctx.town
+   and (not cat or order.metadata.building==ctx.key)
+   and order.status~='refunded' and order.status~='cancelled' then return false,already end
  end
- local dogs,why=Roster.hiredInTown(ctx.town,true)
- if not dogs then return false,why end
- if #dogs>0 then return false,'BIM_ALREADY_HIRED' end
+ local hired,why=Roster.hiredInTown(ctx.town,Config.pets[kind].template,cat and ctx.key or nil)
+ if not hired then return false,why end
+ if #hired>0 then return false,already end
  return true
 end
-function M.dogOffer(chief,player)
- local ctx,why=context(chief,player)
+local function petOffer(chief,player,kind)
+ local ctx,why=context(chief,player,kind=='cat')
  if not ctx then return nil,why end
  if Store.evacuation(ctx.town) then return nil,'TOWN_EVACUATING' end
  M.buildingLoaded(ctx.key)
  local newLedger=M.newLedgerOffered()
  if not (hooksReady and Store.ready()) and not newLedger then return nil,'SERVICE_STORE_NOT_READY' end
  if pendingUnknown(ctx.town) then return nil,'PAYMENT_PENDING' end
- local ok,reason=dogAvailable(ctx)
+ local ok,reason=petAvailable(ctx,kind)
  if not ok then return nil,reason end
  return true,nil,newLedger
 end
+function M.dogOffer(chief,player)return petOffer(chief,player,'dog')end
+function M.catOffer(bartender,player)return petOffer(bartender,player,'cat')end
 local function openOrderLedger(ctx)
  if ctx.openNewLedger then
   local ok,why=Store.startNewOrders()
@@ -552,29 +577,38 @@ local function replace(ctx,selectedID)
  elseif order and order.status=='pending' then notify('Заказ замены оплачен. Ожидается завершение нативного создания и назначения; повторной оплаты не будет.')
  else failed('replace',reason,order)end
 end
-local function hire(ctx,nonce,dog)
- local kind=dog and 'dog' or 'hire'
- local price=dog and Config.dogPrice or HIRE_PRICE
- local number=dog and 0 or ctx.nextPatrolNumber
+local function hire(ctx,nonce,kind)
+ kind=kind or 'hire'
+ local pet=Config.pets[kind]
+ local price=pet and pet.price or HIRE_PRICE
+ local number=pet and 0 or ctx.nextPatrolNumber
  local base=number*3
- local cfg=dog and Config.copy(Config.dog) or Config.forHire(number)
- if dog then
-  local ready,why=false,'BIM_LOAD_HOOK_UNAVAILABLE'
-  if dogLoadReady then ready,why=Native.dogProtectionReady() end
-  if not ready then report('BIM_PREFLIGHT',why);notify('Найм Бима пока недоступен. Деньги не списаны.');return end
+ local cfg=pet and Config.copy(pet.template) or Config.forHire(number)
+ if pet then
+  local ready,why=false,'PET_LOAD_HOOK_UNAVAILABLE'
+  if petLoadReady then ready,why=Native.dogProtectionReady(kind) end
+  if not ready then report('PET_PREFLIGHT',why);notify('Найм пока недоступен. Деньги не списаны.',kind);return end
  end
  local ok,pre=pcall(Transport.preflight,ctx.building,cfg)
- if not ok then report('HIRED_PREFLIGHT',pre);notify('Отряд пока нельзя направить к башне. Деньги не списаны.');return end
+ if not ok then
+  report('HIRED_PREFLIGHT',pre)
+  notify(kind=='cat' and 'Марс пока не может добраться до бара. Деньги не списаны.'
+   or 'Отряд пока нельзя направить к башне. Деньги не списаны.',kind)
+  return
+ end
  local regular,reason=restoreTowerResident(ctx.building,nil,false,ctx.nativePatrols)
  local residentPID=Live.call(regular,'getPlatoonStringID')
  if not residentPID then
   report('HIRED_TOWER_CHECK',reason)
-  notify('Штатный отряд башни пока не подтверждён. Деньги не списаны.');return
+  notify(kind=='cat' and 'Бар пока не готов принять Марса. Деньги не списаны.'
+   or 'Штатный отряд башни пока не подтверждён. Деньги не списаны.',kind)
+  return
  end
  if not openOrderLedger(ctx) then return end
  -- The durable sequence prevents a fresh Lua session reusing an earlier
  -- dialogue nonce after loading the same campaign.
- local subject=dog and ('dog:'..ctx.town) or ('hire:'..tostring(Store.get().seq+1)..':'..nonce)
+ local subject=pet and (kind..':'..(kind=='cat' and ctx.key or ctx.town))
+  or ('hire:'..tostring(Store.get().seq+1)..':'..nonce)
  local order,receipt,reason=Orders.pay(kind,subject,price,ctx.wallet,
   {building=ctx.key,town=ctx.town,base=base,number=number,template=cfg.template,residentPID=residentPID},function(tx)
    local p=Transport.spawn(pre,ctx.building,cfg)
@@ -590,14 +624,15 @@ local function hire(ctx,nonce,dog)
   end)
  track(order)
  if order and order.status=='pending' then
-  notify(dog and 'Бим оплачен. Ждём его у башни.' or 'Отряд оплачен. Ожидается назначение задач.')
+  local message=({cat='Марс уже на пути в бар.',dog='Бим оплачен. Ждём его у башни.'})[kind]
+  notify(message or 'Отряд оплачен. Ожидается назначение задач.',kind)
  else failed(kind,reason,order)end
 end
 local function process(request)
  local chief=Live.call(request.chiefHand,'getCharacter')
  local player=Live.call(request.playerHand,'getCharacter')
  if id(chief)~=request.chiefKey or id(player)~=request.playerKey then return end
- local ctx,why=context(chief,player)
+ local ctx,why=context(chief,player,request.action=='cat')
  if not ctx then report('CONTEXT_UNAVAILABLE',why);notify('Начальник, игрок или башня сейчас недоступны для оформления заказа.');return end
  if request.action=='evacuate' then
   if not hooksInstalled then notify('Уход недоступен до подключения сохранения услуг.');return end
@@ -613,8 +648,11 @@ local function process(request)
  end
  ctx.wallet=playerWallet(player)
  if not ctx.wallet then report('PLAYER_WALLET_UNVERIFIED');notify('Кошелёк игрока недоступен. Деньги не списаны.');return end
- local price=({hire=HIRE_PRICE,replace=10000,dog=Config.dogPrice})[request.action]
- if Live.call(ctx.wallet,'getMoney')<price then failed(request.action,'INSUFFICIENT_FUNDS');return end
+ local pet=Config.pets[request.action]
+ local price=pet and pet.price or (request.action=='hire' and HIRE_PRICE or 10000)
+ local balance=Live.call(ctx.wallet,'getMoney')
+ if type(balance)~='number' then failed(request.action,'BALANCE_UNAVAILABLE');return end
+ if balance<price then failed(request.action,'INSUFFICIENT_FUNDS');return end
  if pendingUnknown(ctx.town) then notify('Сначала требуется завершить проверку предыдущего оплаченного заказа. Повторной оплаты не будет.');return end
  if request.action=='hire' or ctx.openNewLedger or Store.legacyOrdersArchived() then
   local ok,reason=prepareNativePatrols(ctx)
@@ -629,22 +667,23 @@ local function process(request)
   if ctx.nextPatrolNumber>MAX_HIRES then notify('Оба дополнительных отряда уже наняты.');return end
   if ctx.nextPatrolNumber~=request.hireSlot then notify('Предложение изменилось. Спроси начальника о найме ещё раз.');return end
   hire(ctx,request.nonce)
- elseif request.action=='dog' then
-  local available,reason=dogAvailable(ctx)
-  if not available then failed('dog',reason);return end
-  hire(ctx,request.nonce,true)
+ elseif pet then
+  local available,reason=petAvailable(ctx,request.action)
+  if not available then failed(request.action,reason);return end
+  hire(ctx,request.nonce,request.action)
  end
 end
 function M.observe(s,ms)
  if Store.retiredBuilding(s.key) then return end
  -- The chief can report current native observations while past payments are
  -- quarantined. Confirmed current deaths may be visible as read-only rows.
- if s.cfg.role=='chief' then
+ local bartender=s.cfg.shop=='bar' and s.cfg.role=='trader'
+ if s.cfg.role=='chief' or bartender then
   for _,m in ipairs(ms)do if Live.call(m.char,'isDead')==false then
    local ready,reason=Dialogue.attach(m.char)
    local status=ready and 'READY' or tostring(reason)
    if dialogueStatus[m.key]~=status then report('DIALOGUE_STATUS','member='..m.key..' status='..status);dialogueStatus[m.key]=status end
-   if s.key then chiefs[s.key]=Live.call(m.char,'getHandle') end
+   if s.key and not bartender then chiefs[s.key]=Live.call(m.char,'getHandle') end
   end end
  end
  if not Store.evacuationReady() then return end
@@ -700,7 +739,7 @@ local function scheduleRecovery(now)
  add('patrol',recoverPatrols);add('replace',recoverOrders)
 end
 function M.request(action,chief,player,selectedID,newLedger,hireSlot)
- if action~='replace' and action~='hire' and action~='evacuate' and action~='dog' then return false,'UNKNOWN_SERVICE'end
+ if action~='replace' and action~='hire' and action~='evacuate' and not Config.pets[action] then return false,'UNKNOWN_SERVICE'end
  if action=='replace' and (type(selectedID)~='string' or selectedID=='') then return false,'LOSS_SELECTION_REQUIRED'end
  if action=='hire' and hireSlot~=1 and hireSlot~=2 then return false,'HIRE_QUOTE_REQUIRED'end
  if #queue>=8 then return false,'SERVICE_QUEUE_FULL'end
@@ -827,15 +866,17 @@ function M.start()
  local ok,why=pcall(Dialogue.start,M)
  if not ok or not why then hooksReady=false;report('DIALOGUE_ERROR',why)end
  hooksInstalled=hooksReady
- -- Bim's native registration is restored when his actor is recreated on load.
- local dogLoad,token=pcall(Events.on,'Character::_NV_loadFromSerialisePostCreationStage',function(c)
-  if sid(c)==Config.dogCharacter then
-   local ok,why=pcall(protectDog,c)
-   if not ok then report('BIM_PROTECTION_ERROR',why) end
+ -- Pet protection is restored when the native actor is recreated on load.
+ local petLoad,token=pcall(Events.on,'Character::_NV_loadFromSerialisePostCreationStage',function(c)
+  local character=sid(c)
+  local pet=character==Config.dogCharacter and Config.pets.dog or character==Config.catCharacter and Config.pets.cat
+  if pet then
+   local ok,why=pcall(protectPet,c,pet)
+   if not ok then report('PET_PROTECTION_ERROR',why) end
   end
  end)
- dogLoadReady=dogLoad and not not token
- if not dogLoadReady then report('BIM_LOAD_HOOK_UNAVAILABLE') end
+ petLoadReady=petLoad and not not token
+ if not petLoadReady then report('PET_LOAD_HOOK_UNAVAILABLE') end
  started=true
  report('STARTED','native_dialogue=true replacement=10000 hire_three=20000 hire_limit=2 save_hooks='..tostring(hooksReady))
  return hooksReady

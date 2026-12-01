@@ -103,14 +103,14 @@ def audit_lua():
     require(seen == files, 'unreachable Lua modules: ' + ', '.join(
         str(p.relative_to(scripts)) for p in sorted(files - seen)))
     for name in ['Core.lua', 'KenshiLuaConsole.lua']:
-        require("'1.0-beta.8.8'" in (scripts / name).read_text(encoding='utf-8'),
-                f'{name} does not identify beta.8.8')
+        require("'1.0-beta.8.9'" in (scripts / name).read_text(encoding='utf-8'),
+                f'{name} does not identify beta.8.9')
     print('PASS all 127 Lua modules reachable from init.main; literal requires resolve; beta version matches')
 
 
 def audit_mods():
     mods = []
-    for name, count in [('KenshiShop', 304), ('KenshiShop_LegendaryCompat', 73)]:
+    for name, count in [('KenshiShop', 317), ('KenshiShop_LegendaryCompat', 73)]:
         path = ROOT / name / (name + '.mod')
         mod = km.ler(path)
         require(km.serializar(mod) == path.read_bytes(), f'{name}: binary roundtrip differs')
@@ -168,7 +168,7 @@ def mesh_materials(data):
 def audit_assets(mods):
     files = {p.relative_to(ROOT).as_posix().lower(): p
              for p in (ROOT / 'KenshiShop/character').rglob('*') if p.is_file()}
-    require(len(files) == 84, f'expected 84 character resources, found {len(files)}')
+    require(len(files) == 88, f'expected 88 character resources, found {len(files)}')
     used = set()
     for mod in mods:
         for record in mod['records']:
@@ -188,8 +188,12 @@ def audit_assets(mods):
             require(names and all(name in materials for name in names),
                     f'unused material definitions: {relative}')
             used.add(relative)
+        if path.suffix.lower() == '.skeleton':
+            require(path.name.encode() + b'\n' in path.with_suffix('.mesh').read_bytes(),
+                    f'mesh does not link to {relative}')
+            used.add(relative)
     require(used == files.keys(), f'unreferenced character resources: {sorted(files.keys() - used)}')
-    print('PASS all 84 character resources resolve and are used, including indirect OGRE material reference')
+    print('PASS all 88 character resources resolve, including OGRE mesh and skeleton references')
 
 
 def audit_archive(path):

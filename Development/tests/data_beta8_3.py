@@ -13,6 +13,7 @@ from build_beta8_3 import (BUILDING, DISPOSE_CORPSE, DUTY, JOE,
                            SEARCH_CORPSE, SQUAD, STATS, TRANSIT, sid)
 from build_beta8_4 import DESCRIPTION, DUTY_NAME, REPLACED_GOALS, update
 from build_beta8_8 import ASK, DOG, DUTY as DOG_DUTY, FOLLOW, NO, OFFER, RACE, SQUAD as DOG_SQUAD, YES
+import build_beta8_9 as mars
 
 
 def main():
@@ -24,6 +25,35 @@ def main():
         baseline = km.ler(source.name)
 
     updated = km.ler(ROOT / path)
+    by_id = {r['strid']: r for r in updated['records']}
+    assert updated['unknown'] == 11900
+    race = by_id[sid(mars.RACE)]
+    assert race['typecode'] == 7 and b'AI Goals' not in dict(race['extra'])
+    assert dict(race['filename'])[b'male mesh'] == b'./mods/KenshiShop/character/animals/mars/ksm.mesh'
+    cat = by_id[sid(mars.CAT)]
+    cat_refs = dict(cat['extra'])
+    assert cat['name'] == 'Марс'.encode() and cat['typecode'] == 76 and b'death items' not in cat_refs
+    assert cat_refs[b'race'] == [(sid(mars.RACE), 100, 0, 0)] and cat_refs[b'animations']
+    assert cat_refs[b'weapon'] == [(sid(mars.BITE), 0, 0, 0)]
+    assert not dict(by_id[sid(mars.BITE)]['bool'])[b'has collision']
+    assert dict(by_id[sid(mars.SQUAD)]['extra'])[b'animals'] == [(sid(mars.CAT), 1, 1, 100)]
+    assert dict(by_id[sid(mars.TRANSIT)]['extra']) == {b'Leader AI Goals': [(b'2543-gamedata.base', 0, 24, 0)]}
+    assert dict(by_id[sid(mars.DUTY)]['extra']) == {b'Leader AI Goals': [
+        (b'2543-gamedata.base', 0, 24, 0),
+        (b'1136-gamedata.base', 6, 23, 0),
+        (sid(10014), 0, 6, 0),
+        (sid(10014), 23, 24, 0),
+    ]}
+    assert dict(by_id[sid(mars.ROOT)]['extra'])[b'lines'][1][0] == b'12613-gamedata.base'
+    assert {r[0] for r in dict(by_id[sid(mars.GREETING)]['extra'])[b'lines']} == {
+        b'182-gamedata.quack', sid(mars.ASK), b'184-gamedata.quack',
+    }
+    assert [r[0] for r in dict(by_id[sid(mars.OFFER)]['extra'])[b'lines']] == [sid(mars.YES), sid(mars.NO)]
+    assert b'The Cat Mod' not in (ROOT / path).read_bytes()
+    mars_ids = {sid(n) for n in range(mars.RACE, mars.TRANSIT + 1)}
+    updated['records'] = [r for r in updated['records'] if r['strid'] not in mars_ids]
+    updated['unknown'] = 11800
+    assert km.serializar(updated) == subprocess.check_output(['git', 'show', f'v1.0-beta.8.8:{path}'], cwd=ROOT)
     by_id = {r['strid']: r for r in updated['records']}
     assert updated['unknown'] == 11800
     dog = by_id[sid(DOG)]
@@ -135,7 +165,7 @@ def main():
     for name in ('KenshiShop/scripts/Core/NPC/NativeCare.lua', 'KenshiShop_LegendaryCompat/KenshiShop_LegendaryCompat.mod'):
         prior = subprocess.check_output(['git', 'show', f'v1.0-beta.8.2:{name}'], cwd=ROOT)
         assert (ROOT / name).read_bytes() == prior, name
-    print('PASS Bim template, growth, schedule and dialogue; all unrelated FCS records unchanged.')
+    print('PASS Mars and Bim records, native shifts and dialogue; unrelated FCS records unchanged.')
 
 
 if __name__ == '__main__':

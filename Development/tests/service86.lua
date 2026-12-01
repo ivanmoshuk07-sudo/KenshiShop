@@ -151,6 +151,35 @@ test('all three patrols use the outside position, then bind the tower after allo
  end
  assert(nativeCount==3 and homeCount==3 and O.handleID(owns._homeBuilding)==state.building:getHandle():toString())
 end)
+test('Mars and Bim use one outside spawn and bind only their own home after allocation',function()
+ fixture(origin)
+ local Config=require('Core.Police.Services.Config')
+ local spawn={x=250,y=0,z=50}
+ local calls=0
+ local p={getOwnerships=function()return owns end}
+ owns.setHomeBuilding=function(self,target)assert(calls>0);self._homeBuilding=target end
+ local world={theFactory={createRandomSquad=function(_,_,position,_,count,home)
+  calls=calls+1
+  assert(position==spawn and count==1 and home==nil)
+  return p
+ end}}
+ local plan={world=world,origin=origin,town=service,faction=npc,spawn=spawn,template={}}
+ for _,template in ipairs({Config.dog,Config.cat})do
+  assert(Transport.spawn(plan,state.building,Config.copy(template))==p)
+  assert(O.handleID(owns._homeBuilding)==state.building:getHandle():toString())
+ end
+ assert(calls==2)
+end)
+test('Mars passive order is verified and applied only when needed',function()
+ local order,writes=nil,0
+ local c={
+  setStandingOrder=function(_,kind,value)assert(kind==13 and value==true);order=value;writes=writes+1 end,
+  getStandingOrder=function(_,kind)assert(kind==13);return order end,
+ }
+ assert(Work.ensurePassive(c) and Work.ensurePassive(c) and writes==1)
+ order=false;c.setStandingOrder=function()end
+ assert(not Work.ensurePassive(c))
+end)
 test('mission town binds exact building town while native home remains unchanged',function()
  fixture(origin);assert(Home.ensure(state,ms,bb));assert(Service.bind(state,bb))
  assert(O.handleID(bb:getMissionTown(false))=='service' and O.handleID(bb:getMissionTown(true))=='service')

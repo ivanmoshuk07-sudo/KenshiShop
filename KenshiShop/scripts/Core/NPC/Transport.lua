@@ -76,9 +76,9 @@ function M.preflight(building,config)
 end
 function M.spawn(p,building,config)
  MemberIndex.reset()
- local policeOutside=config.shop=='police' and (config.role=='patrol' or config.role=='dog')
+ local outsideOnly=config.pet or (config.shop=='police' and config.role=='patrol')
  local home=building
- if policeOutside then home=nil end
+ if outsideOnly then home=nil end
  local target=building:getHandle()
  local kind=(SquadType and SquadType.SQ_RESIDENT) or 1
  -- Native persistent squad, exact FCS leader/squad template. One squad per role.
@@ -90,7 +90,7 @@ function M.spawn(p,building,config)
  nil,nil,nil,true,target,p.town,1.0,
  -- Native NPC origin and player service target are distinct towns.
  kind,false)
- if platoon and policeOutside then
+ if platoon and outsideOnly then
   -- A non-null home can replace the spawn position inside the factory.
   -- Establish the service home after allocation. Return the platoon even
   -- when ownership has to finish on a later frame so allocation stays unique.

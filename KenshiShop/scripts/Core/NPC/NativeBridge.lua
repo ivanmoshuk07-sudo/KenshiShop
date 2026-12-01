@@ -32,9 +32,10 @@ function M.unprotectLimbs(med)
  if m and type(m.unprotectLimbs)=='function' then return m.unprotectLimbs(med)end
  return false,'NOSEVER_NATIVE_API_MISSING'
 end
-function M.dogProtectionReady()
+function M.dogProtectionReady(kind)
  local m,why=load()
  if not m then return false,why end
+ if kind=='cat' and m.petProtectionABI~=2 then return false,'MARS_NATIVE_ABI_MISSING' end
  if type(m.dogProtectionReady)~='function' then return false,'DOG_NATIVE_API_MISSING' end
  return m.dogProtectionReady()
 end

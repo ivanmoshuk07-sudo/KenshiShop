@@ -25,6 +25,13 @@ local DOG='11705-KenshiShop.mod'
 local DOG_PROMPT='11706-KenshiShop.mod'
 local CONFIRM_DOG='11707-KenshiShop.mod'
 local CANCEL_DOG='11708-KenshiShop.mod'
+local BAR_PACKAGE='11804-KenshiShop.mod'
+local BAR_ROOT='11805-KenshiShop.mod'
+local BAR_GREETING='11806-KenshiShop.mod'
+local CAT='11807-KenshiShop.mod'
+local CAT_PROMPT='11808-KenshiShop.mod'
+local CONFIRM_CAT='11809-KenshiShop.mod'
+local CANCEL_CAT='11810-KenshiShop.mod'
 local LEGACY_ORDER=' Старые записи об оплате повреждены. Этот заказ будет записан отдельно.'
 local SIZE=6
 local attached={}
@@ -53,40 +60,48 @@ local function chiefValid(c)
  return field(call(c,'getGameData'),'stringID')=='7310-KenshiShop.mod'
   and field(call(call(c,'getFaction'),'getData'),'stringID')=='400-KenshiShop.mod'
 end
+local function bartenderValid(c)
+ return field(call(c,'getGameData'),'stringID')=='7301-KenshiShop.mod'
+  and field(call(call(c,'getFaction'),'getData'),'stringID')=='400-KenshiShop.mod'
+end
 local function playerValid(c)
  return call(c,'isPlayerCharacter')==true and call(call(c,'getFaction'),'isThePlayer')==true
 end
-local function containsRoot(dialogue)
+local function containsRoot(dialogue,root)
  local choices=field(call(dialogue,'getConversationList',1),'conversationChoices')
- if choices then for i=1,#choices do if call(choices[i],'getStringID')==ROOT then return true end end end
+ if choices then for i=1,#choices do if call(choices[i],'getStringID')==root then return true end end end
  return false
 end
 function M.attach(chief)
- if not chiefValid(chief) then return false,'CHIEF_IDENTITY_MISMATCH'end
+ local bartender=bartenderValid(chief)
+ if not bartender and not chiefValid(chief) then return false,'SERVICE_IDENTITY_MISMATCH'end
+ local root=bartender and BAR_ROOT or ROOT
+ local package=bartender and BAR_PACKAGE or PACKAGE
  local key=handle(chief);local dialogue=field(chief,'dialogue')
  if not key or not dialogue then return false,'CHIEF_DIALOGUE_UNAVAILABLE'end
- if containsRoot(dialogue) then attached[key]={chief=chief,dialogue=dialogue};return true end
+ if containsRoot(dialogue,root) then attached[key]={chief=chief,dialogue=dialogue};return true end
  local previous=attached[key]
  if previous and previous.chief==chief and previous.dialogue==dialogue then return false,'CHIEF_DIALOGUE_READBACK_PENDING'end
- local world=getGameWorld();local data=world and call(world.gamedata,'getData',PACKAGE,73)
+ local world=getGameWorld();local data=world and call(world.gamedata,'getData',package,73)
  if not data then return false,'CHIEF_DIALOGUE_PACKAGE_MISSING'end
  local fn=field(dialogue,'addDialoguePackage')
  if type(fn)~='function' then return false,'CHIEF_DIALOGUE_API_MISSING'end
  local ok,err=pcall(fn,dialogue,data)
  if not ok then return false,'CHIEF_DIALOGUE_ATTACH_FAILED '..tostring(err)end
  attached[key]={chief=chief,dialogue=dialogue}
- if not containsRoot(dialogue) then return false,'CHIEF_DIALOGUE_READBACK_PENDING'end
- Log.console('NPC_CHIEF_DIALOGUE_ATTACHED chief='..key..' package='..PACKAGE)
+ if not containsRoot(dialogue,root) then return false,'CHIEF_DIALOGUE_READBACK_PENDING'end
+ Log.console('NPC_CHIEF_DIALOGUE_ATTACHED chief='..key..' package='..package)
  return true
 end
 local function invalidate()
  serial=serial+1;active=nil;queued=nil
 end
 function M.resetSession()attached={};invalidate()end
-local function context(dialogue)
+local function context(dialogue,bartender)
  local chief=call(dialogue,'getCharacter')
  local player=call(call(dialogue,'getConversationTarget'),'getCharacter')
- if not chiefValid(chief) or not playerValid(player) then return nil end
+ local valid=bartender and bartenderValid or chiefValid
+ if not valid(chief) or not playerValid(player) then return nil end
  local chiefKey,playerKey=handle(chief),handle(player)
  if not chiefKey or not playerKey then return nil end
  return chief,player,chiefKey,playerKey
@@ -100,11 +115,12 @@ local function close(s)
  s.internalClose=false
  if not ok then error('CHIEF_DIALOGUE_END_FAILED '..tostring(err),0)end
 end
-local function collect(dialogue)
+local function collect(dialogue,rootID)
+ rootID=rootID or ROOT
  local choices=field(invoke(dialogue,'getConversationList',1),'conversationChoices')
  assert(choices,'CHIEF_SELECTION_ROOT_UNAVAILABLE')
  local root
- for i=1,#choices do if call(choices[i],'getStringID')==ROOT then root=choices[i];break end end
+ for i=1,#choices do if call(choices[i],'getStringID')==rootID then root=choices[i];break end end
  assert(root,'CHIEF_SELECTION_ROOT_UNAVAILABLE')
  local nodes,seen,todo={}, {},{root}
  local scanned=0
@@ -120,6 +136,10 @@ local function collect(dialogue)
    local list=field(children,'conversationChoices')
    if list then for i=1,#list do todo[#todo+1]=list[i]end end
   end
+ end
+ if rootID==BAR_ROOT then
+  for _,key in ipairs({CAT_PROMPT,CONFIRM_CAT,CANCEL_CAT})do assert(nodes[key],'MARS_DIALOGUE_NODE_MISSING '..key)end
+  return nodes
  end
  for _,key in ipairs({LIST,PREV,NEXT,EXIT,EVACUATION_PROMPT,CONFIRM_EVACUATION,CANCEL_EVACUATION,HIRE_PROMPT,CONFIRM_HIRE,CANCEL_HIRE})do
   assert(nodes[key],'CHIEF_SELECTION_NODE_MISSING '..key)
@@ -219,8 +239,46 @@ local function request(api,action,chief,player,key,selected,newLedger,hireSlot)
   ..' reason='..tostring(why or 'NONE'))
  if ok~=true then error('CHIEF_DIALOGUE_REQUEST_FAILED '..tostring(why),0)end
 end
+local function startSession(dialogue,chief,player,chiefKey,playerKey,bartender)
+ invalidate()
+ active={dialogue=dialogue,chief=chief,player=player,chiefHand=chief:getHandle(),playerHand=player:getHandle(),
+  chiefKey=chiefKey,playerKey=playerKey,token=serial,phase='menu',bartender=bartender}
+end
+local function catDialogue(api,dialogue,line,key)
+ local bartender,player,bartenderKey,playerKey=context(dialogue,true)
+ if not bartender then return end
+ if key==CAT and not inView(dialogue,line,BAR_GREETING) then return end
+ if key==BAR_GREETING or (key==CAT and not active) then
+  startSession(dialogue,bartender,player,bartenderKey,playerKey,true)
+  if key==BAR_GREETING then return end
+ end
+ local s=active
+ if not matches(s,dialogue,bartenderKey,playerKey) or not s.bartender then return end
+ if key==CAT and s.phase=='menu' then
+  s.nodes=collect(dialogue,BAR_ROOT)
+  local offered,why,newLedger=api.catOffer(bartender,player)
+  s.catOffered=offered;s.newLedger=newLedger
+  local quote='За 100 кат могу завести кота. Его зовут Марс.'
+  if not offered then
+   quote=why=='MARS_ALREADY_HIRED' and 'У нас уже живёт Марс.' or 'Сейчас завести Марса не получится.'
+  elseif newLedger then quote=quote..LEGACY_ORDER end
+  text(s.nodes[CAT_PROMPT],quote)
+  locked(s,s.nodes[CONFIRM_CAT],not offered)
+  text(s.nodes[CANCEL_CAT],offered and 'Давай потом.' or 'Закончить разговор.')
+  advance(s,s.nodes[CAT_PROMPT],'cat',true)
+  return
+ end
+ if (key~=CONFIRM_CAT and key~=CANCEL_CAT) or s.phase~='cat' or s.nodes[key]~=line
+  or not inView(dialogue,line,CAT_PROMPT) then return end
+ if key==CONFIRM_CAT and (not s.catOffered or invoke(dialogue,'isLocked',line)) then return end
+ s.phase='finished';queued=nil
+ if key==CONFIRM_CAT then request(api,'cat',bartender,player,key,nil,s.newLedger) end
+end
 local function dispatch(api,dialogue,line)
  local key=call(line,'getStringID')
+ if key==BAR_GREETING or key==CAT or key==CAT_PROMPT or key==CONFIRM_CAT or key==CANCEL_CAT then
+  return catDialogue(api,dialogue,line,key)
+ end
  local menuReply=key==CHECK or key==HIRE or key==LEAVE or key==EVACUATE or key==DOG
  if key~=GREETING and not menuReply and not selectedLine(key) then return end
  local chief,player,chiefKey,playerKey=context(dialogue)
@@ -232,9 +290,7 @@ local function dispatch(api,dialogue,line)
  end
  if menuReply and not inView(dialogue,line,GREETING) then return end
  if key==GREETING or (menuReply and not active) then
-  invalidate()
-  active={dialogue=dialogue,chief=chief,player=player,chiefHand=chief:getHandle(),playerHand=player:getHandle(),
-   chiefKey=chiefKey,playerKey=playerKey,token=serial,phase='menu'}
+  startSession(dialogue,chief,player,chiefKey,playerKey,false)
   if key==GREETING then return end
  end
  local s=active
@@ -354,7 +410,8 @@ local function openQueued()
  local s=job.session
  if active~=s or s.token~=job.token then return end
  local chief=call(s.chiefHand,'getCharacter');local player=call(s.playerHand,'getCharacter')
- if not chiefValid(chief) or not playerValid(player) or handle(chief)~=s.chiefKey or handle(player)~=s.playerKey
+ local valid=s.bartender and bartenderValid or chiefValid
+ if not valid(chief) or not playerValid(player) or handle(chief)~=s.chiefKey or handle(player)~=s.playerKey
   or field(chief,'dialogue')~=s.dialogue then invalidate();return end
  local ended=call(s.dialogue,'conversationHasEnded')
  if ended==false then
@@ -388,7 +445,7 @@ end
 function M.start(api)
  assert(type(api)=='table' and type(api.request)=='function' and type(api.listLosses)=='function'
   and type(api.newLedgerOffered)=='function' and type(api.hireOffer)=='function'
-  and type(api.dogOffer)=='function','CHIEF_SERVICE_API_REQUIRED')
+  and type(api.dogOffer)=='function' and type(api.catOffer)=='function','CHIEF_SERVICE_API_REQUIRED')
  if started then return true end
  local actionHook=Events.on('Dialogue::_doActions',function(dialogue,line)
   local ok,why=pcall(dispatch,api,dialogue,line)
@@ -415,7 +472,9 @@ function M.start(api)
    local key=call(line,'getStringID')
    -- A newly opened ordinary greeting can establish its session inside the
    -- original call. Every other external start supersedes any old selection.
-   if active.dialogue~=dialogue or active.phase~='menu' or (key~=ROOT and key~=GREETING) then invalidate()end
+   local greeting=active.bartender and (key==BAR_ROOT or key==BAR_GREETING)
+    or (not active.bartender and (key==ROOT or key==GREETING))
+   if active.dialogue~=dialogue or active.phase~='menu' or not greeting then invalidate()end
   end
   return default
  end),'CHIEF_SELECTION_START_HOOK_UNAVAILABLE')

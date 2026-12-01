@@ -28,6 +28,7 @@ function M.package(cfg)
  elseif cfg.role=='chief' then return '10003-KenshiShop.mod','KSB2 Police chief'
  elseif cfg.role=='undertaker' then return '11602-KenshiShop.mod','KS Undertaker service'
  elseif cfg.role=='dog' then return '11703-KenshiShop.mod','KS Bim town watch'
+ elseif cfg.role=='cat' then return '11803-KenshiShop.mod','KS Mars bar and town'
  elseif cfg.role=='patrol' then
   if cfg.patrolNight then return '11001-KenshiShop.mod','KSB3 Hired night patrol' end
   return '10004-KenshiShop.mod','KSB2 Town patrol'
@@ -39,6 +40,13 @@ end
 local function fail(s,r,why)
  r.tries=r.tries+1;say(s,'FAIL',tostring(why)..' attempt='..r.tries..'/3')
  return false
+end
+function M.ensurePassive(c)
+ local orders=MessageForB and MessageForB.StandingOrder
+ local passive=orders and orders.M_SET_ORDER_PASSIVE or 13
+ if Live.call(c,'getStandingOrder',passive)==true then return true end
+ Live.call(c,'setStandingOrder',passive,true)
+ return Live.call(c,'getStandingOrder',passive)==true
 end
 function M.ensure(s,ms)
  local id,label=M.package(s.cfg)
@@ -137,7 +145,8 @@ function M.ensure(s,ms)
   end
   r.homeDone=true
  end
- if s.cfg.role~='undertaker' and s.cfg.role~='patrol' and s.cfg.role~='dog' then
+ if s.cfg.role=='cat' and not M.ensurePassive(lead) then return fail(s,r,'MARS_PASSIVE_UNAVAILABLE') end
+ if s.cfg.role~='undertaker' and s.cfg.role~='patrol' and not s.cfg.pet then
   local nodeOK,nodeWhy=Nodes.ensure(s,s.building)
   if not nodeOK then
    if r.nodeWhy~=nodeWhy then say(s,'WAIT_NODES',nodeWhy);r.nodeWhy=nodeWhy end
@@ -156,7 +165,8 @@ function M.ensure(s,ms)
  local awake,err=Activate.ensure(r,ms)
  if not awake then return fail(s,r,'NATIVE_ACTIVATION '..tostring(err)) end
  r.done=true;r.installed=true
- local priorities=s.cfg.role=='undertaker' and 'urgent=3 furnace_job=native' or 'urgent=3 rescue=2 work=1'
+ local priorities=s.cfg.role=='undertaker' and 'urgent=3 furnace_job=native'
+  or (s.cfg.role=='cat' and 'passive=true' or 'urgent=3 rescue=2 work=1')
  say(s,'READY','package='..id..' label='..label..' service='..tostring(Origin.id(s.building:getTown()))..' '..priorities..' gameplay=UNVERIFIED')
  return true
 end

@@ -18,7 +18,7 @@ local function character(key,data,faction,player)
  return c
 end
 local calls,chief,player,dialogue,nodes,choices,ready,losses
-local failText,failLock,failOpen,failList,storeUnavailable,cstringText,readOnly,newLedger,hireSlot
+local failText,failLock,failOpen,failList,storeUnavailable,cstringText,readOnly,newLedger,hireSlot,alreadyCat
 local function node(number)
  local texts={'placeholder'}
  local n={getStringID=function()return sid(number)end,setupChildren=function()end}
@@ -43,6 +43,8 @@ local function tree()
  children(11107,{11300});children(11300,{11301,11302})
  children(11105,{11400});children(11400,{11401,11402})
  children(11705,{11706});children(11706,{11707,11708})
+ for n=11805,11810 do node(n)end
+ children(11805,{11806});children(11806,{11807});children(11807,{11808});children(11808,{11809,11810})
  local list={}
  for i=0,5 do
   for _,base in ipairs({11210,11230,11240,11250})do node(base+i)end
@@ -57,8 +59,9 @@ local function nativeDialogue(c)
  function d:getConversationTarget()return hand(self.target and 'player',self.target)end
  function d:getConversationList()return {conversationChoices=choices}end
  function d:addDialoguePackage(data)
-  assert(data.stringID=='11100-KenshiShop.mod');calls.add=calls.add+1
-  if ready then choices[1]=nodes[11101]end
+  local root=({['11100-KenshiShop.mod']=11101,['11804-KenshiShop.mod']=11805})[data.stringID]
+  assert(root);calls.add=calls.add+1
+  if ready then choices[1]=nodes[root]end
  end
  function d:endDialogue(ended)
   assert(ended);calls.close=calls.close+1
@@ -84,6 +87,7 @@ local function fixture()
  Dialogue.resetSession();logs={};requests={};calls={add=0,close=0,open=0};ready=true
  failText=false;failLock=false;failOpen=false;failList=false;storeUnavailable=false;cstringText=false;readOnly=false;newLedger=false
  hireSlot=1
+ alreadyCat=false
  losses={{id='dead-a',label='Первый: охрана бара'},{id='dead-b',label='Второй: продавец оружия'},
   {id='dead-c',label='Третий: патрульный'}}
  tree();choices={}
@@ -91,7 +95,7 @@ local function fixture()
  player=character('player','player-template','204-gamedata.base',true)
  dialogue=nativeDialogue(chief)
  function getGameWorld()return {gamedata={getData=function(_,key,kind)
-  assert(key=='11100-KenshiShop.mod' and kind==73);return {stringID=key}
+  assert((key=='11100-KenshiShop.mod' or key=='11804-KenshiShop.mod') and kind==73);return {stringID=key}
  end}}end
 end
 Dialogue.start({listLosses=function(c,p)
@@ -104,6 +108,10 @@ end,newLedgerOffered=function()return newLedger end,hireOffer=function()
  return hireSlot,hireSlot==nil and 'HIRE_LIMIT' or nil,newLedger
 end,dogOffer=function()
  if hireSlot==nil then return nil,'BIM_ALREADY_HIRED' end
+ return true,nil,newLedger
+end,catOffer=function(c,p)
+ assert(c:getGameData().stringID=='7301-KenshiShop.mod' and p==player)
+ if alreadyCat then return nil,'MARS_ALREADY_HIRED' end
  return true,nil,newLedger
 end,request=function(action,c,p,selected,fresh,slot)
  requests[#requests+1]={action=action,chief=c,player=p,id=selected,fresh=fresh,slot=slot};return true
@@ -127,6 +135,25 @@ local function selected(n)
 end
 local count=0
 local function test(name,fn)fn();count=count+1;print('PASS '..name)end
+
+test('the bartender alone offers Mars, with free cancellation and one confirmation',function()
+ fixture()
+ local bartender=character('bartender','7301-KenshiShop.mod','400-KenshiShop.mod',false)
+ dialogue=nativeDialogue(bartender)
+ assert(Dialogue.attach(bartender))
+ local function open()
+  dialogue.target=player;dialogue.ended=false;dialogue.currentLine=nodes[11806]
+  action(11806);action(11807);frame()
+  assert(dialogue.currentLine==nodes[11808])
+ end
+ open();assert(nodes[11808].texts[1]:find('100 кат',1,true))
+ terminal(11810);assert(#requests==0)
+ open();action(11809);action(11809)
+ assert(#requests==1 and requests[1].action=='cat' and requests[1].chief==bartender)
+ alreadyCat=true;open();action(11809)
+ assert(#requests==1 and dialogue:isLocked(nodes[11809]))
+ fixture();greet();action(11807);frame();action(11809);assert(#requests==0)
+end)
 
 test('Bim is a separate offer, with a free refusal and a single confirmation',function()
  fixture();assert(Dialogue.attach(chief));greet();action(11705);frame()
@@ -327,7 +354,8 @@ test('binary-safe saved names remain selectable through native C-string text set
 end)
 test('starting twice keeps the original dispatcher and API',function()
  fixture();local function unexpected()error('must keep original API')end
- Dialogue.start({request=unexpected,listLosses=unexpected,newLedgerOffered=unexpected,hireOffer=unexpected,dogOffer=unexpected})
+ Dialogue.start({request=unexpected,listLosses=unexpected,newLedgerOffered=unexpected,hireOffer=unexpected,
+  dogOffer=unexpected,catOffer=unexpected})
  assert(#events['Dialogue::_doActions']==1 and #events['MyGUI::Gui::eventFrameStart']==1)
  assert(Dialogue.attach(chief));greet();action(11105);frame();action(11401);assert(#requests==1)
 end)

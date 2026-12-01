@@ -21,3 +21,5 @@ cl /nologo /LD /MT /EHsc /std:c++17 /O2 /W4 /WX /DNDEBUG Development\NativeBridg
 В beta.8.8 `dogProtectionReady` проверяет адреса и фактическую инструкцию чтения флага смерти. `protectDog` регистрирует медицинский объект Бима. Нативные вызовы обрабатывают смертельный исход, объявление смерти и поедание. Деструктор и смена расы очищают регистрацию. Остальные персонажи проходят обычные нативные вызовы.
 
 DLL beta.8.8 собрана из `36a2c5c`. Windows-проверка покрывает нокаут, смертельные исходы, поедание, очистку регистрации и передачу вызовов для остальных NPC. SHA-256 DLL `28b369b02a4f4a15ef200acc5ddda209446f8fb3ef35fb1207ad99ea02d63a96`. [Сборка и проверка](https://github.com/ivanmoshuk07-sudo/KenshiShop/actions/runs/46652605767)
+
+В beta.8.9 защита также принимает расу Марса `11800-KenshiShop.mod`. Признак `petProtectionABI=2` позволяет проверить поддержку до оплаты. DLL собрана из `679e2bc`. SHA-256 `82eb07ac6d9cd6b0227e2f3f715c8583fb78646cc3e19bb9ad50f42708123001`. [Сборка и проверка](https://github.com/ivanmoshuk07-sudo/KenshiShop/actions/runs/46702598712)

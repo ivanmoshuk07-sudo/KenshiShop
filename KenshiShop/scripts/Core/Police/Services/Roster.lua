@@ -114,14 +114,14 @@ function M.platoons()
  if not w then return {},false,'WORLD_UNAVAILABLE' end
  return lists(w)
 end
-function M.hiredInTown(townID,dogOnly)
+function M.hiredInTown(townID,petTemplate,buildingID)
  local grouped,complete,why=M.platoons()
  if not complete then return nil,why end
  local seen,patrols={},{}
  for _,list in ipairs(grouped)do
   for _,p in ipairs(list)do
    local template=dataID(field(p,'squadTemplate'))
-   if (dogOnly and template==Config.dog) or (not dogOnly and (template==Config.hired or template==Config.hiredGuard)) then
+   if (petTemplate and template==petTemplate) or (not petTemplate and (template==Config.hired or template==Config.hiredGuard)) then
     local pid=platoonID(p)
     if not pid or factionID(p)~=Config.faction then return nil,'HIRED_NATIVE_ID_UNVERIFIED' end
     if not seen[pid] and not Store.retiredPlatoon(pid) and field(p,'isDead')~=true then
@@ -134,9 +134,10 @@ function M.hiredInTown(townID,dogOnly)
      if not town and not (key and recorded and recorded.building==key) then
       return nil,'HIRED_NATIVE_HOME_UNVERIFIED'
      end
-     if town==townID then
+     if town==townID and (not buildingID or key==buildingID) then
+      local expected=template==Config.cat and Config.bar or Config.tower
       if not key or call(building,'isValid')~=true or id(building)~=key
-       or dataID(call(building,'getGameData'))~=Config.tower or Store.retiredBuilding(key) then
+       or dataID(call(building,'getGameData'))~=expected or Store.retiredBuilding(key) then
        return nil,'HIRED_NATIVE_TOWER_UNVERIFIED'
       end
       rememberBuilding(building,key)
@@ -168,7 +169,7 @@ function M.config(p)
  if cfg and cfg.serviceHired then
   local pid=platoonID(p)
   local saved=pid and Store.get().patrols[pid]
-  if cfg.role~='dog' and saved and type(saved.number)=='number' then cfg=Config.forHire(saved.number,template) end
+  if not cfg.pet and saved and type(saved.number)=='number' then cfg=Config.forHire(saved.number,template) end
   cfg.existingID=pid
  end
  return cfg
