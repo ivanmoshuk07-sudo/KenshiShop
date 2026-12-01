@@ -9,8 +9,8 @@ local function emit(name,...)
  for _,fn in ipairs(events[name] or {})do fn(...)end
 end
 package.loaded.Diagnostics={console=function(s)logs[#logs+1]=s end,error=function(s)error(s)end}
-local clock,bank,spawns,adopts,finishes,postChecks,scans,memberReads,lookups=100,100000,0,0,0,0,0,0,0
-local blockPosts,waitFinish,unknownMember,scanAvailable=false,false,false,true
+local clock,bank,spawns,adopts,finishes,scans,memberReads,lookups=100,100000,0,0,0,0,0,0
+local blockSpawn,waitFinish,unknownMember,scanAvailable=false,false,false,true
 local lastSpawnRecord,lastSpawnTemplate
 local dialogueAttaches,rosterObservations=0,0
 local native,buildings,monitors,stopped,monitorConfigs={},{},{},{},{}
@@ -88,14 +88,7 @@ end
 package.loaded['Core.NPC.Controller']={new=driver}
 for _,cfg in pairs(Config.templates)do if cfg.driver then package.loaded[cfg.driver]=driver()end end
 package.loaded['Core.NPC.RoleAI']={ensure=function(s)s.work=s.work or {};s.work.done=true;return true end}
-package.loaded['Core.NPC.PostDuty']={candidates=function(_,_,_,indoor)return indoor and {1,2,3,4} or {7}end,day=function()return true end}
-package.loaded['Core.NPC.NativeNodes']={available=function()return true end,target=function(s,_,_,index,slot)
- postChecks=postChecks+1
- if blockPosts then return nil,'INVALID_POST'end
- if s.cfg.towerPosts then assert(slot==false and index<=4) else assert(type(slot)=='number' and index==7) end
- return {outside=slot,floor=0}
-end}
-package.loaded['Core.NPC.Transport']={preflight=function()return {}end,
+package.loaded['Core.NPC.Transport']={preflight=function()assert(not blockSpawn,'NO_VALID_OUTSIDE_NAVMESH_POSITION');return {}end,
  members=function(_,p,_,fresh)assert(fresh==true,'paid readback must bypass shared membership cache');memberReads=memberReads+1;return p.members end,
  spawn=function(_,b,cfg)
   spawns=spawns+1;local pid='hired'..spawns
@@ -156,10 +149,10 @@ local function fixture()
  Services.resetSession();native={original=original};original.members={member('survivor')};original.home=tower
  monitors={};stopped={};monitorBuildings={};monitorConfigs={};tower.refuseResidentSet=false
  tower:setResidentSquad(original);dutyReady=true;readyWorld=true
- clock=100;bank=100000;spawns=0;adopts=0;finishes=0;postChecks=0;logs={};notices={}
+ clock=100;bank=100000;spawns=0;adopts=0;finishes=0;logs={};notices={}
  lastSpawnRecord=nil;lastSpawnTemplate=nil
  dialogueAttaches=0;rosterObservations=0;priorPatrols={};patrolsAvailable=true
- blockPosts=false;waitFinish=false;unknownMember=false;scanAvailable=true
+ blockSpawn=false;waitFinish=false;unknownMember=false;scanAvailable=true
  mayDepart=true;mayReturn=true;departChecks=0;propertyReturns=0
  emit('PlayerInterface::loadFromSerialise',{},data())
  Store.get().roster.dead={id='dead',pid='original',building='shop',town='city',squadTemplate='7802-KenshiShop.mod',
@@ -179,12 +172,8 @@ local function exerciseDuty()
   local p=native[pid]
   local cfg=monitorConfigs[pid]
   if p and p.members and monitors[pid] and cfg and cfg.serviceHired then
-   local assignment={}
-   for _,m in ipairs(p.members)do
-    assignment[m.key]=cfg.towerPosts and {mode='FLOOR_0',node={outside=false,floor=0}} or {mode='DAY'}
-   end
    Services.hiredDuty({pid=pid,key=b:getHandle():toString(),now=clock,cfg=cfg,
-    work={done=true},postDuty={members=assignment}},p.members)
+    work={done=true,rest={ready=true,status='NO_TAVERN'}}},p.members)
   end
  end
 end
@@ -295,10 +284,10 @@ end)
 test('two extra squads cost once each, keep distinct duties and close further hiring',function()
  fixture();assert(Services.hireOffer(chief,player)==1);click('hire')
  assert(Services.hireOffer(chief,player)==2);click('hire')
- assert(bank==60000 and spawns==2 and adopts==2 and postChecks==6)
+ assert(bank==60000 and spawns==2 and adopts==2)
  assert(Store.get().patrols.hired1.base==3 and Store.get().patrols.hired2.base==6)
  assert(native.hired1.squadTemplate.stringID==Config.hired and monitorConfigs.hired1.patrolNight)
- assert(native.hired2.squadTemplate.stringID==Config.hiredGuard and monitorConfigs.hired2.towerPosts)
+ assert(native.hired2.squadTemplate.stringID==Config.hiredGuard and monitorConfigs.hired2.restPlace=='tower')
  local slot,why=Services.hireOffer(chief,player);assert(slot==nil and why=='HIRE_LIMIT')
  click('hire');assert(bank==60000 and spawns==2)
  assert(tower.residentSquad:getPlatoon()==original,'factory-created hired patrol must not replace the tower resident')
@@ -327,10 +316,10 @@ test('the two-hire limit survives losing both squads and reloading',function()
  local otherChief=setmetatable({getOwnerships=function()return {_homeBuilding=otherTower:getHandle()}end},{__index=chief})
  assert(Services.hireOffer(otherChief,player)==1)
 end)
-test('missing posts or funds do not charge or allocate',function()
- fixture();blockPosts=true;click('hire');assert(bank==100000 and spawns==0)
- blockPosts=false;bank=19999;click('hire');assert(bank==19999 and spawns==0)
- bank=100000;blockPosts=true;click('hire');assert(bank==100000 and spawns==0)
+test('missing exterior spawn or funds do not charge or allocate',function()
+ fixture();blockSpawn=true;click('hire');assert(bank==100000 and spawns==0)
+ blockSpawn=false;bank=19999;click('hire');assert(bank==19999 and spawns==0)
+ bank=100000;blockSpawn=true;click('hire');assert(bank==100000 and spawns==0)
 end)
 test('hired checkout waits for observed native duty before closing the paid order',function()
  fixture();dutyReady=false;click('hire')
@@ -356,7 +345,7 @@ test('three legacy paid squads reattach when the last hire displaced the tower r
  local save=data();emit('PlayerInterface::serialise',{},save);emit('PlayerInterface::loadFromSerialise',{},save)
  local before=adopts;recover()
  assert(tower.residentSquad:getPlatoon()==original and adopts==before+3 and bank==40000 and spawns==3)
- assert(monitorConfigs.hired2.towerPosts and monitorConfigs.hired2.template==Config.hired)
+ assert(monitorConfigs.hired2.restPlace=='tower' and monitorConfigs.hired2.template==Config.hired)
  click('hire');assert(bank==40000 and spawns==3)
  assert(Store.get().orders['3'].status=='pending')
  dutyReady=true;exerciseDuty();assert(Store.get().orders['3'].status=='complete' and bank==40000 and spawns==3)
@@ -584,10 +573,10 @@ test('explicit new hire opens a separate ledger only after funds and native pref
  click('hire');assert(bank==100000 and spawns==0 and not Store.ready())
  bank=15574;click('hire',nil,true);assert(bank==15574 and spawns==0 and not Store.ready())
  bank=100000;patrolsAvailable=false;click('hire',nil,true);assert(bank==100000 and spawns==0 and not Store.ready())
- patrolsAvailable=true;blockPosts=true;click('hire',nil,true);assert(bank==100000 and spawns==0 and not Store.ready())
+ patrolsAvailable=true;blockSpawn=true;click('hire',nil,true);assert(bank==100000 and spawns==0 and not Store.ready())
  priorPatrols={{pid='old-live',building='tower',town='city',template=Config.hired}}
  native['old-live']=squad('old-live',Config.hired,tower)
- blockPosts=false;click('hire',nil,true)
+ blockSpawn=false;click('hire',nil,true)
  assert(Store.ready() and Store.legacyOrdersArchived() and bank==80000 and spawns==1)
  assert(Store.get().patrols['old-live'].base==3 and Store.get().patrols['old-live'].order==nil)
  assert(Store.get().patrols.hired1.base==6 and Store.get().orders['1'].cost==20000)

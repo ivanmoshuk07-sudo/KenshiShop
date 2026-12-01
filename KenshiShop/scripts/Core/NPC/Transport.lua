@@ -1,6 +1,7 @@
 -- KenshiShop alpha.22: finite, isolated NPC spawning and navigation helpers.
 local Origin=require('Core.NPC.OriginTown')
 local MemberIndex=require('Core.NPC.MemberIndex')
+local Log=require('Diagnostics')
 local M={}
 function M.valid(p)
  return p and type(p.x)=='number' and type(p.y)=='number' and type(p.z)=='number'
@@ -75,15 +76,32 @@ function M.preflight(building,config)
 end
 function M.spawn(p,building,config)
  MemberIndex.reset()
+ local patrol=config.shop=='police' and config.role=='patrol'
+ local home=building
+ if patrol then home=nil end
+ local target=building:getHandle()
+ local kind=(SquadType and SquadType.SQ_RESIDENT) or 1
  -- Native persistent squad, exact FCS leader/squad template. One squad per role.
  -- The 11th supplied parameter (AItarget) MUST be a real KenshiLua.hand.
  -- Alpha.21 passed nil there and every spawn failed with 'bad argument #12'.
  -- Use the parent building handle; target town remains the shop's town.
- return p.world.theFactory:createRandomSquad(
- p.faction,p.spawn,assert(p.origin,'NPC_ORIGIN_MISSING'),config.count,building,p.template,
- nil,nil,nil,true,building:getHandle(),p.town,1.0,
+ local platoon=p.world.theFactory:createRandomSquad(
+ p.faction,p.spawn,assert(p.origin,'NPC_ORIGIN_MISSING'),config.count,home,p.template,
+ nil,nil,nil,true,target,p.town,1.0,
  -- Native NPC origin and player service target are distinct towns.
- ((SquadType and SquadType.SQ_RESIDENT) or 1),false)
+ kind,false)
+ if platoon and patrol then
+  -- A non-null home can replace the spawn position inside the factory.
+  -- Establish the service home after allocation. Return the platoon even
+  -- when ownership has to finish on a later frame so allocation stays unique.
+  local ok,why=pcall(function()
+   local owns=assert(platoon:getOwnerships(),'PATROL_OWNERSHIP_LOADING')
+   owns:setHomeBuilding(target,kind)
+   assert(Origin.handleID(owns._homeBuilding)==Origin.handleID(target),'PATROL_HOME_LOADING')
+  end)
+  if not ok then Log.console('NPC_PATROL_HOME_PENDING '..tostring(why)) end
+ end
+ return platoon
 end
 -- KenshiLua exposes world.charUpdateListMain as iterable ogre_unordered_set<Character*>.
 -- Do not use undocumented ActivePlatoon.characterHandles (lightuserdata).

@@ -24,9 +24,9 @@ local function rosterKey(ms)
  local keys={};for _,m in ipairs(ms)do keys[#keys+1]=m.key end
  table.sort(keys);return table.concat(keys,'\0')
 end
-function M.candidates(shop,role,floor,towerPosts)
+function M.candidates(shop,role,floor)
  local out={}
- local kind=(role=='trader' or towerPosts) and 1 or 2
+ local kind=role=='trader' and 1 or 2
  for i,p in ipairs(Posts[shop] or {})do
   if p.kind==kind and p.floor==floor then out[#out+1]=i end
  end
@@ -61,14 +61,10 @@ end
 function M.tick(s,ms)
  if not s.work or not s.work.done or not s.building or type(s.now)~='number' then return end
  local role=s.cfg.role
- local towerPosts=s.cfg.towerPosts
- local rotate=role=='guard' and not towerPosts
- -- Patrols retain the native route in the day; only the night shift gets
- -- personal post subjects. The leader/follower FCS goals are time-gated too.
- if role=='patrol' and s.cfg.shop~='police' then return end
+ if role=='patrol' then return end
+ local rotate=role=='guard'
  if role=='trader' and (s.cfg.shop=='bar' or s.cfg.shop=='robotics') then return end
- local state=s.postDuty or {members={},floorByMember={},patrolSlots={}};s.postDuty=state
- state.patrolSlots=state.patrolSlots or {}
+ local state=s.postDuty or {members={},floorByMember={}};s.postDuty=state
  local roster=rosterKey(ms)
  local rollback=state.lastNow and s.now<state.lastNow
  local awake=not state.nextWake or s.now>=state.nextWake or state.roster~=roster or rollback
@@ -96,14 +92,13 @@ function M.tick(s,ms)
  end
  if not awake then return end
  local day=M.day(s.now)
- local patrolActive=role=='patrol' and ((s.cfg.patrolNight and not day) or (not s.cfg.patrolNight and day))
  if rollback then
   for _,r in pairs(state.members)do r.nextAt=s.now end
  end
  local present={};for _,m in ipairs(ms)do present[m.key]=true end
  for key in pairs(state.members)do
   if not present[key]then
-   state.members[key]=nil;state.floorByMember[key]=nil;state.patrolSlots[key]=nil
+   state.members[key]=nil;state.floorByMember[key]=nil
   end
  end
  Nodes.prune(s,ms)
@@ -125,17 +120,13 @@ function M.tick(s,ms)
  table.sort(ordered,function(a,b)return a.key<b.key end)
  for rank,m in ipairs(ordered)do
   local r=state.members[m.key] or {member=m.key,index=0,tries=0};state.members[m.key]=r
-  if role=='patrol' and state.patrolSlots[m.key]==nil then
-   local used={};for _,slot in pairs(state.patrolSlots)do used[slot]=true end
-   for slot=1,3 do if not used[slot] then state.patrolSlots[m.key]=slot;break end end
-  end
   if tracePosts then observe(s,r,m.char) else r.observeAt=nil end
   if role=='guard' and state.floorByMember[m.key]==nil then
    -- Native names persist in the save, so a surviving second-floor guard
    -- keeps that role after reloading even when the first guard has died.
    local name=Live.call(m.char,'getName') or ''
    local saved=tonumber(name:match('^KS: Охрана %((%d+) этаж%)$'))
-   state.floorByMember[m.key]=towerPosts and 0 or ((saved==1 or saved==2) and saved-1 or (rank-1)%2)
+   state.floorByMember[m.key]=(saved==1 or saved==2) and saved-1 or (rank-1)%2
   end
   local floor=role=='guard' and state.floorByMember[m.key] or 0
   local mode=role=='guard' and ('FLOOR_'..floor) or (day and 'DAY' or 'NIGHT')
@@ -143,19 +134,17 @@ function M.tick(s,ms)
   if due and r.tries<3 then
    local safe,why=Jobs.safe(m.char)
    if not safe then report(s,r,'DEFER',why)
-   elseif (role=='trader' and day) or patrolActive then
+   elseif role=='trader' and day then
     local ok,err=Jobs.clear(m.char)
     if ok then
      if r.node then Nodes.claim(s,nil,false,m)end
      r.node=nil;r.mode=mode;r.tries=0
-     report(s,r,role=='patrol' and (s.cfg.patrolNight and 'NATIVE_PATROL_NIGHT' or 'NATIVE_PATROL_DAY') or 'NATIVE_SHOPKEEPER',
-      role=='patrol' and ('leader=36 followers=141 hours='..(s.cfg.patrolNight and '23_06' or '06_23')) or 'task=20')
+     report(s,r,'NATIVE_SHOPKEEPER','task=20')
     else report(s,r,'DEFER',err)end
    else
-    local list=M.candidates(s.cfg.shop,role,floor,towerPosts)
+    local list=M.candidates(s.cfg.shop,role,floor)
     local nextIndex=r.index%math.max(1,#list)+1
     local outside=role=='chief' and day
-    if role=='patrol' then outside=(s.cfg.streetSlotBase or 0)+(state.patrolSlots[m.key] or 0) end
     local index
     for offset=0,#list-1 do
      local candidate=(nextIndex+offset-1)%#list+1

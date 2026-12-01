@@ -129,6 +129,28 @@ test('native squad creation receives origin and service as separate arguments',f
  assert(Transport.spawn({world=world,origin=origin,town=service,faction=npc,spawn={},template={}},state.building,state.cfg)=='spawned')
  assert(args[3]==origin and args[12]==service and args[5]==state.building and args[10]==true)
 end)
+test('all three patrols use the outside position, then bind the tower after allocation',function()
+ fixture(origin)
+ local Config=require('Core.Police.Services.Config')
+ local spawn={x=250,y=0,z=50}
+ local nativeCount,homeCount=0,0
+ local p={getOwnerships=function()return owns end}
+ owns.setHomeBuilding=function(self,target,kind)
+  assert(nativeCount==homeCount+1 and kind==1)
+  self._homeBuilding=target;homeCount=homeCount+1
+ end
+ local world={theFactory={createRandomSquad=function(_,faction,position,base,count,home,_,_,_,_,persistent,target,town)
+  nativeCount=nativeCount+1
+  assert(faction==npc and position==spawn and base==origin and count==3 and home==nil and persistent and town==service)
+  assert(target:toString()==state.building:getHandle():toString())
+  return p
+ end}}
+ local plan={world=world,origin=origin,town=service,faction=npc,spawn=spawn,template={}}
+ for _,cfg in ipairs({Config.copy('311-KenshiShop.mod'),Config.forHire(1),Config.forHire(2)})do
+  assert(Transport.spawn(plan,state.building,cfg)==p)
+ end
+ assert(nativeCount==3 and homeCount==3 and O.handleID(owns._homeBuilding)==state.building:getHandle():toString())
+end)
 test('mission town binds exact building town while native home remains unchanged',function()
  fixture(origin);assert(Home.ensure(state,ms,bb));assert(Service.bind(state,bb))
  assert(O.handleID(bb:getMissionTown(false))=='service' and O.handleID(bb:getMissionTown(true))=='service')

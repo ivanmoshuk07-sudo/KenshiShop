@@ -1,1 +1,2 @@
-return require('Core.NPC.Controller').new({shop='police',role='patrol',template='311-KenshiShop.mod',faction='400-KenshiShop.mod',count=3})
+local Config=require('Core.Police.Services.Config')
+return require('Core.NPC.Controller').new(Config.copy('311-KenshiShop.mod'))

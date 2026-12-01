@@ -10,8 +10,6 @@ local Evacuation=require('Core.Police.Services.Evacuation')
 local PropertyReturn=require('Core.Police.Services.PropertyReturn')
 local Controller=require('Core.NPC.Controller')
 local Transport=require('Core.NPC.Transport')
-local Nodes=require('Core.NPC.NativeNodes')
-local Posts=require('Core.NPC.PostDuty')
 local Work=require('Core.NPC.RoleAI')
 local Existing=require('Core.NPC.ExistingSquads')
 local Residence=require('Core.NPC.Residence')
@@ -142,10 +140,10 @@ function M.listLosses(chief,player)
  return rows,not scanned and (scanWhy or 'SCAN_UNAVAILABLE') or nil
 end
 local function hiredConfig(pid,row)
- local cfg=Config.forHire(row.number or 1,row.template or Config.hired)
+ local number=row.number or (row.template==Config.hiredGuard and 2 or 1)
+ local cfg=Config.forHire(number,row.template or Config.hired)
  if not cfg then return nil end
  cfg.existingID=pid
- if not cfg.towerPosts then cfg.streetSlotBase=row.base or cfg.streetSlotBase end
  return cfg
 end
 local function syncHireReceipt(pid,row)
@@ -339,26 +337,22 @@ local function reportHireWait(pid,why)
  report('HIRED_WAIT','pid='..pid..' reason='..tostring(why))
 end
 function M.hiredDuty(s,ms)
- if not Store.ready() or not attached[s.pid] or not s.postDuty or not s.work or not s.work.done then return end
+ if not Store.ready() or not attached[s.pid] or not s.work or not s.work.done
+  or not s.work.rest or not s.work.rest.ready then return end
  local row=Store.get().patrols[s.pid]
  if not row or row.building~=s.key then return end
  local order=Store.get().orders[row.order]
  if not order or order.status~='pending' then return end
- local mode=s.cfg.towerPosts and 'FLOOR_0' or (Posts.day(s.now) and 'DAY' or 'NIGHT')
  local count=0
  for _,m in ipairs(ms)do
-  if Live.call(m.char,'isDead')~=true then
-   local member=s.postDuty.members[m.key]
-   if not member or member.mode~=mode then return end
-   if s.cfg.towerPosts and (not member.node or member.node.outside~=false or member.node.floor~=0) then return end
-   count=count+1
-  end
+  if Live.call(m.char,'isDead')==false then count=count+1 end
  end
  if count==0 then return end
  order.status='complete'
- report('HIRED_DUTY_READY','order='..order.id..' pid='..s.pid..' members='..count..' shift='..mode)
- if s.cfg.towerPosts then notify('Второй отряд получил посты внутри башни.')
- else notify('Патруль получил задачи. Днём — посты у башни, ночью — обход города.') end
+ report('HIRED_DUTY_READY','order='..order.id..' pid='..s.pid..' members='..count
+  ..' patrol='..(s.cfg.patrolNight and '23-06' or '06-23')..' rest='..tostring(s.work.rest.status))
+ if s.cfg.patrolNight then notify('Отряд принят. Днём отдых в таверне, ночью патруль.')
+ else notify('Отряд принят. Днём патруль, ночью отдых в башне.') end
 end
 local function pendingUnknown(town)
  for _,order in pairs(Store.get().orders)do
@@ -505,25 +499,6 @@ local function hire(ctx,nonce)
  local cfg=Config.forHire(number)
  local ok,pre=pcall(Transport.preflight,ctx.building,cfg)
  if not ok then report('HIRED_PREFLIGHT',pre);notify('Отряд пока нельзя направить к башне. Деньги не списаны.');return end
- local state={cfg=cfg,key=ctx.key,building=ctx.building}
- local indices=Posts.candidates('police',cfg.role,0,cfg.towerPosts)
- local verified=0
- if cfg.towerPosts then
-  for _,index in ipairs(indices)do
-   if Nodes.available(state,index,false) and Nodes.target(state,ctx.building,{},index,false) then verified=verified+1 end
-   if verified==cfg.count then break end
-  end
- elseif indices[1] then
-  for slot=1,cfg.count do
-   if Nodes.target(state,ctx.building,{},indices[1],base+slot) then verified=verified+1 end
-  end
- end
- if verified~=cfg.count then
-  report('HIRED_POST_PREFLIGHT','slot='..number..' verified='..verified)
-  notify(cfg.towerPosts and 'Внутри башни пока нет трёх доступных постов. Деньги не списаны.'
-   or 'У башни пока нет трёх доступных дневных постов. Деньги не списаны.')
-  return
- end
  local regular,reason=restoreTowerResident(ctx.building,nil,false,ctx.nativePatrols)
  local residentPID=Live.call(regular,'getPlatoonStringID')
  if not residentPID then

@@ -79,10 +79,19 @@ def main():
     for _, goals in by_id[sid(TRANSIT)]['extra']:
         assert not any(goal[0] in RESCUE_GOALS | {DISPOSE_CORPSE[0], SEARCH_CORPSE[0]} for goal in goals)
 
+    for task, priority in ((7603, 3), (10005, 2), (10006, 2), (10014, 1), (10015, 1)):
+        assert dict(by_id[sid(task)]['long'])[b'classification'] == priority
+    for package, hours in ((10004, [(6, 23)]), (11001, [(0, 6), (23, 24)])):
+        for group, goals in by_id[sid(package)]['extra']:
+            assert {b'1360-gamedata.base', sid(7603), b'2825-gamedata.base',
+                    b'1535072-rebirth.mod', *RESCUE_GOALS} <= {g[0] for g in goals}
+            patrol_task = sid(10014 if group == b'Leader AI Goals' else 10015)
+            assert [(start, end) for task, start, end, _ in goals if task == patrol_task] == hours
+
     updated['records'] = [r for r in updated['records'] if r['strid'] not in added]
     updated['description'], updated['unknown'] = baseline['description'], baseline['unknown']
     assert km.serializar(updated) == original
-    for name in ('KenshiShop/scripts/Core/NPC/Transport.lua', 'KenshiShop/scripts/Core/NPC/NativeCare.lua',
+    for name in ('KenshiShop/scripts/Core/NPC/NativeCare.lua',
                  'KenshiShop/native/KenshiShopNative.dll', 'KenshiShop_LegendaryCompat/KenshiShop_LegendaryCompat.mod'):
         prior = subprocess.check_output(['git', 'show', f'v1.0-beta.8.2:{name}'], cwd=ROOT)
         assert (ROOT / name).read_bytes() == prior, name

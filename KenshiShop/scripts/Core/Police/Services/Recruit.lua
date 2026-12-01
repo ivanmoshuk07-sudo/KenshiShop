@@ -189,7 +189,9 @@ function M.spawn(plan)
   -- Mark before entering native allocation: an exception or nil result may
   -- still have created an actor and must never be refunded/retried blindly.
   plan.attempted=true
-  local root=assert(plan.world.theFactory:createRandomCharacter(plan.faction,plan.spawn,plan.ap,plan.charTemplate,plan.building,1),'CHARACTER_ALLOCATION_UNVERIFIED')
+  local home=plan.building
+  if plan.cfg.role=='patrol' then home=nil end
+  local root=assert(plan.world.theFactory:createRandomCharacter(plan.faction,plan.spawn,plan.ap,plan.charTemplate,home,1),'CHARACTER_ALLOCATION_UNVERIFIED')
   local receipt={root=root,platoon=plan.platoon,pid=assert(pid(plan.platoon),'PLATOON_ID_UNAVAILABLE'),pending=true,newPlatoon=plan.newPlatoon}
   plan.receipt=receipt
   local ready,why=readback(plan,receipt)

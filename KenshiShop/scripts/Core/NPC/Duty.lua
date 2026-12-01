@@ -4,15 +4,15 @@ local Audit=require('Core.NPC.PostAudit')
 local PostDuty=require('Core.NPC.PostDuty')
 local Care=require('Core.NPC.NativeCare')
 local Cremation=require('Core.Crematorium.Job')
-local Tavern=require('Core.Crematorium.Tavern')
+local Rest=require('Core.NPC.Rest')
 local M={}
 function M.tick(s,ms)
  if s.cfg.role=='undertaker' then
   Cremation.tick(s,ms)
-  Tavern.tick(s,ms)
+  Rest.tick(s,ms)
  else
   Care.tick(s,ms)
-  PostDuty.tick(s,ms)
+  if s.cfg.role=='patrol' then Rest.tick(s,ms) else PostDuty.tick(s,ms) end
  end
  local d={members={}};s.duty=d
  for _,m in ipairs(ms)do

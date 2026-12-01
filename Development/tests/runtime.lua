@@ -89,6 +89,22 @@ test('roles choose 24h/day/guard/chief/patrol packages',function()
   local id=Work.package({shop=x[1],role=x[2]});assert(id==x[3]..'-KenshiShop.mod')
  end
 end)
+test('the second paid squad migrates a saved guard package into day patrol',function()
+ local s=state()
+ local config=require('Core.Police.Services.Config')
+ local originalLookup=gm.getData
+ gm.getData=function(_,id,kind)
+  assert(id=='10004-KenshiShop.mod' and kind==72)
+  return {name='KSB2 Town patrol'}
+ end
+ s.cfg=config.forHire(2,config.hired)
+ s.cfg.count=2
+ label='KSB2 Indoor guards'
+ assert(Work.isWorkingPackage(s.cfg,label))
+ assert(Work.ensure(s,{a,b}) and label=='KSB2 Town patrol')
+ assert(currentPackage.missionTown:toString()=='town' and replaceCount==1)
+ gm.getData=originalLookup
+end)
 test('handoff once; successful audit is idempotent',function()
  local s=state();assert(Work.ensure(s,{a,b}));assert(Work.ensure(s,{a,b}));assert(replaceCount==1 and setupCount==2)
 end)

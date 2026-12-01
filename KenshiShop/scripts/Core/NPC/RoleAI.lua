@@ -3,6 +3,7 @@ local Live=require('Core.NPC.LiveState')
 local Log=require('Diagnostics')
 local Nodes=require('Core.NPC.NativeNodes')
 local Goals=require('Core.NPC.NativeGoals')
+local Posts=require('Core.NPC.PostJobs')
 local Home=require('Core.NPC.HomeAssignment')
 local Service=require('Core.NPC.ServiceTown')
 local Origin=require('Core.NPC.OriginTown')
@@ -10,6 +11,7 @@ local Activate=require('Core.NPC.NativeActivation')
 local M={}
 function M.isWorkingPackage(cfg,name)
  if cfg.role=='patrol' and cfg.patrolNight then return name=='KSB3 Hired night patrol' end
+ if cfg.role=='patrol' and cfg.restPlace=='tower' and name=='KSB2 Indoor guards' then return true end
  if cfg.role=='undertaker' and name=='KS Undertaker duty' then return true end
  local _,label=M.package(cfg)
  if not label then return false end
@@ -101,6 +103,16 @@ function M.ensure(s,ms)
  -- must not later overwrite the selected work package or its home context.
  for _,mate in ipairs(ms)do
   if not r.setup[mate.key] then
+   if s.cfg.role=='patrol' then
+    local _,post=Posts.find(mate.char)
+    if Posts.ours(post) then
+     local cleared,why=Posts.clear(mate.char)
+     if not cleared then
+      if r.postWhy~=why then say(s,'DEFER',why);r.postWhy=why end
+      return false
+     end
+    end
+   end
    -- One-time cleanup of only alpha.82/.83 goals marked by this mod.
    -- Native goals and player orders are never globally cleared.
    for _,task in ipairs({1,30,5})do
@@ -124,7 +136,7 @@ function M.ensure(s,ms)
   end
   r.homeDone=true
  end
- if s.cfg.role~='undertaker' then
+ if s.cfg.role~='undertaker' and s.cfg.role~='patrol' then
   local nodeOK,nodeWhy=Nodes.ensure(s,s.building)
   if not nodeOK then
    if r.nodeWhy~=nodeWhy then say(s,'WAIT_NODES',nodeWhy);r.nodeWhy=nodeWhy end

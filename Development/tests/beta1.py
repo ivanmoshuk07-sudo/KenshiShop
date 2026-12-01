@@ -103,8 +103,8 @@ def audit_lua():
     require(seen == files, 'unreachable Lua modules: ' + ', '.join(
         str(p.relative_to(scripts)) for p in sorted(files - seen)))
     for name in ['Core.lua', 'KenshiLuaConsole.lua']:
-        require("'1.0-beta.8.5'" in (scripts / name).read_text(encoding='utf-8'),
-                f'{name} does not identify beta.8.5')
+        require("'1.0-beta.8.6'" in (scripts / name).read_text(encoding='utf-8'),
+                f'{name} does not identify beta.8.6')
     print('PASS all 127 Lua modules reachable from init.main; literal requires resolve; beta version matches')
 
 

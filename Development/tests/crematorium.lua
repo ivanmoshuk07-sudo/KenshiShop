@@ -75,7 +75,7 @@ assert(not driver.start(building('foreign',false,true)) and not spawns.foreign)
 package.loaded['Core.NPC.NativeCare']={tick=function()error('corpse is not a rescue patient')end}
 package.loaded['Core.NPC.PostDuty']={tick=function()error('undertaker does not occupy a scripted post')end}
 local Duty=require('Core.NPC.Duty')
-local Tavern=require('Core.Crematorium.Tavern')
+local Tavern=require('Core.NPC.Rest')
 local function handle(id)return {toString=function()return id end}end
 local function machine(id)
  return {getSpecialFunction=function()return 11 end,getDefaultTask=function()return 136 end,
@@ -94,7 +94,7 @@ local function assignment(id)
  function bb:addSquadJob(who,task,subject,priority,weight,targeting,ending,first,last)
   assert(who==2 and task==156 and priority==1 and targeting==0 and ending==0 and first==0 and last==24)
   assert(enabled and #jobs==2)
-  self.leaderJobs[#self.leaderJobs+1]={key=task,subject=subject,priority=priority,weight=weight}
+  self.leaderJobs[#self.leaderJobs+1]={key=task,subject=subject,priority=priority,weight=weight,startTime=first,endTime=last}
  end
  local o={
   getPermajobCount=function()return #jobs end,
@@ -177,3 +177,54 @@ s.work={done=true}
 for _=1,5 do Duty.tick(s,ms)end
 assert(adds()==1 and s.work.cremationJob.attempts==3 and not s.work.cremationJob.target)
 print('PASS construction, permanent furnace job, same-town tavern rest, save recovery and duplicate prevention')
+
+Tavern.resetSession()
+local tower=building('tower',true,true,Config.tower)
+local tavern=building('tavern',true,true,'100-KenshiShop.mod')
+local otherTown=building('other-town-tavern',true,true,'100-KenshiShop.mod');otherTown.town='other-town'
+Tavern.observe(otherTown)
+Tavern.observe(tavern)
+local names={[2]='leaderJobs',[0]='squadJobs',[1]='squadJobs2'}
+for _,entry in ipairs({
+ {Config.copy('311-KenshiShop.mod'),'tavern',{{0,6},{23,24}}},
+ {Config.forHire(1),'tavern',{{6,23}}},
+ {Config.forHire(2,Config.hired),'tower',{{0,6},{23,24}}},
+})do
+ local cfg,target,hours=table.unpack(entry)
+ local bb={}
+ for _,name in pairs(names)do
+  bb[name]={{key=58,priority=3,weight=1}}
+  bb[name].removeAt=function(self,slot)table.remove(self,slot)end
+ end
+ function bb:addSquadJob(who,task,subject,priority,weight,targeting,ending,first,last)
+  assert(task==156 and priority==1 and targeting==0 and ending==0)
+  local jobs=self[names[who]]
+  jobs[#jobs+1]={key=task,subject=subject,priority=priority,weight=weight,startTime=first,endTime=last}
+ end
+ local squad={}
+ for i=1,3 do
+  local _,testMembers=assignment('patrol-'..i)
+  local m=testMembers[1]
+  m.char.getBlackboard=function()return bb end
+  m.char.getOrdersReciever=function()return {
+   hasOrders=function()return false end,
+   getCurrentGoal=function()return {key=function()return 58 end,priority=3}end,
+   setNeedGOAP=function()error('rest cannot interrupt urgent care')end,
+  }end
+  squad[i]=m
+ end
+ local state={cfg=cfg,building=tower,key='tower',work={done=true,leader=squad[1].key},now=359}
+ for _,now in ipairs({359,360,1379,1380,1440,1800})do
+  state.now=now;Tavern.tick(state,squad)
+  assert(state.work.rest.ready and state.work.rest.status==target)
+  for _,name in pairs(names)do
+   local jobs=bb[name]
+   assert(#jobs==#hours+1 and jobs[1].key==58)
+   for i,shift in ipairs(hours)do
+    local job=jobs[i+1]
+    assert(job.subject:toString()==target and job.startTime==shift[1] and job.endTime==shift[2])
+   end
+  end
+ end
+end
+print('PASS all three native patrol rest schedules, unchanged follower and urgent tasks, no duplicated goals at shift boundaries')

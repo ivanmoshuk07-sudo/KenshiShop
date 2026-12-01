@@ -13,13 +13,14 @@ local definitions={
  {'310','police','chief',1,'Core.Police.NPC.Chief'},
  {'311','police','patrol',3,'Core.Police.NPC.Patrol'},
  {'11000','police','patrol',3},
- {'11500','police','guard',3},
+ {'11500','police','patrol',3},
  {'11601','crematorium','undertaker',1,'Core.Crematorium.NPC'},
 }
 M.templates={}
 for _,v in ipairs(definitions)do
  M.templates[v[1]..'-KenshiShop.mod']={template=v[1]..'-KenshiShop.mod',shop=v[2],role=v[3],count=v[4],driver=v[5],faction=M.faction,
-  patrolNight=v[1]=='11000',serviceHired=v[1]=='11000' or v[1]=='11500',towerPosts=v[1]=='11500'}
+  patrolNight=v[1]=='11000',serviceHired=v[1]=='11000' or v[1]=='11500',
+  restPlace=v[3]=='patrol' and (v[1]=='11500' and 'tower' or 'tavern') or nil}
 end
 function M.copy(template)
  local row=M.templates[template];if not row then return nil end
@@ -28,11 +29,9 @@ end
 function M.forHire(number,template)
  local cfg=M.copy(template or (number==2 and M.hiredGuard or M.hired))
  if not cfg or not cfg.serviceHired then return nil end
- if number==2 then
-  -- Old receipts can have used the same native squad template for both hires.
-  cfg.role='guard';cfg.patrolNight=false;cfg.towerPosts=true
- end
- if not cfg.towerPosts then cfg.streetSlotBase=number*3 end
+ -- Hire number, rather than template, distinguishes older paid squads.
+ cfg.patrolNight=number~=2
+ cfg.restPlace=number==2 and 'tower' or 'tavern'
  return cfg
 end
 return M
