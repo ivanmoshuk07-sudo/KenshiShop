@@ -14,7 +14,7 @@ function M.tick(s,ms)
   PostDuty.tick(s,ms)
  elseif not s.cfg.pet then
   Care.tick(s,ms)
-  if s.cfg.role=='patrol' then Rest.tick(s,ms) else PostDuty.tick(s,ms) end
+  if s.cfg.role~='patrol' then PostDuty.tick(s,ms) end
  end
  local d={members={}};s.duty=d
  for _,m in ipairs(ms)do

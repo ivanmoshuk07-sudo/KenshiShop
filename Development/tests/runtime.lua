@@ -60,6 +60,7 @@ function owns:setHomeTown(t)self._homeTown=t end
 local currentPackage={}
 local bb={getCurrentPackage=function()return currentPackage end,getMissionTown=function()return currentPackage.missionTown end,getCurrentTownLocation=function()return town end,getCurrentAIPackageName=function()return label end,
  replaceAIPackage=function(_,data)label=data.name;currentPackage={};replaceCount=replaceCount+1 end}
+local patrolJobFields={'leaderJobs','squadJobs','squadJobs2'}
 local function member(key)
  local state={}
  local c={getStateBroadcast=function()return state end,getHandle=function()return {toString=function()return key end}end,
@@ -80,12 +81,15 @@ function getGameWorld()return {gamedata=gm}end
 local function state()
  owns._homeTown=origin;currentPackage={};p.myBaseHomeTownData=nil
  label='KS Medic Robotics Rescue';replaceCount=0;setupCount=0;failMember=nil;busy=false;carrying=false
+ for _,field in ipairs(patrolJobFields)do
+  bb[field]={removeAt=function(self,index)table.remove(self,index)end}
+ end
  return {cfg={shop='bar',role='guard',count=2,faction='400-KenshiShop.mod'},key='home',platoon=p,building={getHandle=function()return {toString=function()return 'home'end}end,getFaction=function()return faction end,getTown=function()return town end,getPosition=function()return {x=0,y=0,z=0}end}}
 end
 test('roles choose 24h/day/guard/chief/patrol packages',function()
  for _,x in ipairs({{'bar','trader','10000'},{'robotics','trader','10000'},{'engineering','trader','10001'},
   {'weapons','trader','10001'},{'armour','trader','10001'},{'bar','guard','10002'},
-  {'police','chief','10003'},{'police','patrol','10004'}})do
+  {'police','chief','10003'},{'police','patrol','11900'}})do
   local id=Work.package({shop=x[1],role=x[2]});assert(id==x[3]..'-KenshiShop.mod')
  end
 end)
@@ -94,15 +98,44 @@ test('the second paid squad migrates a saved guard package into day patrol',func
  local config=require('Core.Police.Services.Config')
  local originalLookup=gm.getData
  gm.getData=function(_,id,kind)
-  assert(id=='10004-KenshiShop.mod' and kind==72)
-  return {name='KSB2 Town patrol'}
+  assert(id=='11902-KenshiShop.mod' and kind==72)
+  return {name='KS Day patrol and tower rest'}
  end
  s.cfg=config.forHire(2,config.hired)
  s.cfg.count=2
  label='KSB2 Indoor guards'
  assert(Work.isWorkingPackage(s.cfg,label))
- assert(Work.ensure(s,{a,b}) and label=='KSB2 Town patrol')
+ assert(Work.ensure(s,{a,b}) and label=='KS Day patrol and tower rest')
  assert(currentPackage.missionTown:toString()=='town' and replaceCount==1)
+ gm.getData=originalLookup
+end)
+test('only old marked patrol rest is removed during package handoff',function()
+ local Config=require('Core.Police.Services.Config')
+ local originalLookup=gm.getData
+ for _,entry in ipairs({
+  {Config.copy('311-KenshiShop.mod'),'KSB2 Town patrol','11900-KenshiShop.mod','KS Day patrol and tavern rest'},
+  {Config.forHire(1),'KSB3 Hired night patrol','11901-KenshiShop.mod','KS Night patrol and tavern rest'},
+  {Config.forHire(2,Config.hired),'KSB2 Town patrol','11902-KenshiShop.mod','KS Day patrol and tower rest'},
+ })do
+  local s=state();s.cfg=entry[1];label=entry[2];s.cfg.count=2
+  gm.getData=function(_,id,kind)
+   assert(id==entry[3] and kind==72)
+   return {name=entry[4]}
+  end
+  for _,field in ipairs(patrolJobFields)do
+   local jobs=bb[field]
+   jobs[1]={key=156,priority=1,weight=1.085}
+   jobs[2]={key=156,priority=1,weight=1}
+   jobs[3]={key=148,priority=2,weight=1}
+  end
+  assert(Work.isWorkingPackage(s.cfg,label))
+  assert(Work.ensure(s,{a,b}) and Work.ensure(s,{a,b}))
+  assert(label==entry[4] and replaceCount==1)
+  for _,field in ipairs(patrolJobFields)do
+   local jobs=bb[field]
+   assert(#jobs==2 and jobs[1].weight==1 and jobs[2].key==148)
+  end
+ end
  gm.getData=originalLookup
 end)
 test('handoff once; successful audit is idempotent',function()
@@ -173,10 +206,10 @@ test('saved packages through beta.1 migrate once without restocking',function()
   assert(Work.ensure(s,{a,b}) and replaceCount==1)
  end
 end)
-test('all saved shop, chief and patrol roles adopt beta.2 exactly once after care ends',function()
+test('all saved shop, chief and patrol roles adopt current packages exactly once after care ends',function()
  local originalSize=ap.getSquadSize;local originalLookup=gm.getData
  local ids={['10000-KenshiShop.mod']='KSB2 Trader 24h',['10001-KenshiShop.mod']='KSB2 Trader 06-23',
-  ['10002-KenshiShop.mod']='KSB2 Indoor guards',['10003-KenshiShop.mod']='KSB2 Police chief',['10004-KenshiShop.mod']='KSB2 Town patrol'}
+  ['10002-KenshiShop.mod']='KSB2 Indoor guards',['10003-KenshiShop.mod']='KSB2 Police chief',['11900-KenshiShop.mod']='KS Day patrol and tavern rest'}
  gm.getData=function(_,id)assert(ids[id]);return {name=ids[id]}end
  for _,cfg in ipairs({{'bar','trader',1,'Trader 24h'},{'robotics','trader',1,'Trader 24h'},
   {'weapons','trader',1,'Trader 06-23'},{'armour','trader',1,'Trader 06-23'},{'engineering','trader',1,'Trader 06-23'},
@@ -188,7 +221,8 @@ test('all saved shop, chief and patrol roles adopt beta.2 exactly once after car
   label='KS90 '..cfg[4];assert(Work.isWorkingPackage(s.cfg,label))
   carrying=true;assert(not Work.ensure(s,members) and replaceCount==0)
   carrying=false;assert(Work.ensure(s,members) and replaceCount==1 and setupCount==cfg[3])
-  assert(label=='KSB2 '..cfg[4] and not s.work.upgraded)
+  local _,expected=Work.package(s.cfg)
+  assert(label==expected and not s.work.upgraded)
   assert(Work.ensure(s,members) and replaceCount==1 and setupCount==cfg[3])
  end
  ap.getSquadSize=originalSize;gm.getData=originalLookup

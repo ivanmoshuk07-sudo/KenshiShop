@@ -8,15 +8,20 @@ local Home=require('Core.NPC.HomeAssignment')
 local Service=require('Core.NPC.ServiceTown')
 local Origin=require('Core.NPC.OriginTown')
 local Activate=require('Core.NPC.NativeActivation')
+local Rest=require('Core.NPC.Rest')
 local M={}
 function M.isWorkingPackage(cfg,name)
- if cfg.role=='patrol' and cfg.patrolNight then return name=='KSB3 Hired night patrol' end
- if cfg.role=='patrol' and cfg.restPlace=='tower' and name=='KSB2 Indoor guards' then return true end
+ local _,label=M.package(cfg)
+ if not label then return false end
+ if name==label then return true end
+ if cfg.role=='patrol' then
+  if cfg.patrolNight then return name=='KSB3 Hired night patrol' end
+  if cfg.restPlace=='tower' and (name=='KSB2 Indoor guards' or name=='KSB3 Hired night patrol') then return true end
+  label='KSB2 Town patrol'
+ end
  if cfg.role=='undertaker' and name=='KS Undertaker duty' then return true end
  if cfg.role=='cat' and (name=='KS Mars bar and town' or name=='KS Mars passive bar and town') then return true end
  if cfg.role=='dog' and name=='KS Bim town watch' then return true end
- local _,label=M.package(cfg)
- if not label then return false end
  for _,version in ipairs({'KSB2','KS90','KS87','KS86','KS85','KS84','KS83','KS82'})do
   if name==label:gsub('KSB2',version)then return true end
  end
@@ -32,8 +37,9 @@ function M.package(cfg)
  elseif cfg.role=='dog' then return '11703-KenshiShop.mod','KS Bim chief and town'
  elseif cfg.role=='cat' then return '11803-KenshiShop.mod','KS Mars bar rounds'
  elseif cfg.role=='patrol' then
-  if cfg.patrolNight then return '11001-KenshiShop.mod','KSB3 Hired night patrol' end
-  return '10004-KenshiShop.mod','KSB2 Town patrol'
+  if cfg.patrolNight then return '11901-KenshiShop.mod','KS Night patrol and tavern rest' end
+  if cfg.restPlace=='tower' then return '11902-KenshiShop.mod','KS Day patrol and tower rest' end
+  return '11900-KenshiShop.mod','KS Day patrol and tavern rest'
  end
 end
 local function say(s,event,why)
@@ -181,6 +187,11 @@ function M.ensure(s,ms)
  if r.installed then r.missionDrifts=(r.missionDrifts or 0)+1 end
  local bound,why=Service.bind(s,bb)
  if not bound then return fail(s,r,'SERVICE_ASSIGN '..tostring(why)) end
+ if s.cfg.role=='patrol' and not r.restMigrated then
+  local cleaned,err=pcall(Rest.clearPatrolJobs,bb)
+  if not cleaned then return fail(s,r,'OLD_PATROL_REST '..tostring(err)) end
+  r.restMigrated=true
+ end
  if s.cfg.role=='dog' then
   local services=rawget(_G,'KenshiShopPoliceServices')
   if services and services.bindChief then services.bindChief(s,bb)end
