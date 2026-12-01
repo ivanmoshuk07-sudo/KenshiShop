@@ -1,5 +1,6 @@
 // ABI probe only. Does not contain game code or simulate any AI.
 #include <string>
+#include <cstddef>
 #include <cstdint>
 namespace Ogre {class Vector3 {public:float x,y,z;};class Quaternion {public:float w,x,y,z;};}
 class GameData;class Building;class Faction;class GameSaveState;class LocationNode;
@@ -17,11 +18,33 @@ LocationNode* RootObjectFactory::createLocationNode(bool add,GameData* data,Ogre
 #include <windows.h>
 class RobotLimbs {public:enum Limb {L0,L1,L2,L3};};
 class MedicalSystem {public:
+ unsigned char padding[0x161]={};
+ bool unconscious=false;
+ unsigned char flags[2]={};
+ bool dead=false;
  __declspec(dllexport) void amputate(RobotLimbs::Limb,bool,const Ogre::Vector3&);
  __declspec(dllexport) void crushLimb(RobotLimbs::Limb);
  __declspec(dllexport) void _DESTRUCTOR();
  __declspec(dllexport) void notifyRaceChange(GameData*);
+ __declspec(dllexport) bool isDead() const;
+ __declspec(dllexport) bool isUnconcious() const;
+ __declspec(dllexport) void knockoutForceTimer(float);
+ __declspec(dllexport) void reassessCollapseMode(bool,bool);
+ __declspec(dllexport) bool gettingEaten(float,bool);
 };
+class Character {public:
+ MedicalSystem* med;
+ __declspec(dllexport) MedicalSystem* getMedical();
+ __declspec(dllexport) void declareDead();
+};
+static_assert(offsetof(MedicalSystem,dead)==0x164,"test fixture field layout");
+bool MedicalSystem::isDead() const{return dead;}
+bool MedicalSystem::isUnconcious() const{return unconscious;}
+void MedicalSystem::knockoutForceTimer(float){unconscious=true;}
+void MedicalSystem::reassessCollapseMode(bool medic,bool agony){dead=agony;unconscious=medic;}
+bool MedicalSystem::gettingEaten(float,bool){dead=true;return true;}
+MedicalSystem* Character::getMedical(){return med;}
+void Character::declareDead(){med->dead=true;}
 static volatile LONG calls[4]={0,0,0,0};
 void MedicalSystem::amputate(RobotLimbs::Limb,bool,const Ogre::Vector3&){InterlockedIncrement(&calls[0]);}
 void MedicalSystem::crushLimb(RobotLimbs::Limb){InterlockedIncrement(&calls[1]);}
@@ -36,6 +59,20 @@ namespace KenshiLib {
   if(hookCount>=8||!target||!detour||!original)return FAIL;
   *original=target;installed[hookCount++]={target,detour};return SUCCESS;
  }
+}
+extern "C" __declspec(dllexport) MedicalSystem* dogFixture(bool other){static MedicalSystem dogs[2];return &dogs[other?1:0];}
+extern "C" __declspec(dllexport) int dogAction(MedicalSystem* med,int kind){
+ const char* symbols[]={"?reassessCollapseMode@MedicalSystem@@QEAAX_N0@Z",
+  "?gettingEaten@MedicalSystem@@QEAA_NM_N@Z","?declareDead@Character@@QEAAXXZ"};
+ if(kind<0||kind>3)return -1;
+ med->dead=false;med->unconscious=false;
+ const int index=kind==3?0:kind;
+ void* target=reinterpret_cast<void*>(GetProcAddress(GetModuleHandleA("KenshiLib.dll"),symbols[index]));
+ for(int i=0;i<hookCount;++i)if(installed[i].target==target){target=installed[i].detour;break;}
+ if(index==0)reinterpret_cast<void(*)(MedicalSystem*,bool,bool)>(target)(med,kind==3,kind!=3);
+ if(index==1)reinterpret_cast<bool(*)(MedicalSystem*,float,bool)>(target)(med,50.0f,false);
+ if(index==2){Character c{med};reinterpret_cast<void(*)(Character*)>(target)(&c);}
+ return (med->dead?2:0)+(med->unconscious?1:0);
 }
 extern "C" __declspec(dllexport) int medicalCalls(int kind){return calls[kind];}
 extern "C" __declspec(dllexport) void medicalAction(void* med,int kind,int limb){

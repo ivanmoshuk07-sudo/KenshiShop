@@ -17,6 +17,7 @@ static CrushFn originalCrush=NULL;
 static DestroyFn originalDestroy=NULL;
 static RaceFn originalRace=NULL;
 struct Protection {int race; unsigned long long amputations,crushes;};
+static constexpr int dogRace=11700;
 static SRWLOCK registryLock=SRWLOCK_INIT;
 // Intentionally process-lived: native detours may still run during DLL teardown.
 static auto* const registry=new std::unordered_map<void*,Protection>;
@@ -25,7 +26,7 @@ static bool destroyReady=false,raceReady=false,crushReady=false,amputateReady=fa
 static bool block(void* med,int limb,bool crush) {
  if(limb<0||limb>3)return false;
  AcquireSRWLockExclusive(&registryLock);
- auto found=registry->find(med);bool protectedActor=found!=registry->end();
+ auto found=registry->find(med);bool protectedActor=found!=registry->end() && found->second.race!=dogRace;
  if(protectedActor) {
   if(crush)++found->second.crushes;else ++found->second.amputations;
  }

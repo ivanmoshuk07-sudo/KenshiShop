@@ -4,6 +4,8 @@
 #include <cstdint>
 struct lua_State {};
 static lua_CFunction createNode=NULL,protectLimbs=NULL,unprotectLimbs=NULL;
+static lua_CFunction dogReady=NULL,protectDog=NULL;
+static void* dogArg=nullptr;
 static std::string raceId="7117-KenshiShop.mod";
 static bool lastBoolean=false;
 static void pushTestBoolean(lua_State*,int value){lastBoolean=value!=0;}
@@ -16,7 +18,7 @@ static void integer(lua_State*,ptrdiff_t){}
 static void field(lua_State*,int,const char*){}
 static void nil(lua_State*){}
 static void string(lua_State*,const char*){}
-static void* object(lua_State*,int index,const char*){return bad==2?NULL:reinterpret_cast<void*>(static_cast<uintptr_t>(index*0x1000));}
+static void* object(lua_State*,int index,const char*){return bad==2?NULL:dogArg?dogArg:reinterpret_cast<void*>(static_cast<uintptr_t>(index*0x1000));}
 static int push(lua_State*,void* ptr,const char* meta){marshalled=ptr==reinterpret_cast<void*>(0x5000)&&!std::strcmp(meta,"KenshiLua.RootObject");return marshalled?0:2;}
 static double number(lua_State*,int index){const double values[]={1.25,2.5,3.75,1,0,0,0};return values[index-5];}
 static int type(lua_State*,int){return bad==1?4:3;}
@@ -24,6 +26,8 @@ static void functions(lua_State*,const KenshiLua_Reg* methods){for(;methods->nam
  if(!std::strcmp(methods->name,"createNode"))createNode=methods->function;
  if(!std::strcmp(methods->name,"protectLimbs"))protectLimbs=methods->function;
  if(!std::strcmp(methods->name,"unprotectLimbs"))unprotectLimbs=methods->function;
+ if(!std::strcmp(methods->name,"dogProtectionReady"))dogReady=methods->function;
+ if(!std::strcmp(methods->name,"protectDog"))protectDog=methods->function;
 }}
 extern "C" __declspec(dllexport) int __cdecl KenshiLua_GetApi(unsigned int version,KenshiLua_ApiV1* out,size_t size){
  if(version!=1||size<sizeof(*out))return 7;
@@ -62,5 +66,16 @@ extern "C" __declspec(dllexport) int runCases(HMODULE bridge){
  if(protectLimbs(&state)!=3||!lastBoolean)return 15;
  if(unprotectLimbs(&state)!=1||!lastBoolean)return 16;
  action(med,0,0);if(calls(0)!=3)return 17;
+ auto fixture=reinterpret_cast<void*(*)(bool)>(GetProcAddress(lib,"dogFixture"));
+ auto hit=reinterpret_cast<int(*)(void*,int)>(GetProcAddress(lib,"dogAction"));
+ if(!fixture||!hit||!dogReady||!protectDog||dogReady(&state)!=1||!lastBoolean)return 18;
+ dogArg=fixture(false);other=fixture(true);
+ if(protectDog(&state)!=2||lastBoolean)return 19;
+ raceId="11700-KenshiShop.mod";
+ if(protectDog(&state)!=1||!lastBoolean)return 20;
+ if(hit(dogArg,0)!=1||hit(dogArg,1)!=0||hit(dogArg,2)!=1||hit(dogArg,3)!=1)return 21;
+ if(hit(other,0)!=2||hit(other,1)!=2||hit(other,2)!=2||hit(other,3)!=1)return 22;
+ action(dogArg,0,0);if(calls(0)!=4)return 23;
+ action(dogArg,2,0);if(hit(dogArg,2)!=2)return 24;
  return 0;
 }

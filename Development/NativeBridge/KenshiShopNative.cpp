@@ -1,8 +1,8 @@
-// GPL-3.0: SDK node marshalling and scoped native limb-loss prevention.
-// No game offsets, health writes, movement orders or AI implementation.
+// GPL-3.0: SDK node marshalling and scoped native medical protections.
 #include "vendor/KenshiLua.h"
 #include <cmath>
 #include "LimbProtection.h"
+#include "DogProtection.h"
 
 namespace {
 struct Position { float x,y,z; };
@@ -46,7 +46,8 @@ int create(lua_State* L) {
   return 1;
  } catch(...) {return failure(L,"NATIVE_NODE_FACTORY_EXCEPTION");}
 }
-const KenshiLua::Reg methods[]={{"createNode",create},{"protectLimbs",KSNoSever::protect},{"unprotectLimbs",KSNoSever::unprotect},{NULL,NULL}};
+const KenshiLua::Reg methods[]={{"createNode",create},{"protectLimbs",KSNoSever::protect},{"unprotectLimbs",KSNoSever::unprotect},
+ {"dogProtectionReady",KSDog::ready},{"protectDog",KSDog::protect},{NULL,NULL}};
 }
 extern "C" __declspec(dllexport) int luaopen_KenshiShopNative(lua_State* L) {
  if(!KenshiLua::IsAvailable())return 0;
