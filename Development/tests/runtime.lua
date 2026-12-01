@@ -100,14 +100,15 @@ test('undertaker receives his native work package and mission town without servi
  ap.getSquadSize=function()return 1 end
  gm.getData=function(_,id,kind)
   assert(id=='11602-KenshiShop.mod' and kind==72)
-  return {name='KS Undertaker duty'}
+  return {name='KS Undertaker service'}
  end
  nodes.ensure=function()error('crematorium has no service posts')end
  s.cfg={shop='crematorium',role='undertaker',count=1,faction='400-KenshiShop.mod'}
- label='KS Undertaker delivery'
+ assert(Work.isWorkingPackage(s.cfg,'KS Undertaker duty'))
+ label='KS Undertaker duty'
  assert(Work.ensure(s,{a}) and Work.ensure(s,{a}))
  assert(replaceCount==1 and setupCount==1 and s.work.done)
- assert(label=='KS Undertaker duty' and currentPackage.missionTown:toString()=='town')
+ assert(label=='KS Undertaker service' and currentPackage.missionTown:toString()=='town')
  assert(bb.targetTown==town and owns._homeTown==origin)
  nodes.ensure=originalEnsure
  ap.getSquadSize,gm.getData=originalSize,originalLookup

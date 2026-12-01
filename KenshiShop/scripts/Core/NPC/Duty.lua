@@ -3,9 +3,12 @@ local Live=require('Core.NPC.LiveState')
 local Audit=require('Core.NPC.PostAudit')
 local PostDuty=require('Core.NPC.PostDuty')
 local Care=require('Core.NPC.NativeCare')
+local Cremation=require('Core.Crematorium.Job')
 local M={}
 function M.tick(s,ms)
- if s.cfg.role~='undertaker' then
+ if s.cfg.role=='undertaker' then
+  Cremation.tick(s,ms)
+ else
   Care.tick(s,ms)
   PostDuty.tick(s,ms)
  end

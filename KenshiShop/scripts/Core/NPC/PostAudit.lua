@@ -14,7 +14,9 @@ function M.probe(s,c,key)
  if s.cfg.role=='undertaker' then
   local steps={[136]='CREMATION_ACTIVE',[137]='CORPSE_DISPOSAL_ACTIVE',[138]='CORPSE_SEARCH_ACTIVE'}
   row.expected='136/137/138'
-  row.result=steps[active] or 'AWAITING_NATIVE_DISPOSAL'
+  local job=s.work.cremationJob
+  row.post=job and job.target
+  row.result=steps[active] or (row.post and 'AWAITING_NATIVE_DISPOSAL' or 'CREMATION_JOB_PENDING')
   return row
  end
  if s.cfg.role=='patrol' then

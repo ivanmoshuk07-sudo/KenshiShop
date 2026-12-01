@@ -8,9 +8,10 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'Development'))
 
 import kenshimod as km
-from build_beta8_3 import (BUILDING, DESCRIPTION, DISPOSE_CORPSE, DUTY, JOE,
+from build_beta8_3 import (BUILDING, DISPOSE_CORPSE, DUTY, JOE,
                            MARTIAL_ARTS_GEAR, RESEARCH, RESCUE_GOALS,
                            SEARCH_CORPSE, SQUAD, STATS, TRANSIT, sid)
+from build_beta8_4 import DESCRIPTION, DUTY_NAME, REPLACED_GOALS, update
 
 
 def main():
@@ -22,6 +23,11 @@ def main():
         baseline = km.ler(source.name)
 
     updated = km.ler(ROOT / path)
+    prior = subprocess.check_output(['git', 'show', f'v1.0-beta.8.3:{path}'], cwd=ROOT)
+    with tempfile.NamedTemporaryFile() as source:
+        source.write(prior)
+        source.flush()
+        assert km.serializar(update(km.ler(source.name))) == (ROOT / path).read_bytes()
     added = {sid(number) for number in (BUILDING, RESEARCH, JOE, SQUAD, DUTY, TRANSIT, STATS)}
     by_id = {r['strid']: r for r in updated['records']}
     assert updated['description'] == DESCRIPTION and updated['unknown'] == 11700
@@ -62,10 +68,10 @@ def main():
     skills = dict(by_id[sid(STATS)]['float'])
     assert skills[b'dodge'] == skills[b'unarmed'] == 35
 
-    assert by_id[sid(DUTY)]['name'] == b'KS Undertaker duty'
+    assert by_id[sid(DUTY)]['name'] == DUTY_NAME
     for category, goals in by_id[sid(DUTY)]['extra']:
         assert b'AI Goals' in category
-        assert DISPOSE_CORPSE in goals and SEARCH_CORPSE in goals
+        assert REPLACED_GOALS.isdisjoint(goal[0] for goal in goals)
         assert {b'1360-gamedata.base', sid(7603), b'2825-gamedata.base', b'1535072-rebirth.mod'} <= {
             goal[0] for goal in goals
         }
@@ -80,7 +86,7 @@ def main():
                  'KenshiShop/native/KenshiShopNative.dll', 'KenshiShop_LegendaryCompat/KenshiShop_LegendaryCompat.mod'):
         prior = subprocess.check_output(['git', 'show', f'v1.0-beta.8.2:{name}'], cwd=ROOT)
         assert (ROOT / name).read_bytes() == prior, name
-    print('PASS original game data preserved. Level IV crematorium, one unarmed guard and native corpse disposal verified.')
+    print('PASS level IV crematorium, one unarmed undertaker, preserved urgent goals and unchanged unrelated records.')
 
 
 if __name__ == '__main__':

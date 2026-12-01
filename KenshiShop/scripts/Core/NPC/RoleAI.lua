@@ -10,6 +10,7 @@ local Activate=require('Core.NPC.NativeActivation')
 local M={}
 function M.isWorkingPackage(cfg,name)
  if cfg.role=='patrol' and cfg.patrolNight then return name=='KSB3 Hired night patrol' end
+ if cfg.role=='undertaker' and name=='KS Undertaker duty' then return true end
  local _,label=M.package(cfg)
  if not label then return false end
  for _,version in ipairs({'KSB2','KS90','KS87','KS86','KS85','KS84','KS83','KS82'})do
@@ -23,7 +24,7 @@ function M.package(cfg)
   return '10001-KenshiShop.mod','KSB2 Trader 06-23'
  elseif cfg.role=='guard' then return '10002-KenshiShop.mod','KSB2 Indoor guards'
  elseif cfg.role=='chief' then return '10003-KenshiShop.mod','KSB2 Police chief'
- elseif cfg.role=='undertaker' then return '11602-KenshiShop.mod','KS Undertaker duty'
+ elseif cfg.role=='undertaker' then return '11602-KenshiShop.mod','KS Undertaker service'
  elseif cfg.role=='patrol' then
   if cfg.patrolNight then return '11001-KenshiShop.mod','KSB3 Hired night patrol' end
   return '10004-KenshiShop.mod','KSB2 Town patrol'
@@ -142,7 +143,7 @@ function M.ensure(s,ms)
  local awake,err=Activate.ensure(r,ms)
  if not awake then return fail(s,r,'NATIVE_ACTIVATION '..tostring(err)) end
  r.done=true;r.installed=true
- local priorities=s.cfg.role=='undertaker' and 'urgent=3 corpse_disposal=2 work=1' or 'urgent=3 rescue=2 work=1'
+ local priorities=s.cfg.role=='undertaker' and 'urgent=3 furnace_job=native' or 'urgent=3 rescue=2 work=1'
  say(s,'READY','package='..id..' label='..label..' service='..tostring(Origin.id(s.building:getTown()))..' '..priorities..' gameplay=UNVERIFIED')
  return true
 end

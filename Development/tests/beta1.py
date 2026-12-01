@@ -86,7 +86,7 @@ def literal_requires(source):
 def audit_lua():
     scripts = ROOT / 'KenshiShop/scripts'
     files = set(scripts.rglob('*.lua'))
-    require(len(files) == 125, f'expected 125 Lua modules, found {len(files)}')
+    require(len(files) == 126, f'expected 126 Lua modules, found {len(files)}')
     seen, todo = set(), [scripts / 'init/main.lua']
     while todo:
         path = todo.pop()
@@ -103,9 +103,9 @@ def audit_lua():
     require(seen == files, 'unreachable Lua modules: ' + ', '.join(
         str(p.relative_to(scripts)) for p in sorted(files - seen)))
     for name in ['Core.lua', 'KenshiLuaConsole.lua']:
-        require("'1.0-beta.8.3'" in (scripts / name).read_text(encoding='utf-8'),
-                f'{name} does not identify beta.8.3')
-    print('PASS all 125 Lua modules reachable from init.main; literal requires resolve; beta version matches')
+        require("'1.0-beta.8.4'" in (scripts / name).read_text(encoding='utf-8'),
+                f'{name} does not identify beta.8.4')
+    print('PASS all 126 Lua modules reachable from init.main; literal requires resolve; beta version matches')
 
 
 def audit_mods():
