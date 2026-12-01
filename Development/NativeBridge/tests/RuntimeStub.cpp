@@ -77,5 +77,10 @@ extern "C" __declspec(dllexport) int runCases(HMODULE bridge){
  if(hit(other,0)!=2||hit(other,1)!=2||hit(other,2)!=2||hit(other,3)!=1)return 22;
  action(dogArg,0,0);if(calls(0)!=4)return 23;
  action(dogArg,2,0);if(hit(dogArg,2)!=2)return 24;
+ dogArg=other;
+ raceId="11800-KenshiShop.mod";
+ if(protectDog(&state)!=1||!lastBoolean)return 25;
+ if(hit(dogArg,0)!=1||hit(dogArg,1)!=0||hit(dogArg,2)!=1||hit(dogArg,3)!=1)return 26;
+ action(dogArg,3,0);if(hit(dogArg,2)!=2)return 27;
  return 0;
 }

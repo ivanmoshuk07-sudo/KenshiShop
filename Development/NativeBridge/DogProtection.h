@@ -1,6 +1,6 @@
 #pragma once
-// Only Bim's registered MedicalSystem is protected. Native damage, wound
-// healing and ordinary knockouts still go through the engine.
+// Protect the individually registered MedicalSystem of each KenshiShop pet.
+// The engine handles wounds, healing and ordinary knockouts.
 namespace KSDog {
 using CollapseFn=void(__fastcall*)(void*,bool,bool);
 using EatFn=bool(__fastcall*)(void*,float,bool);
@@ -72,8 +72,9 @@ static int ready(lua_State* L) {
 }
 static int protect(lua_State* L) {
  void* med=KenshiLua::TestObject(L,1,"KenshiLua.MedicalSystem");
- if(!med || KenshiLua::GetString(L,2)!="11700-KenshiShop.mod")
-  return KSNoSever::fail(L,"BIM_INVALID_MEDICAL_OR_RACE");
+ const auto race=KenshiLua::GetString(L,2);
+ if(!med || (race!="11700-KenshiShop.mod" && race!="11800-KenshiShop.mod"))
+  return KSNoSever::fail(L,"PET_INVALID_MEDICAL_OR_RACE");
  if(!install())return KSNoSever::fail(L,"BIM_NATIVE_PROTECTION_INSTALL_FAILED");
  AcquireSRWLockExclusive(&KSNoSever::registryLock);
  try {
