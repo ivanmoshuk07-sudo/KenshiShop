@@ -54,6 +54,7 @@ extern "C" __declspec(dllexport) int luaopen_KenshiShopNative(lua_State* L) {
  KenshiLua::NewTable(L);KenshiLua::RegisterFunctions(L,methods);
  KenshiLua::Push(L,1);KenshiLua::SetField(L,-2,"abi");
  KenshiLua::Push(L,1);KenshiLua::SetField(L,-2,"limbProtectionABI");
+ KenshiLua::Push(L,2);KenshiLua::SetField(L,-2,"petProtectionABI");
  KenshiLua::LogInfo("[KenshiShopNative] node marshalling ready; limb protection API available; no AI hooks");
  return 1;
 }
