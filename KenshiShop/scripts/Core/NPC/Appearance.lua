@@ -1,10 +1,11 @@
--- alpha.42: only robotics seller remains skeleton. Other roles keep random FCS custom races.
--- Fallback for existing members of an active live squad; no changes to NPC orders/stats.
-local M={}
-local SKELETON='17946-stick_people.mod'
-local function isSkeleton(character)
- local yes,r=pcall(character.getRace,character)
- return yes and r and r.robot==true
+-- The prosthetics seller uses the mod's skeleton. Other roles keep their FCS race.
+local M={roboticsRace='7110-KenshiShop.mod'}
+local function isRoboticsRace(character)
+ local ok,matches=pcall(function()
+  local race=character:getRace()
+  return race and race.robot==true and race.data and race.data.stringID==M.roboticsRace
+ end)
+ return ok and matches
 end
 local function takeOffHelmet(inv)
  if not AttachSlot or AttachSlot.ATTACH_HAT==nil then return false,'HAT_ENUM_UNAVAILABLE' end
@@ -50,13 +51,13 @@ function M.apply(character,world,shop)
   return true,'race='..rid..' custom_FCS_race_preserved; '..tostring(hat)
  end
  local raceInfo='skeleton_from_FCS'
- if not isSkeleton(character) then
+ if not isRoboticsRace(character) then
   local t=(itemType and itemType.RACE) or 7
-  local got,data=pcall(world.gamedata.getData,world.gamedata,SKELETON,t)
-  if not got or not data then return false,'RACE_DATA_MISSING '..SKELETON..' type='..t end
+  local got,data=pcall(world.gamedata.getData,world.gamedata,M.roboticsRace,t)
+  if not got or not data then return false,'RACE_DATA_MISSING '..M.roboticsRace..' type='..t end
   local changed,reason=pcall(character.setRace,character,data)
   if not changed then return false,'RACE_SET_FAILED '..tostring(reason) end
-  if not isSkeleton(character) then return false,'RACE_NOT_SKELETON_AFTER_SET' end
+  if not isRoboticsRace(character) then return false,'ROBOTICS_RACE_NOT_APPLIED' end
   raceInfo='race_converted'
  end
  local inv=character.inventory

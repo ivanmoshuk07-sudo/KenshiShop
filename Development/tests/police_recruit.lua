@@ -4,6 +4,7 @@ local count=0
 local function test(name,fn)fn();count=count+1;print('PASS '..name)end
 local Config=require('Core.Police.Services.Config')
 local Store=require('Core.Police.Services.Store')
+local Appearance=require('Core.NPC.Appearance')
 local world,building,town,faction,platoon,ap,records,calls,events,newChar
 local function handle(key,char)return {toString=function()return key end,isNull=function()return not key end,
  getCharacter=function()return char end}end
@@ -26,8 +27,8 @@ package.loaded['Core.NPC.HomeAssignment']={ensure=function(s,ms,bb)
  assert(s.platoon==newChar.owner.me);bb.targetTown=town;events[#events+1]='home'
  return true
 end}
-package.loaded['Core.NPC.Appearance']={apply=function(c,_,shop)
- calls.appearance=calls.appearance+1;assert(c==newChar and c.race.data.stringID==records.dead.race)
+package.loaded['Core.NPC.Appearance']={roboticsRace=Appearance.roboticsRace,apply=function(c,_,shop)
+ calls.appearance=calls.appearance+1;assert(c==newChar and c.race.data.stringID==(world.expectedRace or records.dead.race))
  events[#events+1]='appearance';return true
 end}
 package.loaded['Core.NPC.Supplies']={sync=function(c)
@@ -36,7 +37,7 @@ package.loaded['Core.NPC.Supplies']={sync=function(c)
  return true
 end}
 package.loaded['Core.NPC.NativeBridge']={protectLimbs=function(_,race)
- calls.protect=calls.protect+1;assert(race==records.dead.race);events[#events+1]='protect';return true,0,0
+ calls.protect=calls.protect+1;assert(race==(world.expectedRace or records.dead.race));events[#events+1]='protect';return true,0,0
 end}
 -- Exercise the real NoSever registration against the saved custom race.
 local Recruit=require('Core.Police.Services.Recruit')
@@ -128,6 +129,40 @@ local function denied(fragment,p)
  assert(not plan and tostring(why):find(fragment,1,true),tostring(why))
  assert(calls.actor==0 and calls.empty==0 and calls.remove==0)
 end
+test('fresh prosthetics seller accepts the FCS skeleton and corrects a vanilla skeleton fallback',function()
+ AttachSlot={ATTACH_HAT=1}
+ local c={inventory={getSectionOfType=function()return nil end},race={robot=true,data={stringID=Appearance.roboticsRace}}}
+ local lookups=0
+ local world={gamedata={getData=function(_,id,kind)
+  lookups=lookups+1
+  assert(id=='7110-KenshiShop.mod' and kind==7)
+  return {stringID=id}
+ end}}
+ function c:getRace()return self.race end
+ function c:setRace(data)self.race={robot=true,data=data}end
+ assert(Appearance.apply(c,world,'robotics') and lookups==0)
+ c.race={robot=true,data={stringID='17946-stick_people.mod'}}
+ assert(Appearance.apply(c,world,'robotics') and lookups==1)
+ assert(c.race.data.stringID=='7110-KenshiShop.mod')
+end)
+test('replacing a vanilla prosthetics seller uses the protected mod skeleton',function()
+ reset('309-KenshiShop.mod')
+ records.survivor=nil
+ platoon.members[2]=nil
+ ap.lead=platoon.members[1].char
+ records.dead.race='17946-stick_people.mod'
+ world.expectedRace='7110-KenshiShop.mod'
+ world.missingData=records.dead.race
+ local plan=assert(Recruit.prepare(records.dead,building,platoon))
+ local receipt=assert(Recruit.spawn(plan))
+ assert(Recruit.finish(plan,receipt) and receipt.stages.nosever)
+ assert(newChar.race.data.stringID==world.expectedRace and calls.protect==1)
+ assert(records.dead.race=='17946-stick_people.mod')
+ newChar.race={data={stringID=records.dead.race}}
+ local resumed,restored=Recruit.restore(records.dead,building,platoon,receipt.member,receipt.stages)
+ assert(resumed and not restored.stages.race and Recruit.finish(resumed,restored))
+ assert(newChar.race.data.stringID==world.expectedRace and calls.actor==1 and newChar.setupCalls==1)
+end)
 test('read-only preflight and one replacement preserve survivor, corpse, race and guard floor',function()
  local corpse,survivor=reset();local oldBB,oldInv,oldRace=survivor.bb,survivor.inventory,survivor.race
  local plan=assert(Recruit.prepare(records.dead,building,platoon));assert(calls.remove==0 and calls.actor==0)

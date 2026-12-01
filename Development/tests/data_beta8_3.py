@@ -23,13 +23,25 @@ def main():
         baseline = km.ler(source.name)
 
     updated = km.ler(ROOT / path)
+    by_id = {r['strid']: r for r in updated['records']}
+    skeleton = by_id[sid(7110)]
+    assert skeleton['typecode'] == 7 and dict(skeleton['bool'])[b'is robot']
+    weather = dict(skeleton['long'])
+    assert [weather[b'weather immunity%d' % n] for n in range(4)] == [1, 2, 3, 4]
+    for record, category, previous_race in (
+        (309, b'race override', b'17946-stick_people.mod'),
+        (7309, b'race', b'57778-Newwworld.mod'),
+    ):
+        refs = dict(by_id[sid(record)]['extra'])[category]
+        assert refs == [(sid(7110), 100, 0, 0)]
+        refs[0] = (previous_race, 100, 0, 0)
+
     prior = subprocess.check_output(['git', 'show', f'v1.0-beta.8.3:{path}'], cwd=ROOT)
     with tempfile.NamedTemporaryFile() as source:
         source.write(prior)
         source.flush()
-        assert km.serializar(update(km.ler(source.name))) == (ROOT / path).read_bytes()
+        assert km.serializar(update(km.ler(source.name))) == km.serializar(updated)
     added = {sid(number) for number in (BUILDING, RESEARCH, JOE, SQUAD, DUTY, TRANSIT, STATS)}
-    by_id = {r['strid']: r for r in updated['records']}
     assert updated['description'] == DESCRIPTION and updated['unknown'] == 11700
     assert by_id.keys() - {r['strid'] for r in baseline['records']} == added
 
@@ -95,7 +107,7 @@ def main():
                  'KenshiShop/native/KenshiShopNative.dll', 'KenshiShop_LegendaryCompat/KenshiShop_LegendaryCompat.mod'):
         prior = subprocess.check_output(['git', 'show', f'v1.0-beta.8.2:{name}'], cwd=ROOT)
         assert (ROOT / name).read_bytes() == prior, name
-    print('PASS level IV crematorium, one unarmed undertaker, preserved urgent goals and unchanged unrelated records.')
+    print('PASS prosthetics skeleton, level IV crematorium, one unarmed undertaker, preserved urgent goals and unchanged unrelated records.')
 
 
 if __name__ == '__main__':

@@ -74,6 +74,7 @@ local function prepare(record,building,platoon,restoreID)
   assert(record.dead==true and (not record.replacedBy or record.replacedBy==restoreID),'DEATH_NOT_AVAILABLE')
   assert(type(record.charTemplate)=='string' and type(record.race)=='string','MEMBER_TEMPLATE_UNAVAILABLE')
   local cfg=assert(Config.copy(record.squadTemplate),'SQUAD_TEMPLATE_UNSUPPORTED')
+  local replacementRace=cfg.shop=='robotics' and Appearance.roboticsRace or record.race
   assert(building and Live.call(building,'isValid')==true,'BUILDING_INVALID')
   assert(id(building)==record.building,'BUILDING_ID_MISMATCH')
   assert(factionID(building)==Config.faction,'BUILDING_FACTION_MISMATCH')
@@ -86,9 +87,9 @@ local function prepare(record,building,platoon,restoreID)
   if not restoreID then requireMethod(world.theFactory,'createRandomCharacter')end
   local template=assert(Live.call(world.gamedata,'getData',cfg.template,(itemType and itemType.SQUAD_TEMPLATE)or 52),'SQUAD_DATA_UNAVAILABLE')
   local charTemplate=assert(Live.call(world.gamedata,'getData',record.charTemplate,(itemType and itemType.CHARACTER)or 1),'CHARACTER_DATA_UNAVAILABLE')
-  local raceData=assert(Live.call(world.gamedata,'getData',record.race,(itemType and itemType.RACE)or 7),'RACE_DATA_UNAVAILABLE')
+  local raceData=assert(Live.call(world.gamedata,'getData',replacementRace,(itemType and itemType.RACE)or 7),'RACE_DATA_UNAVAILABLE')
   assert(field(charTemplate,'stringID')==record.charTemplate,'CHARACTER_DATA_MISMATCH')
-  assert(field(raceData,'stringID')==record.race,'RACE_DATA_MISMATCH')
+  assert(field(raceData,'stringID')==replacementRace,'RACE_DATA_MISMATCH')
   local rows,known=roster(record)
   local ap,dead
   if platoon then
@@ -112,7 +113,7 @@ local function prepare(record,building,platoon,restoreID)
    assert(Live.call(world.navmesh,'getPositionValid',spawn)==true,'SPAWN_NAVMESH_INVALID')
   end
   return {record=record,building=building,cfg=cfg,world=world,faction=faction,template=template,
-   charTemplate=charTemplate,raceData=raceData,spawn=spawn,method=method,origin=origin,
+   charTemplate=charTemplate,raceData=raceData,race=replacementRace,spawn=spawn,method=method,origin=origin,
    platoon=platoon,ap=ap,pid=pid(platoon),oldPID=record.pid,newPlatoon=not platoon,dead=dead or {}}
  end)
  if not ok then return nil,tostring(plan)end
@@ -221,6 +222,7 @@ function M.restore(record,building,platoon,newMemberID,stages)
   -- changed on load even though appearance/setup completion is durable.
   if done==true and key~='nosever' then completed[key]=true end
  end
+ if plan.race~=record.race and raceID(c)~=plan.race then completed.race=nil end
  local receipt={root=c,char=c,member=newMemberID,platoon=platoon,pid=pid(platoon),
   stages=completed,pending=true,newPlatoon=plan.newPlatoon}
  plan.receipt=receipt
@@ -247,8 +249,8 @@ function M.finish(plan,receipt)
  local ms={{key=key,char=c}}
  local stages={
   {'race',function()
-   if raceID(c)~=plan.record.race then c:setRace(plan.raceData)end
-   return raceID(c)==plan.record.race,'RACE_NOT_APPLIED'
+   if raceID(c)~=plan.race then c:setRace(plan.raceData)end
+   return raceID(c)==plan.race,'RACE_NOT_APPLIED'
   end},
   {'name',function()
    if type(plan.record.name)~='string' or plan.record.name=='' then return true end
@@ -266,9 +268,9 @@ function M.finish(plan,receipt)
   {'nosever',function()
    -- setRace precedes native MedicalSystem registration. Never register a
    -- vanilla race accidentally inherited from the character-only factory.
-   if raceID(c)~=plan.record.race then return false,'RACE_CHANGED'end
+   if raceID(c)~=plan.race then return false,'RACE_CHANGED'end
    NoSever.tick(state,ms)
-   if NoSever.isProtectedRace(plan.record.race)then
+   if NoSever.isProtectedRace(plan.race)then
     return state.noSever and state.noSever[key]and state.noSever[key].active==true,'PROTECTION_NOT_READY'
    end
    return true
