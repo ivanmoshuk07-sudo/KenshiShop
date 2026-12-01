@@ -27,6 +27,7 @@ function M.package(cfg)
  elseif cfg.role=='guard' then return '10002-KenshiShop.mod','KSB2 Indoor guards'
  elseif cfg.role=='chief' then return '10003-KenshiShop.mod','KSB2 Police chief'
  elseif cfg.role=='undertaker' then return '11602-KenshiShop.mod','KS Undertaker service'
+ elseif cfg.role=='dog' then return '11703-KenshiShop.mod','KS Bim town watch'
  elseif cfg.role=='patrol' then
   if cfg.patrolNight then return '11001-KenshiShop.mod','KSB3 Hired night patrol' end
   return '10004-KenshiShop.mod','KSB2 Town patrol'
@@ -136,7 +137,7 @@ function M.ensure(s,ms)
   end
   r.homeDone=true
  end
- if s.cfg.role~='undertaker' and s.cfg.role~='patrol' then
+ if s.cfg.role~='undertaker' and s.cfg.role~='patrol' and s.cfg.role~='dog' then
   local nodeOK,nodeWhy=Nodes.ensure(s,s.building)
   if not nodeOK then
    if r.nodeWhy~=nodeWhy then say(s,'WAIT_NODES',nodeWhy);r.nodeWhy=nodeWhy end

@@ -247,7 +247,7 @@ local function decodeClippedEnvelope(source,prefix)
  return (hex:gsub('..',function(pair)return string.char(tonumber(pair,16))end))
 end
 local statuses={pending_payment=true,pending=true,refund_pending=true,refunded=true,cancelled=true,complete=true}
-local prices={hire=20000,replace=10000}
+local prices={hire=20000,replace=10000,dog=100}
 local function clippedSource(saved)
  if type(saved)~='string' or #saved~=4095 then fail('STORE_NOT_NATIVE_CLIP')end
  local raw=saved
@@ -290,7 +290,7 @@ local function recoverClipped(saved)
  value.seq=largest
  for pid,row in pairs(value.patrols)do
   local order=type(row)=='table' and value.orders[row.order]
-  if not text(pid) or not order or order.kind~='hire' or row.pid~=pid or order.pid~=pid
+  if not text(pid) or not order or (order.kind~='hire' and order.kind~='dog') or row.pid~=pid or order.pid~=pid
    or row.town~=order.metadata.town or row.building~=order.metadata.building
    or type(row.base)~='number' or row.base<0 or row.base%1~=0
    or type(row.number)~='number' or row.number<1 or row.number%1~=0 then
@@ -298,7 +298,7 @@ local function recoverClipped(saved)
   end
  end
  for _,row in pairs(value.orders)do
-  if row.kind=='hire' and row.status=='complete' and not value.patrols[row.pid] then fail('STORE_PREFIX_PATROL_MISSING')end
+  if (row.kind=='hire' or row.kind=='dog') and row.status=='complete' and not value.patrols[row.pid] then fail('STORE_PREFIX_PATROL_MISSING')end
  end
  for key,row in pairs(value.roster)do
   if type(row)~='table' or row.id~=key or not text(row.pid) or not text(row.town)

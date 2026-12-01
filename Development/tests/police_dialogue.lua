@@ -38,10 +38,11 @@ local function children(number,ids)
  nodes[number].children={conversationChoices=list}
 end
 local function tree()
- nodes={};for _,n in ipairs({11101,11102,11103,11105,11106,11107,11200,11220,11221,11222,11300,11301,11302,11400,11401,11402})do node(n)end
- children(11101,{11102});children(11102,{11103,11105,11107,11106});children(11103,{11200})
+ nodes={};for _,n in ipairs({11101,11102,11103,11105,11106,11107,11200,11220,11221,11222,11300,11301,11302,11400,11401,11402,11705,11706,11707,11708})do node(n)end
+ children(11101,{11102});children(11102,{11103,11105,11107,11705,11106});children(11103,{11200})
  children(11107,{11300});children(11300,{11301,11302})
  children(11105,{11400});children(11400,{11401,11402})
+ children(11705,{11706});children(11706,{11707,11708})
  local list={}
  for i=0,5 do
   for _,base in ipairs({11210,11230,11240,11250})do node(base+i)end
@@ -101,6 +102,9 @@ Dialogue.start({listLosses=function(c,p)
  return losses
 end,newLedgerOffered=function()return newLedger end,hireOffer=function()
  return hireSlot,hireSlot==nil and 'HIRE_LIMIT' or nil,newLedger
+end,dogOffer=function()
+ if hireSlot==nil then return nil,'BIM_ALREADY_HIRED' end
+ return true,nil,newLedger
 end,request=function(action,c,p,selected,fresh,slot)
  requests[#requests+1]={action=action,chief=c,player=p,id=selected,fresh=fresh,slot=slot};return true
 end})
@@ -123,6 +127,16 @@ local function selected(n)
 end
 local count=0
 local function test(name,fn)fn();count=count+1;print('PASS '..name)end
+
+test('Bim is a separate offer, with a free refusal and a single confirmation',function()
+ fixture();assert(Dialogue.attach(chief));greet();action(11705);frame()
+ assert(nodes[11706].texts[1]:find('100 кат',1,true) and #requests==0)
+ terminal(11708);assert(#requests==0)
+ greet();action(11705);frame();action(11707);action(11707)
+ assert(#requests==1 and requests[1].action=='dog' and requests[1].slot==nil)
+ hireSlot=nil;greet();action(11705);frame();action(11707)
+ assert(#requests==1 and nodes[11706].texts[1]:find('уже',1,true))
+end)
 
 test('native menu attaches once and existing loaded menus are preserved',function()
  fixture();local original=chief.dialogue
@@ -313,7 +327,7 @@ test('binary-safe saved names remain selectable through native C-string text set
 end)
 test('starting twice keeps the original dispatcher and API',function()
  fixture();local function unexpected()error('must keep original API')end
- Dialogue.start({request=unexpected,listLosses=unexpected,newLedgerOffered=unexpected,hireOffer=unexpected})
+ Dialogue.start({request=unexpected,listLosses=unexpected,newLedgerOffered=unexpected,hireOffer=unexpected,dogOffer=unexpected})
  assert(#events['Dialogue::_doActions']==1 and #events['MyGUI::Gui::eventFrameStart']==1)
  assert(Dialogue.attach(chief));greet();action(11105);frame();action(11401);assert(#requests==1)
 end)

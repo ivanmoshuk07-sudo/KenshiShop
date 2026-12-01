@@ -65,7 +65,10 @@ package.loaded['Core.NPC.LiveState']=Live
 local Roster={}
 function Roster.scan()scans=scans+1;return scanAvailable,'SCAN_UNAVAILABLE'end
 function Roster.reset()end
-function Roster.hiredInTown()if patrolsAvailable then return priorPatrols end;return nil,'NATIVE_CENSUS_PENDING'end
+function Roster.hiredInTown(_,dogOnly)
+ if patrolsAvailable then return dogOnly and {} or priorPatrols end
+ return nil,'NATIVE_CENSUS_PENDING'
+end
 function Roster.building(key)return buildings[key]end
 function Roster.findPlatoon(pid)lookups=lookups+1;return native[pid],native[pid] and nil or 'TRUE_NOT_FOUND'end
 function Roster.observe()rosterObservations=rosterObservations+1;return true end
@@ -88,11 +91,29 @@ end
 package.loaded['Core.NPC.Controller']={new=driver}
 for _,cfg in pairs(Config.templates)do if cfg.driver then package.loaded[cfg.driver]=driver()end end
 package.loaded['Core.NPC.RoleAI']={ensure=function(s)s.work=s.work or {};s.work.done=true;return true end}
+local dogAPIReady,protectedDogs=true,0
+package.loaded['Core.NPC.NativeBridge']={
+ dogProtectionReady=function()return dogAPIReady end,
+ protectDog=function(med,race)
+  assert(med.bim and race==Config.dogRace);protectedDogs=protectedDogs+1;return true
+ end,
+}
 package.loaded['Core.NPC.Transport']={preflight=function()assert(not blockSpawn,'NO_VALID_OUTSIDE_NAVMESH_POSITION');return {}end,
  members=function(_,p,_,fresh)assert(fresh==true,'paid readback must bypass shared membership cache');memberReads=memberReads+1;return p.members end,
  spawn=function(_,b,cfg)
   spawns=spawns+1;local pid='hired'..spawns
-  local p=squad(pid,cfg.template,b,{member(pid..'-1'),member(pid..'-2'),member(pid..'-3')})
+  local p=squad(pid,cfg.template,b,{member(pid..'-1')})
+  if cfg.role=='dog' then
+   local dog=p.members[1].char
+   p.bimPackage={}
+   function dog:getGameData()return {stringID=Config.dogCharacter}end
+   function dog:getFaction()return npcFaction end
+   function dog:getRace()return {data={stringID=Config.dogRace}}end
+   function dog:getMedical()return {bim=true}end
+   function dog:getBlackboard()return {getCurrentPackage=function()return p.bimPackage end}end
+  else
+   p.members[2]=member(pid..'-2');p.members[3]=member(pid..'-3')
+  end
   b.residentSquad=hand(pid,p)
   native[pid]=p;return p
  end}
@@ -150,6 +171,7 @@ local function fixture()
  monitors={};stopped={};monitorBuildings={};monitorConfigs={};tower.refuseResidentSet=false
  tower:setResidentSquad(original);dutyReady=true;readyWorld=true
  clock=100;bank=100000;spawns=0;adopts=0;finishes=0;logs={};notices={}
+ dogAPIReady=true;protectedDogs=0
  lastSpawnRecord=nil;lastSpawnTemplate=nil
  dialogueAttaches=0;rosterObservations=0;priorPatrols={};patrolsAvailable=true
  blockSpawn=false;waitFinish=false;unknownMember=false;scanAvailable=true
@@ -185,6 +207,25 @@ local function recover()
  clock=clock+11;for i=1,64 do Services.tick()end
  exerciseDuty()
 end
+test('Bim costs 100 once, keeps the tower resident and follows only its current chief',function()
+ fixture();assert(Services.dogOffer(chief,player))
+ assert(bank==100000 and spawns==0)
+ Services.observe({cfg=Config.copy('310-KenshiShop.mod'),key='tower'},{{key='chief',char=chief}})
+ click('dog');assert(bank==99900 and spawns==1 and protectedDogs==1)
+ local dog=native.hired1
+ assert(dog.squadTemplate.stringID==Config.dog and #dog.members==1 and tower.residentSquad:getPlatoon()==original)
+ assert(dog.bimPackage.missionTarget:getCharacter()==chief and Store.get().orders['1'].status=='complete')
+ assert(not Services.dogOffer(chief,player));click('dog')
+ assert(bank==99900 and spawns==1 and Services.hireOffer(chief,player)==1)
+ local save=data();emit('PlayerInterface::serialise',{},save);emit('PlayerInterface::loadFromSerialise',{},save)
+ emit('Character::_NV_loadFromSerialisePostCreationStage',dog.members[1].char)
+ recover()
+ assert(protectedDogs>=2 and monitors.hired1 and spawns==1 and bank==99900 and not Services.dogOffer(chief,player))
+end)
+test('Bim is not charged or spawned when money or native protection is unavailable',function()
+ fixture();bank=99;click('dog');assert(bank==99 and spawns==0)
+ bank=100;dogAPIReady=false;click('dog');assert(bank==100 and spawns==0)
+end)
 test('checking losses is free and one paid replacement does not recreate a survivor',function()
  fixture();assert(#assert(Services.listLosses(chief,player))==1 and bank==100000 and spawns==0)
  local survivor=original.members[1];click('replace','dead')

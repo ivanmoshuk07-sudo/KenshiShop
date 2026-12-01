@@ -114,14 +114,14 @@ function M.platoons()
  if not w then return {},false,'WORLD_UNAVAILABLE' end
  return lists(w)
 end
-function M.hiredInTown(townID)
+function M.hiredInTown(townID,dogOnly)
  local grouped,complete,why=M.platoons()
  if not complete then return nil,why end
  local seen,patrols={},{}
  for _,list in ipairs(grouped)do
   for _,p in ipairs(list)do
    local template=dataID(field(p,'squadTemplate'))
-   if template==Config.hired or template==Config.hiredGuard then
+   if (dogOnly and template==Config.dog) or (not dogOnly and (template==Config.hired or template==Config.hiredGuard)) then
     local pid=platoonID(p)
     if not pid or factionID(p)~=Config.faction then return nil,'HIRED_NATIVE_ID_UNVERIFIED' end
     if not seen[pid] and not Store.retiredPlatoon(pid) and field(p,'isDead')~=true then
@@ -168,7 +168,7 @@ function M.config(p)
  if cfg and cfg.serviceHired then
   local pid=platoonID(p)
   local saved=pid and Store.get().patrols[pid]
-  if saved and type(saved.number)=='number' then cfg=Config.forHire(saved.number,template) end
+  if cfg.role~='dog' and saved and type(saved.number)=='number' then cfg=Config.forHire(saved.number,template) end
   cfg.existingID=pid
  end
  return cfg

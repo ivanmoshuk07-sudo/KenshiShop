@@ -21,6 +21,10 @@ local CANCEL_EVACUATION='11302-KenshiShop.mod'
 local HIRE_PROMPT='11400-KenshiShop.mod'
 local CONFIRM_HIRE='11401-KenshiShop.mod'
 local CANCEL_HIRE='11402-KenshiShop.mod'
+local DOG='11705-KenshiShop.mod'
+local DOG_PROMPT='11706-KenshiShop.mod'
+local CONFIRM_DOG='11707-KenshiShop.mod'
+local CANCEL_DOG='11708-KenshiShop.mod'
 local LEGACY_ORDER=' Старые записи об оплате повреждены. Этот заказ будет записан отдельно.'
 local SIZE=6
 local attached={}
@@ -202,6 +206,7 @@ local function selectedLine(key)
  return key==LIST or key==PREV or key==NEXT or key==EXIT
   or key==EVACUATION_PROMPT or key==CONFIRM_EVACUATION or key==CANCEL_EVACUATION
   or key==HIRE_PROMPT or key==CONFIRM_HIRE or key==CANCEL_HIRE
+  or key==DOG_PROMPT or key==CONFIRM_DOG or key==CANCEL_DOG
   or band(key,11210) or band(key,11230) or band(key,11240) or band(key,11250)
 end
 local function inView(dialogue,line,parentKey)
@@ -216,11 +221,11 @@ local function request(api,action,chief,player,key,selected,newLedger,hireSlot)
 end
 local function dispatch(api,dialogue,line)
  local key=call(line,'getStringID')
- local menuReply=key==CHECK or key==HIRE or key==LEAVE or key==EVACUATE
+ local menuReply=key==CHECK or key==HIRE or key==LEAVE or key==EVACUATE or key==DOG
  if key~=GREETING and not menuReply and not selectedLine(key) then return end
  local chief,player,chiefKey,playerKey=context(dialogue)
  if not chief then
-  if menuReply or key==CONFIRM_EVACUATION or key==CONFIRM_HIRE or band(key,11240) then
+  if menuReply or key==CONFIRM_EVACUATION or key==CONFIRM_HIRE or key==CONFIRM_DOG or band(key,11240) then
    Log.console('NPC_CHIEF_DIALOGUE_CONTEXT_MISSING line='..key)
   end
   return
@@ -236,6 +241,20 @@ local function dispatch(api,dialogue,line)
  if not matches(s,dialogue,chiefKey,playerKey) then return end
  if menuReply and s.phase~='menu' then return end
  if key==LEAVE then s.phase='finished';return end
+ if key==DOG then
+  s.nodes=collect(dialogue)
+  local offer,why,newLedger=api.dogOffer(chief,player)
+  s.dogOffered=offer;s.newLedger=newLedger
+  local line='Да, скучно стоять одному. Может, купим щенка? Его зовут Бим. Стоит 100 кат.'
+  if not offer then
+   line=why=='BIM_ALREADY_HIRED' and 'Бим уже служит у нас.' or 'Сейчас оформить найм Бима не получится.'
+  elseif newLedger then line=line..LEGACY_ORDER end
+  text(s.nodes[DOG_PROMPT],line)
+  locked(s,s.nodes[CONFIRM_DOG],not offer)
+  text(s.nodes[CANCEL_DOG],offer and 'Фу, нет.' or 'Закончить разговор.')
+  advance(s,s.nodes[DOG_PROMPT],'dog',true)
+  return
+ end
  if key==HIRE then
   s.nodes=collect(dialogue)
   local slot,why,newLedger=api.hireOffer(chief,player)
@@ -268,7 +287,14 @@ local function dispatch(api,dialogue,line)
   advance(s,s.nodes[LIST],'list',true);return
  end
  if not s.nodes or s.nodes[key]~=line then return end
- if key==LIST or key==EVACUATION_PROMPT or key==HIRE_PROMPT or band(key,11230) then return end
+ if key==CONFIRM_DOG or key==CANCEL_DOG then
+  if s.phase~='dog' or not inView(dialogue,line,DOG_PROMPT) then return end
+  if key==CONFIRM_DOG and (not s.dogOffered or invoke(dialogue,'isLocked',line)) then return end
+  s.phase='finished';queued=nil
+  if key==CONFIRM_DOG then request(api,'dog',chief,player,key,nil,s.newLedger) end
+  return
+ end
+ if key==LIST or key==EVACUATION_PROMPT or key==HIRE_PROMPT or key==DOG_PROMPT or band(key,11230) then return end
  if key==CONFIRM_HIRE or key==CANCEL_HIRE then
   if s.phase~='hire' or not inView(dialogue,line,HIRE_PROMPT) then return end
   if key==CONFIRM_HIRE and (not s.hireSlot or invoke(dialogue,'isLocked',line)) then return end
@@ -361,7 +387,8 @@ local function openQueued()
 end
 function M.start(api)
  assert(type(api)=='table' and type(api.request)=='function' and type(api.listLosses)=='function'
-  and type(api.newLedgerOffered)=='function' and type(api.hireOffer)=='function','CHIEF_SERVICE_API_REQUIRED')
+  and type(api.newLedgerOffered)=='function' and type(api.hireOffer)=='function'
+  and type(api.dogOffer)=='function','CHIEF_SERVICE_API_REQUIRED')
  if started then return true end
  local actionHook=Events.on('Dialogue::_doActions',function(dialogue,line)
   local ok,why=pcall(dispatch,api,dialogue,line)

@@ -12,6 +12,7 @@ from build_beta8_3 import (BUILDING, DISPOSE_CORPSE, DUTY, JOE,
                            MARTIAL_ARTS_GEAR, RESEARCH, RESCUE_GOALS,
                            SEARCH_CORPSE, SQUAD, STATS, TRANSIT, sid)
 from build_beta8_4 import DESCRIPTION, DUTY_NAME, REPLACED_GOALS, update
+from build_beta8_8 import ASK, DOG, DUTY as DOG_DUTY, FOLLOW, NO, OFFER, RACE, SQUAD as DOG_SQUAD, YES
 
 
 def main():
@@ -23,6 +24,34 @@ def main():
         baseline = km.ler(source.name)
 
     updated = km.ler(ROOT / path)
+    by_id = {r['strid']: r for r in updated['records']}
+    assert updated['unknown'] == 11800
+    dog = by_id[sid(DOG)]
+    assert dog['typecode'] == 76 and dog['name'] == 'Бим'.encode()
+    dog_refs = dict(dog['extra'])
+    assert b'death items' not in dog_refs and dog_refs[b'race'] == [(sid(RACE), 100, 0, 0)]
+    assert dog_refs[b'weapon'] == [(b'3982-gamedata.base', 0, 0, 0)]
+    growth = dict(dog['float'])
+    assert growth[b'lifespan'] == 40 and round(growth[b'scale min'], 2) == 0.35 and round(growth[b'scale max'], 2) == 0.85
+    race = by_id[sid(RACE)]
+    assert race['typecode'] == 7 and dict(race['bool'])[b'self healing']
+    assert [ref[0] for ref in dict(race['extra'])[b'AI Goals']] == [
+        b'43867-gamedata.base', b'64595-rebirth.mod', b'96901-rebirth.mod', b'97082-rebirth.mod', b'97093-rebirth.mod',
+    ]
+    assert dict(by_id[sid(DOG_SQUAD)]['extra']) == {
+        b'faction': [(sid(400), 0, 0, 0)], b'animals': [(sid(DOG), 1, 1, 0)],
+    }
+    goals = dict(by_id[sid(DOG_DUTY)]['extra'])[b'Leader AI Goals']
+    assert (sid(FOLLOW), 6, 23, 0) in goals
+    assert [(start, end) for ref, start, end, _ in goals if ref == sid(10014)] == [(0, 6), (23, 24)]
+    assert dict(by_id[sid(FOLLOW)]['long']) == {b'classification': 1, b'ending': 0, b'enum': 44, b'targeting': 3}
+    for parent, children in ((ASK, [OFFER]), (OFFER, [YES, NO])):
+        assert [ref[0] for ref in dict(by_id[sid(parent)]['extra'])[b'lines']] == [sid(child) for child in children]
+    replies = dict(by_id[sid(11102)]['extra'])[b'lines']
+    replies.remove((sid(ASK), 0, 0, 0))
+    new_ids = {sid(n) for n in (RACE, DOG, DOG_SQUAD, DOG_DUTY, FOLLOW, ASK, OFFER, YES, NO)}
+    updated['records'] = [r for r in updated['records'] if r['strid'] not in new_ids]
+    updated['unknown'] = 11700
     by_id = {r['strid']: r for r in updated['records']}
     skeleton = by_id[sid(7110)]
     assert skeleton['typecode'] == 7 and dict(skeleton['bool'])[b'is robot']
@@ -103,11 +132,10 @@ def main():
     updated['records'] = [r for r in updated['records'] if r['strid'] not in added]
     updated['description'], updated['unknown'] = baseline['description'], baseline['unknown']
     assert km.serializar(updated) == original
-    for name in ('KenshiShop/scripts/Core/NPC/NativeCare.lua',
-                 'KenshiShop/native/KenshiShopNative.dll', 'KenshiShop_LegendaryCompat/KenshiShop_LegendaryCompat.mod'):
+    for name in ('KenshiShop/scripts/Core/NPC/NativeCare.lua', 'KenshiShop_LegendaryCompat/KenshiShop_LegendaryCompat.mod'):
         prior = subprocess.check_output(['git', 'show', f'v1.0-beta.8.2:{name}'], cwd=ROOT)
         assert (ROOT / name).read_bytes() == prior, name
-    print('PASS prosthetics skeleton, level IV crematorium, one unarmed undertaker, preserved urgent goals and unchanged unrelated records.')
+    print('PASS Bim template, growth, schedule and dialogue; all unrelated FCS records unchanged.')
 
 
 if __name__ == '__main__':

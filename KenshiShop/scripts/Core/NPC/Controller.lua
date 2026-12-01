@@ -42,7 +42,7 @@ local function fatal(s,reason)
 end
 -- Original auto-refill for first-aid and robotics kits. Bounded failures per NPC.
 local function supplyAudit(s,ms,now)
- SupplyQueue.enqueue(s,ms,now)
+ if s.cfg.role~='dog' then SupplyQueue.enqueue(s,ms,now) end
 end
 local function squadMembers(s)
  local ap=Live.call(s.platoon,'getActivePlatoon')
@@ -489,9 +489,11 @@ function M.new(cfg)
     supplyAudit(s,ms,now)
    else
     -- New NPCs ONLY: appearance and outfit are applied once, never on saved squads.
-    for _,m in ipairs(ms)do
-     local ok,done,info=pcall(Appearance.apply,m.char,getGameWorld(),cfg.shop)
-     if ok and done then emit(s,'APPEARANCE_OK','member='..m.key..' '..tostring(info),'appearance_'..m.key) end
+    if cfg.role~='dog' then
+     for _,m in ipairs(ms)do
+      local ok,done,info=pcall(Appearance.apply,m.char,getGameWorld(),cfg.shop)
+      if ok and done then emit(s,'APPEARANCE_OK','member='..m.key..' '..tostring(info),'appearance_'..m.key) end
+     end
     end
     if cfg.role=='trader' then
      local leader=Live.call(ap,'getSquadLeader')

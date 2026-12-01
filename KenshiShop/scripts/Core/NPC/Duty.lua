@@ -10,7 +10,7 @@ function M.tick(s,ms)
  if s.cfg.role=='undertaker' then
   Cremation.tick(s,ms)
   Rest.tick(s,ms)
- else
+ elseif s.cfg.role~='dog' then
   Care.tick(s,ms)
   if s.cfg.role=='patrol' then Rest.tick(s,ms) else PostDuty.tick(s,ms) end
  end

@@ -11,6 +11,7 @@ local PropertyReturn=require('Core.Police.Services.PropertyReturn')
 local Controller=require('Core.NPC.Controller')
 local Transport=require('Core.NPC.Transport')
 local Work=require('Core.NPC.RoleAI')
+local Native=require('Core.NPC.NativeBridge')
 local Existing=require('Core.NPC.ExistingSquads')
 local Residence=require('Core.NPC.Residence')
 local Retirement=require('Core.Ownership.Retirement')
@@ -19,6 +20,8 @@ local Log=require('Diagnostics')
 local M={}
 local queue,drivers,attached,dialogueStatus={},{},{},{}
 local hireWait={}
+local chiefs={}
+local dogLoadReady=false
 local started,hooksReady,hooksInstalled,loadedSeen=false,false,false,false
 local frames,nextScan,epoch,sequence=0,0,0,0
 local indexed,recoverOrders,recoverPatrols,recoveryQueue=false,{},{},{}
@@ -41,7 +44,7 @@ end
 local function failed(kind,why,order)
  report('ORDER_FAILED','kind='..kind..' status='..tostring(order and order.status)..' reason='..tostring(why))
  if why=='INSUFFICIENT_FUNDS' then
-  notify('Недостаточно кат. Требуется '..(kind=='hire' and '20 000' or '10 000')..'.')
+  notify('Недостаточно кат. Требуется '..({hire='20 000',replace='10 000',dog='100'})[kind]..'.')
  elseif order and order.status=='refunded' then notify('Заказ не выполнен. Оплата полностью возвращена.')
  elseif order and (order.status=='pending_payment' or order.status=='refund_pending') then
   notify('Результат расчёта требует проверки. Повторное списание по этому заказу отключено.')
@@ -59,6 +62,7 @@ local function context(chief,player)
   or Live.call(Live.call(town,'getFaction'),'isThePlayer')~=true then return nil,'CHIEF_TOWER_UNAVAILABLE'end
  local key,townID=id(building),id(town)
  if type(key)~='string' or key=='' or type(townID)~='string' or townID=='' then return nil,'CHIEF_TOWN_UNAVAILABLE'end
+ chiefs[key]=Live.call(chief,'getHandle')
  return {chief=chief,player=player,building=building,key=key,town=townID,townObject=town}
 end
 local function playerWallet(player)
@@ -141,7 +145,7 @@ function M.listLosses(chief,player)
 end
 local function hiredConfig(pid,row)
  local number=row.number or (row.template==Config.hiredGuard and 2 or 1)
- local cfg=Config.forHire(number,row.template or Config.hired)
+ local cfg=row.template==Config.dog and Config.copy(Config.dog) or Config.forHire(number,row.template or Config.hired)
  if not cfg then return nil end
  cfg.existingID=pid
  return cfg
@@ -150,7 +154,7 @@ local function syncHireReceipt(pid,row)
  -- The patrol registry follows the current native platoon. An extinct squad
  -- can be replaced with a new PID while its original paid receipt survives.
  local order=Store.get().orders[row.order]
- if not order or order.kind~='hire' or type(order.metadata)~='table'
+ if not order or order.kind~=(row.template==Config.dog and 'dog' or 'hire') or type(order.metadata)~='table'
   or order.metadata.building~=row.building or order.metadata.town~=row.town then return nil end
  local oldPID=order.pid
  order.pid=pid;row.pid=pid
@@ -244,7 +248,7 @@ local function nativeTemplate(p)return field(field(p,'squadTemplate'),'stringID'
 local function nativeFaction(p)return field(Live.call(Live.call(p,'getFaction'),'getData'),'stringID')end
 local function isHired(p)
  local template=nativeTemplate(p)
- return template==Config.hired or template==Config.hiredGuard
+ return template==Config.hired or template==Config.hiredGuard or template==Config.dog
 end
 local function regularResident(building,p)
  local template=nativeTemplate(p)
@@ -300,6 +304,17 @@ local function hireHome(p,building)
  end)
  return ok and Live.call(field(owns,'_homeBuilding'),'toString')==id(building)
 end
+local function protectDog(c)
+ if sid(c)~=Config.dogCharacter or nativeFaction(c)~=Config.faction
+  or field(field(Live.call(c,'getRace'),'data'),'stringID')~=Config.dogRace then return false end
+ local med=Live.call(c,'getMedical')
+ local key=id(c)
+ if not med or not key then return false end
+ local ok,why=Native.protectDog(med,Config.dogRace)
+ if not ok then report('BIM_PROTECTION_UNAVAILABLE',why);return false end
+ report('BIM_PROTECTED',key)
+ return true
+end
 local function finishHired(order,p,building,fresh)
  local pid=Live.call(p,'getPlatoonStringID')
  local row=pid and Store.get().patrols[pid]
@@ -324,6 +339,10 @@ local function finishHired(order,p,building,fresh)
  end
  local cfg=hiredConfig(pid,row)
  if not cfg then return false,'HIRED_TEMPLATE_MISMATCH' end
+ if cfg.role=='dog' then
+  local mates=actorCount(p,cfg)
+  if not mates or #mates~=1 or not protectDog(mates[1].char) then return false,'BIM_PROTECTION_PENDING' end
+ end
  local ok,why=driverFor(p,cfg).adopt(building,p,{fresh=fresh==true})
  if not ok then return false,why end
  attached[pid]=true;row.adopted=true;hireWait[pid]=nil
@@ -337,11 +356,29 @@ local function reportHireWait(pid,why)
  report('HIRED_WAIT','pid='..pid..' reason='..tostring(why))
 end
 function M.hiredDuty(s,ms)
- if not Store.ready() or not attached[s.pid] or not s.work or not s.work.done
-  or not s.work.rest or not s.work.rest.ready then return end
+ if not Store.ready() or not attached[s.pid] or not s.work or not s.work.done then return end
  local row=Store.get().patrols[s.pid]
  if not row or row.building~=s.key then return end
  local order=Store.get().orders[row.order]
+ if s.cfg.role=='dog' then
+  local h=chiefs[s.key]
+  local chief=Live.call(h,'getCharacter')
+  if sid(chief)~='7310-KenshiShop.mod' or Live.call(chief,'isDead')~=false then return end
+  local package=Live.call(Live.call(ms[1].char,'getBlackboard'),'getCurrentPackage')
+  if not package then return end
+  local targetID=id(chief)
+  if not targetID then return end
+  if Live.call(field(package,'missionTarget'),'toString')~=targetID then
+   local written=pcall(function() package.missionTarget=h end)
+   if not written or Live.call(field(package,'missionTarget'),'toString')~=targetID then return end
+  end
+  if order and order.status=='pending' then
+   order.status='complete'
+   notify('Бим на месте. Днём он со мной, ночью патрулирует город.')
+  end
+  return
+ end
+ if not s.work.rest or not s.work.rest.ready then return end
  if not order or order.status~='pending' then return end
  local count=0
  for _,m in ipairs(ms)do
@@ -366,7 +403,7 @@ local function track(order)
  if not order then return end
  if order.kind=='replace' then
   recoverOrders[order.id]=order.status=='pending' and order.pid and order.member and true or nil
- elseif order.kind=='hire' and order.pid then
+ elseif (order.kind=='hire' or order.kind=='dog') and order.pid then
   recoverPatrols[order.pid]=not attached[order.pid] and true or nil
  end
 end
@@ -400,7 +437,7 @@ local function prepareNativePatrols(ctx)
   end
  end
  for pid,row in pairs(state.patrols)do
-  if row.town==ctx.town then
+  if row.town==ctx.town and row.template~=Config.dog then
    highest=math.max(highest,tonumber(row.number) or 0)
    if not seen[pid] then count=count+1;seen[pid]=true end
   end
@@ -436,6 +473,28 @@ function M.hireOffer(chief,player)
  if not ok then return nil,reason end
  if ctx.nextPatrolNumber>MAX_HIRES then return nil,'HIRE_LIMIT' end
  return ctx.nextPatrolNumber,nil,ctx.openNewLedger
+end
+local function dogAvailable(ctx)
+ for _,order in pairs(Store.get().orders)do
+  if type(order)=='table' and order.kind=='dog' and order.metadata and order.metadata.town==ctx.town
+   and order.status~='refunded' and order.status~='cancelled' then return false,'BIM_ALREADY_HIRED' end
+ end
+ local dogs,why=Roster.hiredInTown(ctx.town,true)
+ if not dogs then return false,why end
+ if #dogs>0 then return false,'BIM_ALREADY_HIRED' end
+ return true
+end
+function M.dogOffer(chief,player)
+ local ctx,why=context(chief,player)
+ if not ctx then return nil,why end
+ if Store.evacuation(ctx.town) then return nil,'TOWN_EVACUATING' end
+ M.buildingLoaded(ctx.key)
+ local newLedger=M.newLedgerOffered()
+ if not (hooksReady and Store.ready()) and not newLedger then return nil,'SERVICE_STORE_NOT_READY' end
+ if pendingUnknown(ctx.town) then return nil,'PAYMENT_PENDING' end
+ local ok,reason=dogAvailable(ctx)
+ if not ok then return nil,reason end
+ return true,nil,newLedger
 end
 local function openOrderLedger(ctx)
  if ctx.openNewLedger then
@@ -493,10 +552,17 @@ local function replace(ctx,selectedID)
  elseif order and order.status=='pending' then notify('Заказ замены оплачен. Ожидается завершение нативного создания и назначения; повторной оплаты не будет.')
  else failed('replace',reason,order)end
 end
-local function hire(ctx,nonce)
- local number=ctx.nextPatrolNumber
+local function hire(ctx,nonce,dog)
+ local kind=dog and 'dog' or 'hire'
+ local price=dog and Config.dogPrice or HIRE_PRICE
+ local number=dog and 0 or ctx.nextPatrolNumber
  local base=number*3
- local cfg=Config.forHire(number)
+ local cfg=dog and Config.copy(Config.dog) or Config.forHire(number)
+ if dog then
+  local ready,why=false,'BIM_LOAD_HOOK_UNAVAILABLE'
+  if dogLoadReady then ready,why=Native.dogProtectionReady() end
+  if not ready then report('BIM_PREFLIGHT',why);notify('Найм Бима пока недоступен. Деньги не списаны.');return end
+ end
  local ok,pre=pcall(Transport.preflight,ctx.building,cfg)
  if not ok then report('HIRED_PREFLIGHT',pre);notify('Отряд пока нельзя направить к башне. Деньги не списаны.');return end
  local regular,reason=restoreTowerResident(ctx.building,nil,false,ctx.nativePatrols)
@@ -508,8 +574,8 @@ local function hire(ctx,nonce)
  if not openOrderLedger(ctx) then return end
  -- The durable sequence prevents a fresh Lua session reusing an earlier
  -- dialogue nonce after loading the same campaign.
- local subject='hire:'..tostring(Store.get().seq+1)..':'..nonce
- local order,receipt,reason=Orders.pay('hire',subject,HIRE_PRICE,ctx.wallet,
+ local subject=dog and ('dog:'..ctx.town) or ('hire:'..tostring(Store.get().seq+1)..':'..nonce)
+ local order,receipt,reason=Orders.pay(kind,subject,price,ctx.wallet,
   {building=ctx.key,town=ctx.town,base=base,number=number,template=cfg.template,residentPID=residentPID},function(tx)
    local p=Transport.spawn(pre,ctx.building,cfg)
    if not p then return nil,'HIRED_FACTORY_RESULT_UNCERTAIN',true end
@@ -523,8 +589,9 @@ local function hire(ctx,nonce)
    return result,nil,false
   end)
  track(order)
- if order and order.status=='pending' then notify('Отряд оплачен. Ожидается назначение задач.')
- else failed('hire',reason,order)end
+ if order and order.status=='pending' then
+  notify(dog and 'Бим оплачен. Ждём его у башни.' or 'Отряд оплачен. Ожидается назначение задач.')
+ else failed(kind,reason,order)end
 end
 local function process(request)
  local chief=Live.call(request.chiefHand,'getCharacter')
@@ -546,7 +613,7 @@ local function process(request)
  end
  ctx.wallet=playerWallet(player)
  if not ctx.wallet then report('PLAYER_WALLET_UNVERIFIED');notify('Кошелёк игрока недоступен. Деньги не списаны.');return end
- local price=request.action=='hire' and HIRE_PRICE or 10000
+ local price=({hire=HIRE_PRICE,replace=10000,dog=Config.dogPrice})[request.action]
  if Live.call(ctx.wallet,'getMoney')<price then failed(request.action,'INSUFFICIENT_FUNDS');return end
  if pendingUnknown(ctx.town) then notify('Сначала требуется завершить проверку предыдущего оплаченного заказа. Повторной оплаты не будет.');return end
  if request.action=='hire' or ctx.openNewLedger or Store.legacyOrdersArchived() then
@@ -562,6 +629,10 @@ local function process(request)
   if ctx.nextPatrolNumber>MAX_HIRES then notify('Оба дополнительных отряда уже наняты.');return end
   if ctx.nextPatrolNumber~=request.hireSlot then notify('Предложение изменилось. Спроси начальника о найме ещё раз.');return end
   hire(ctx,request.nonce)
+ elseif request.action=='dog' then
+  local available,reason=dogAvailable(ctx)
+  if not available then failed('dog',reason);return end
+  hire(ctx,request.nonce,true)
  end
 end
 function M.observe(s,ms)
@@ -573,6 +644,7 @@ function M.observe(s,ms)
    local ready,reason=Dialogue.attach(m.char)
    local status=ready and 'READY' or tostring(reason)
    if dialogueStatus[m.key]~=status then report('DIALOGUE_STATUS','member='..m.key..' status='..status);dialogueStatus[m.key]=status end
+   if s.key then chiefs[s.key]=Live.call(m.char,'getHandle') end
   end end
  end
  if not Store.evacuationReady() then return end
@@ -628,7 +700,7 @@ local function scheduleRecovery(now)
  add('patrol',recoverPatrols);add('replace',recoverOrders)
 end
 function M.request(action,chief,player,selectedID,newLedger,hireSlot)
- if action~='replace' and action~='hire' and action~='evacuate' then return false,'UNKNOWN_SERVICE'end
+ if action~='replace' and action~='hire' and action~='evacuate' and action~='dog' then return false,'UNKNOWN_SERVICE'end
  if action=='replace' and (type(selectedID)~='string' or selectedID=='') then return false,'LOSS_SELECTION_REQUIRED'end
  if action=='hire' and hireSlot~=1 and hireSlot~=2 then return false,'HIRE_QUOTE_REQUIRED'end
  if #queue>=8 then return false,'SERVICE_QUEUE_FULL'end
@@ -642,6 +714,7 @@ function M.request(action,chief,player,selectedID,newLedger,hireSlot)
 end
 local function stopTownServices(town,plan)
  for pid,row in pairs(plan.squads)do
+  chiefs[row.building]=nil
   local driver=drivers[pid]
   if driver then driver.resetSession();drivers[pid]=nil end
   local cfg=Config.templates[row.template]
@@ -706,6 +779,7 @@ function M.resetSession()
  for _,driver in pairs(drivers)do pcall(driver.resetSession)end
  queue={};drivers={};attached={};dialogueStatus={};hireWait={};frames=0;nextScan=0;epoch=epoch+1;sequence=0;loadedSeen=false
  indexed=false;recoverOrders={};recoverPatrols={};recoveryQueue={};pausedRecovery={}
+ chiefs={}
  Evacuation.reset();Roster.reset();Dialogue.resetSession();Store.reset()
 end
 function M.buildingLoaded(key)
@@ -753,6 +827,15 @@ function M.start()
  local ok,why=pcall(Dialogue.start,M)
  if not ok or not why then hooksReady=false;report('DIALOGUE_ERROR',why)end
  hooksInstalled=hooksReady
+ -- Bim's native registration is restored when his actor is recreated on load.
+ local dogLoad,token=pcall(Events.on,'Character::_NV_loadFromSerialisePostCreationStage',function(c)
+  if sid(c)==Config.dogCharacter then
+   local ok,why=pcall(protectDog,c)
+   if not ok then report('BIM_PROTECTION_ERROR',why) end
+  end
+ end)
+ dogLoadReady=dogLoad and not not token
+ if not dogLoadReady then report('BIM_LOAD_HOOK_UNAVAILABLE') end
  started=true
  report('STARTED','native_dialogue=true replacement=10000 hire_three=20000 hire_limit=2 save_hooks='..tostring(hooksReady))
  return hooksReady

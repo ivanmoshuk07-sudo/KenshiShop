@@ -5,7 +5,7 @@ local Construction=require('Construction')
 local Ownership=require('Core.Ownership.Registry')
 local Retirement=require('Core.Ownership.Retirement')
 local Rest=require('Core.NPC.Rest')
-local M={version='1.0-beta.8.7'}
+local M={version='1.0-beta.8.8'}
 local started=false
 local npcLoadedLogged={}
 function M.start()

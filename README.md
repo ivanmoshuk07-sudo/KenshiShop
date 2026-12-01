@@ -1,6 +1,8 @@
-# KenshiShop — 1.0 beta.8.7
+# KenshiShop — 1.0 beta.8.8
 
-**[Скачать полный мод beta.8.7](https://github.com/ivanmoshuk07-sudo/KenshiShop/releases/download/v1.0-beta.8.7/KenshiShop_1.0-beta.8.7_FULL.zip)** · [Инструкция и изменения](README_BETA8_RU.md) · [Прежняя полная beta.8.6](https://github.com/ivanmoshuk07-sudo/KenshiShop/releases/download/v1.0-beta.8.6/KenshiShop_1.0-beta.8.6_FULL.zip)
+**[Скачать полный мод beta.8.8](https://github.com/ivanmoshuk07-sudo/KenshiShop/releases/download/v1.0-beta.8.8/KenshiShop_1.0-beta.8.8_FULL.zip)** · [Инструкция и изменения](README_BETA8_RU.md) · [Прежняя полная beta.8.7](https://github.com/ivanmoshuk07-sudo/KenshiShop/releases/download/v1.0-beta.8.7/KenshiShop_1.0-beta.8.7_FULL.zip)
+
+У начальника охраны можно нанять щенка костепса Бима за 100 кат. С 06:00 до 23:00 Бим держится рядом с начальником, ночью патрулирует город.
 
 На IV уровне технологий исследуйте «KS: Крематорий (IV)» и постройте крематорий из раздела KenshiShop. К новой печи отправляется один Могильщик Джо. По прибытии он получает постоянную задачу «Утилизация трупов» для этой печи. Поиск, перенос и сжигание тел выполняет ИИ Kenshi.
 

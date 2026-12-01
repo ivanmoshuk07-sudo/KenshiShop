@@ -1,5 +1,6 @@
 local M={faction='400-KenshiShop.mod',tower='105-KenshiShop.mod',hired='11000-KenshiShop.mod',hiredGuard='11500-KenshiShop.mod',
- crematorium='106-KenshiShop.mod',undertaker='11601-KenshiShop.mod'}
+ crematorium='106-KenshiShop.mod',undertaker='11601-KenshiShop.mod',
+ dog='11702-KenshiShop.mod',dogCharacter='11701-KenshiShop.mod',dogRace='11700-KenshiShop.mod',dogPrice=100}
 local definitions={
  {'300','bar','trader',1,'Core.Bar.NPC.Trader'},
  {'7800','bar','guard',2,'Core.Bar.NPC.Guard'},
@@ -15,11 +16,12 @@ local definitions={
  {'11000','police','patrol',3},
  {'11500','police','patrol',3},
  {'11601','crematorium','undertaker',1,'Core.Crematorium.NPC'},
+ {'11702','police','dog',1},
 }
 M.templates={}
 for _,v in ipairs(definitions)do
  M.templates[v[1]..'-KenshiShop.mod']={template=v[1]..'-KenshiShop.mod',shop=v[2],role=v[3],count=v[4],driver=v[5],faction=M.faction,
-  patrolNight=v[1]=='11000',serviceHired=v[1]=='11000' or v[1]=='11500',
+  patrolNight=v[1]=='11000',serviceHired=v[1]=='11000' or v[1]=='11500' or v[3]=='dog',
   restPlace=v[3]=='patrol' and (v[1]=='11500' and 'tower' or 'tavern') or nil}
 end
 function M.copy(template)
@@ -28,7 +30,7 @@ function M.copy(template)
 end
 function M.forHire(number,template)
  local cfg=M.copy(template or (number==2 and M.hiredGuard or M.hired))
- if not cfg or not cfg.serviceHired then return nil end
+ if not cfg or not cfg.serviceHired or cfg.role~='patrol' then return nil end
  -- Hire number, rather than template, distinguishes older paid squads.
  cfg.patrolNight=number~=2
  cfg.restPlace=number==2 and 'tower' or 'tavern'
