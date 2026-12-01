@@ -151,13 +151,16 @@ test('all three patrols use the outside position, then bind the tower after allo
  end
  assert(nativeCount==3 and homeCount==3 and O.handleID(owns._homeBuilding)==state.building:getHandle():toString())
 end)
-test('Mars and Bim use one outside spawn and bind only their own home after allocation',function()
+test('Mars and Bim are configured after the outside spawn and before the home assignment',function()
  fixture(origin)
  local Config=require('Core.Police.Services.Config')
  local spawn={x=250,y=0,z=50}
- local calls=0
+ local calls,configured=0,0
  local p={getOwnerships=function()return owns end}
- owns.setHomeBuilding=function(self,target)assert(calls>0);self._homeBuilding=target end
+ owns.setHomeBuilding=function(self,target)
+  assert(calls==configured)
+  self._homeBuilding=target
+ end
  local world={theFactory={createRandomSquad=function(_,_,position,_,count,home)
   calls=calls+1
   assert(position==spawn and count==1 and home==nil)
@@ -165,10 +168,15 @@ test('Mars and Bim use one outside spawn and bind only their own home after allo
  end}}
  local plan={world=world,origin=origin,town=service,faction=npc,spawn=spawn,template={}}
  for _,template in ipairs({Config.dog,Config.cat})do
-  assert(Transport.spawn(plan,state.building,Config.copy(template))==p)
+  local spawned,prepared=Transport.spawn(plan,state.building,Config.copy(template),function(actual)
+   assert(actual==p and calls==configured+1)
+   configured=configured+1
+   return true
+  end)
+  assert(spawned==p and prepared==true)
   assert(O.handleID(owns._homeBuilding)==state.building:getHandle():toString())
  end
- assert(calls==2)
+ assert(calls==2 and configured==2)
 end)
 test('Mars passive order is verified and applied only when needed',function()
  local order,writes=nil,0

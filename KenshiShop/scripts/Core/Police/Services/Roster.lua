@@ -36,7 +36,7 @@ local function platoon(c)
  local ap=call(c,'getPlatoon')
  return field(ap,'me') or (platoonID(ap) and ap or nil)
 end
-local function lists(w)
+local function lists(w,strict)
  local faction=call(field(w,'factionMgr'),'getFactionByStringID',Config.faction)
  if not faction then return {},false,'FACTION_UNAVAILABLE' end
  local out,complete={},true
@@ -46,7 +46,11 @@ local function lists(w)
    local success,values=pcall(function()
     local n=#list;assert(n>=0 and n%1==0 and n<=LIMIT,'PLATOON_SCAN_LIMIT')
     local copy={}
-    for i=1,n do local p=list[i];if p then copy[#copy+1]=p end end
+    for i=1,n do
+     local p=list[i]
+     if strict then assert(p,'NATIVE_PLATOON_ENTRY_UNAVAILABLE') end
+     if p then copy[#copy+1]=p end
+    end
     return copy
    end)
    if success then out[#out+1]=values else complete=false end
@@ -109,10 +113,56 @@ function M.reset()
  -- handles from the preceding world while service controllers are absent.
  if type(Transport.resetMembers)=='function' then Transport.resetMembers()end
 end
-function M.platoons()
+function M.platoons(strict)
  local w=world()
  if not w then return {},false,'WORLD_UNAVAILABLE' end
- return lists(w)
+ return lists(w,strict)
+end
+-- The factory is synchronous. A complete census of active and unloaded
+-- platoons lets the caller compare identity sets around a null result.
+function M.catPlatoons()
+ local grouped,complete,why=M.platoons(true)
+ if not complete then return nil,why end
+ local cats={}
+ for _,list in ipairs(grouped)do
+  for _,p in ipairs(list)do
+   local template=dataID(field(p,'squadTemplate'))
+   if not template then return nil,'CAT_CENSUS_TEMPLATE_UNAVAILABLE' end
+   if template==Config.cat then
+    local pid=platoonID(p)
+    if not pid or factionID(p)~=Config.faction then return nil,'CAT_CENSUS_ID_UNAVAILABLE' end
+    cats[pid]=cats[pid] or p
+   end
+  end
+ end
+ return cats
+end
+function M.matchCat(order,cats)
+ local meta=order.metadata
+ local before=type(meta.spawnBefore)=='table' and meta.spawnBefore
+ local candidate,sawNew
+ for pid,p in pairs(cats)do
+  if not before or not before[pid] then
+   sawNew=true
+   if not Store.get().patrols[pid] and not Store.retiredPlatoon(pid) and field(p,'isDead')~=true then
+    local home=handleID(homeHandle(p))
+    local target=handleID(field(call(call(p,'getBlackboard'),'getCurrentPackage'),'missionTarget'))
+    local matching
+    if meta.spawnHandle then matching=id(p)==meta.spawnHandle and (not home or home==meta.building)
+    else matching=home==meta.building or (not home and target==meta.building) end
+    if matching then
+     if candidate then return nil,'CAT_ALLOCATION_AMBIGUOUS' end
+     candidate=p
+    end
+   end
+  end
+ end
+ if candidate then return candidate end
+ if before and not sawNew then
+  for pid in pairs(before)do if not cats[pid] then return nil,'CAT_CENSUS_CHANGED' end end
+  return nil,'CAT_SPAWN_ABSENT'
+ end
+ return nil,'CAT_ALLOCATION_UNVERIFIED'
 end
 function M.hiredInTown(townID,petTemplate,buildingID)
  local grouped,complete,why=M.platoons()

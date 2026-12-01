@@ -15,6 +15,7 @@ local lastSpawnRecord,lastSpawnTemplate
 local dialogueAttaches,rosterObservations=0,0
 local native,buildings,monitors,stopped,monitorConfigs={},{},{},{},{}
 local priorPatrols,patrolsAvailable={},true
+local catCensusAvailable=true
 local dutyReady,readyWorld=true,true
 local monitorBuildings={}
 local function hand(key,object)
@@ -57,17 +58,35 @@ local function squad(pid,template,home,actors)
  function p:getOwnerships()
   return {_homeBuilding=self.home and self.home:getHandle() or hand(nil)}
  end
+ local active={getSquadSize=function()return #p.members end,getSquadLeader=function()
+  return p.members[1] and p.members[1].char
+ end}
+ function p:getActivePlatoon()return not self.unloaded and active or nil end
  return p
 end
 local original=squad('original','311-KenshiShop.mod',tower,{member('survivor')})
 local barOwner=squad('bar-owner','300-KenshiShop.mod',bar)
 native.original=original
 local world={showPlayerAMessage_withLog=function(_,text)notices[#notices+1]=text end}
+world.factionMgr={getFactionByStringID=function()return npcFaction end}
+function npcFaction:getActivePlatoons()
+ assert(catCensusAvailable)
+ local found={}
+ for _,p in pairs(native)do if not p.unloaded then found[#found+1]=p end end
+ return found
+end
+function npcFaction:getUnloadedPlatoons()
+ assert(catCensusAvailable)
+ local found={}
+ for _,p in pairs(native)do if p.unloaded then found[#found+1]=p end end
+ return found
+end
 function getGameWorld()return world end
 local Live={call=function(o,m,...)if o and type(o[m])=='function'then return o[m](o,...)end end,clock=function()return clock end,
  readyWorld=function()return readyWorld and world or nil end}
 package.loaded['Core.NPC.LiveState']=Live
-local Roster={}
+local realRoster=require('Core.Police.Services.Roster')
+local Roster={catPlatoons=realRoster.catPlatoons,matchCat=realRoster.matchCat}
 function Roster.scan()scans=scans+1;return scanAvailable,'SCAN_UNAVAILABLE'end
 function Roster.reset()end
 function Roster.hiredInTown(_,dogOnly)
@@ -108,7 +127,7 @@ package.loaded['Core.NPC.NativeBridge']={
 }
 package.loaded['Core.NPC.Transport']={preflight=function()assert(not blockSpawn,'NO_VALID_OUTSIDE_NAVMESH_POSITION');return {}end,
  members=function(_,p,_,fresh)assert(fresh==true,'paid readback must bypass shared membership cache');memberReads=memberReads+1;return p.members end,
- spawn=function(_,b,cfg)
+ spawn=function(_,b,cfg,beforeHome)
   spawns=spawns+1;local pid='hired'..spawns
   local p=squad(pid,cfg.template,b,{member(pid..'-1')})
   if cfg.pet then
@@ -123,8 +142,10 @@ package.loaded['Core.NPC.Transport']={preflight=function()assert(not blockSpawn,
   else
    p.members[2]=member(pid..'-2');p.members[3]=member(pid..'-3')
   end
+  native[pid]=p
+  local prepared=beforeHome and beforeHome(p)
   b.residentSquad=hand(pid,p)
-  native[pid]=p;return p
+  return p,prepared
  end}
 local Recruit={}
 function Recruit.prepare(record,b,p)return {record=record,building=b,platoon=p,cfg=Config.copy(record.squadTemplate)}end
@@ -184,6 +205,7 @@ local function fixture()
  dogAPIReady=true;protectedDogs=0;protectedCats=0
  lastSpawnRecord=nil;lastSpawnTemplate=nil
  dialogueAttaches=0;rosterObservations=0;priorPatrols={};patrolsAvailable=true
+ catCensusAvailable=true
  blockSpawn=false;waitFinish=false;unknownMember=false;scanAvailable=true
  mayDepart=true;mayReturn=true;departChecks=0;propertyReturns=0
  emit('PlayerInterface::loadFromSerialise',{},data())
@@ -217,13 +239,17 @@ local function recover()
  clock=clock+11;for i=1,64 do Services.tick()end
  exerciseDuty()
 end
+local function catClick()
+ assert(Services.request('cat',bartender,player));Services.tick();exerciseDuty()
+end
+local function reload()
+ local save=data()
+ emit('PlayerInterface::serialise',{},save);emit('PlayerInterface::loadFromSerialise',{},save)
+end
 test('Mars costs 100 once, keeps the bartender resident, and restores the same passive cat after load',function()
  fixture()
  assert(Services.catOffer(bartender,player) and not Services.catOffer(chief,player))
  assert(bank==100000 and spawns==0)
- local function catClick()
-  assert(Services.request('cat',bartender,player));Services.tick();exerciseDuty()
- end
  bank=99;catClick();assert(bank==99 and spawns==0)
  bank=100;dogAPIReady=false;catClick();assert(bank==100 and spawns==0)
  dogAPIReady=true;catClick();assert(bank==0 and spawns==1 and protectedCats==1 and protectedDogs==0)
@@ -236,6 +262,98 @@ test('Mars costs 100 once, keeps the bartender resident, and restores the same p
  recover()
  bank=100;catClick()
  assert(bank==100 and spawns==1 and protectedCats>=2 and monitors.hired1 and not Services.catOffer(bartender,player))
+end)
+test('a verified null Mars allocation refunds exactly once and leaves a later deliberate hire available',function()
+ fixture();local transport=package.loaded['Core.NPC.Transport'];local spawn=transport.spawn
+ bank=100;transport.spawn=function()return nil end
+ catClick();transport.spawn=spawn
+ assert(bank==100 and spawns==0 and Store.get().orders['1'].status=='refunded')
+ assert(notices[#notices]:find('возвращена',1,true))
+ reload();recover()
+ assert(bank==100 and Services.catOffer(bartender,player))
+ catClick();assert(bank==0 and spawns==1 and Store.get().orders['2'].status=='complete')
+end)
+test('Mars with a delayed identity is protected before home and recovers after load without a second charge',function()
+ fixture();local transport=package.loaded['Core.NPC.Transport'];local spawn=transport.spawn
+ transport.spawn=function(...)
+  local p,prepared=spawn(...)
+  assert(prepared and p.members[1].char.passive)
+  function p:getPlatoonStringID()return self.idReady and 'hired1' or nil end
+  p.home=nil
+  return p,prepared
+ end
+ catClick();transport.spawn=spawn
+ assert(bank==99900 and spawns==1 and protectedCats==1 and not Store.get().orders['1'].pid)
+ assert(notices[#notices]:find('Проверяю',1,true) and Services.hireOffer(chief,player)==1)
+ local sold,why=Services.catOffer(bartender,player)
+ assert(not sold and why=='MARS_PAYMENT_PENDING')
+ catClick();assert(bank==99900 and spawns==1)
+ local p=native.hired1
+ reload()
+ p.idReady=true;p.home=bar
+ recover();recover()
+ assert(bank==99900 and spawns==1 and Store.get().orders['1'].pid=='hired1')
+ assert(bar.residentSquad:getPlatoon()==barOwner and Store.get().orders['1'].status=='complete')
+end)
+test('a null Mars result with a new confirmed cat adopts it without refunding',function()
+ fixture();local transport=package.loaded['Core.NPC.Transport'];local spawn=transport.spawn
+ transport.spawn=function(...)spawn(...);return nil end
+ catClick();transport.spawn=spawn
+ assert(bank==99900 and spawns==1 and Store.get().orders['1'].pid=='hired1')
+ assert(monitors.hired1 and Store.get().orders['1'].status=='complete')
+end)
+test('an interrupted census after debit is not proof of failure, and only the Mars order stays held',function()
+ fixture();local transport=package.loaded['Core.NPC.Transport'];local spawn=transport.spawn
+ transport.spawn=function()
+  catCensusAvailable=false
+  return nil
+ end
+ catClick();transport.spawn=spawn
+ assert(bank==99900 and spawns==0 and Store.get().orders['1'].status=='pending')
+ catCensusAvailable=true
+ reload();recover()
+ assert(bank==99900 and Store.get().orders['1'].status=='pending')
+ assert(Services.hireOffer(chief,player)==1 and Services.dogOffer(chief,player))
+ click('hire');assert(bank==79900 and spawns==1 and Store.get().orders['2'].kind=='hire')
+ catClick();assert(bank==79900 and spawns==1)
+end)
+test('a pre-update paid Mars order can adopt the original cat at the exact bar after load',function()
+ fixture();local transport=package.loaded['Core.NPC.Transport'];local spawn=transport.spawn
+ transport.spawn=function(...)spawn(...);error('old native call lost its result') end
+ catClick();transport.spawn=spawn
+ local order=Store.get().orders['1']
+ assert(not order.pid and bank==99900 and spawns==1)
+ order.metadata.spawnBefore=nil
+ reload();recover();recover()
+ assert(Store.get().orders['1'].pid=='hired1' and Store.get().orders['1'].status=='complete')
+ assert(spawns==1 and bank==99900)
+end)
+test('both paid pets are protected even if their home assignment fails',function()
+ for _,example in ipairs({{'cat',bartender},{'dog',chief}})do
+  fixture();local transport=package.loaded['Core.NPC.Transport'];local spawn=transport.spawn
+  transport.spawn=function(...)
+   local p,prepared=spawn(...)
+   p.home=nil
+   return p,prepared
+  end
+  assert(Services.request(example[1],example[2],player));Services.tick()
+  transport.spawn=spawn
+  assert(bank==99900 and spawns==1 and not monitors.hired1)
+  assert(protectedCats+protectedDogs==1)
+  if example[1]=='cat' then assert(native.hired1.members[1].char.passive) end
+ end
+end)
+test('confirmed pet deaths are read-only and do not hide the other missing staff',function()
+ fixture()
+ catClick();click('dog')
+ loss('dead-mars',{pid='hired1',squadTemplate=Config.cat,name='Марс'})
+ loss('dead-bim',{pid='hired2',squadTemplate=Config.dog,name='Бим'})
+ local rows=assert(Services.listLosses(chief,player))
+ assert(#rows==3 and rows[1].id=='dead' and rows[1].replaceable==true)
+ assert(rows[2].id=='dead-bim' and rows[2].replaceable==false)
+ assert(rows[3].id=='dead-mars' and rows[3].replaceable==false)
+ click('replace','dead-mars');click('replace','dead-bim')
+ assert(bank==99800 and spawns==2)
 end)
 test('Bim costs 100 once, keeps the tower resident and follows only its current chief',function()
  fixture();assert(Services.dogOffer(chief,player))

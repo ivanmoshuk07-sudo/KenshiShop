@@ -104,6 +104,30 @@ test('hired patrol census scopes by native town and tower across loaded and unlo
  assert(not found and why=='HIRED_NATIVE_HOME_UNVERIFIED')
 end)
 
+test('Mars reconciliation uses a complete census and adopts only the exact unclaimed cat',function()
+ local bar=fixture()
+ local otherBar=building('other-bar','town-A')
+ local existing=squad('existing',Config.cat,otherBar,false)
+ unloaded={existing}
+ local order={metadata={building=bar.key,spawnBefore={existing=true}}}
+ local snapshot=assert(Roster.catPlatoons())
+ assert(snapshot.existing==existing)
+ local p,why=Roster.matchCat(order,snapshot)
+ assert(not p and why=='CAT_SPAWN_ABSENT')
+ unloadedFail=true;assert(not Roster.catPlatoons());unloadedFail=false
+ local mars=squad('new',Config.cat,bar)
+ active={mars}
+ assert(Roster.matchCat(order,assert(Roster.catPlatoons()))==mars)
+ order.metadata.spawnHandle='wrong-handle'
+ assert(not Roster.matchCat(order,assert(Roster.catPlatoons())))
+ order.metadata.spawnHandle=mars.key
+ assert(Roster.matchCat(order,assert(Roster.catPlatoons()))==mars)
+ Store.get().patrols.new={order='already-claimed'}
+ assert(not Roster.matchCat(order,assert(Roster.catPlatoons())))
+ active={};unloaded={}
+ p,why=Roster.matchCat(order,assert(Roster.catPlatoons()))
+ assert(not p and why=='CAT_CENSUS_CHANGED')
+end)
 test('saved guard names preserve floor roles and native race identities',function()
  local b=fixture();local p=squad('guard','7800-KenshiShop.mod',b)
  local second=member('a-second',p,'KS: Охрана (2 этаж)','custom-race')

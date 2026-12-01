@@ -74,7 +74,7 @@ function M.preflight(building,config)
  local spawn,method=M.selectOutside(building,world)
  return {world=world,town=town,origin=origin,template=template,faction=faction,spawn=spawn,method=method}
 end
-function M.spawn(p,building,config)
+function M.spawn(p,building,config,beforeHome)
  MemberIndex.reset()
  local outsideOnly=config.pet or (config.shop=='police' and config.role=='patrol')
  local home=building
@@ -90,6 +90,14 @@ function M.spawn(p,building,config)
  nil,nil,nil,true,target,p.town,1.0,
  -- Native NPC origin and player service target are distinct towns.
  kind,false)
+ local prepared
+ if platoon and beforeHome then
+  -- Pet registration can succeed before the service home is ready. Keep
+  -- the allocation result even if a later stage needs to retry.
+  local ok,ready=pcall(beforeHome,platoon)
+  prepared=ok and ready==true
+  if not ok then Log.console('NPC_PET_SETUP_PENDING '..tostring(ready)) end
+ end
  if platoon and outsideOnly then
   -- A non-null home can replace the spawn position inside the factory.
   -- Establish the service home after allocation. Return the platoon even
@@ -101,7 +109,7 @@ function M.spawn(p,building,config)
   end)
   if not ok then Log.console('NPC_PATROL_HOME_PENDING '..tostring(why)) end
  end
- return platoon
+ return platoon,prepared
 end
 -- KenshiLua exposes world.charUpdateListMain as iterable ogre_unordered_set<Character*>.
 -- Do not use undocumented ActivePlatoon.characterHandles (lightuserdata).

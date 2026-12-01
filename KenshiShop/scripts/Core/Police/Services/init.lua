@@ -76,7 +76,7 @@ end
 function M.newLedgerOffered()
  return hooksInstalled and Store.canStartNewOrders()
 end
-local roleNames={trader='Торговец',guard='Охранник',chief='Начальник охраны',patrol='Патрульный',undertaker='Могильщик'}
+local roleNames={trader='Торговец',guard='Охранник',chief='Начальник охраны',patrol='Патрульный',undertaker='Могильщик',cat='Кот',dog='Костепёс'}
 local businessNames={bar='Бар',engineering='Мастерская',armour='Магазин брони',weapons='Оружейная',robotics='Магазин робототехники',
  police='Охрана города',crematorium='Крематорий'}
 local function replacementClaimed(selectedID)
@@ -95,7 +95,10 @@ local function selectedLoss(ctx,selectedID)
  local cfg=Config.copy(record.squadTemplate)
  if not cfg then return nil,'LOSS_TEMPLATE_UNKNOWN'end
  local hired=cfg.serviceHired and Store.get().patrols[record.pid]
- if hired then cfg=Config.forHire(hired.number or 1,cfg.template) end
+ if hired and not cfg.pet then
+  cfg=Config.forHire(hired.number or 1,cfg.template)
+  if not cfg then return nil,'LOSS_HIRE_TEMPLATE_UNKNOWN' end
+ end
  return record,cfg
 end
 local function lossSnapshots(ctx)
@@ -120,7 +123,7 @@ local function lossSnapshots(ctx)
   if floor then label=label..', '..floor..' этаж'end
   -- Every value is a scalar snapshot. The numbered label is presentation;
   -- only the persistent string ID is used to claim a later replacement.
-  rows[#rows+1]={id=key,name=name,label=label,role=cfg.role,shop=cfg.shop,business=business,floor=floor}
+  rows[#rows+1]={id=key,name=name,label=label,role=cfg.role,shop=cfg.shop,business=business,floor=floor,replaceable=not cfg.pet}
  end
  return rows
 end
@@ -316,8 +319,8 @@ local function hireHome(p,building)
  end)
  return ok and Live.call(field(owns,'_homeBuilding'),'toString')==id(building)
 end
-local function protectPet(c,pet)
- if sid(c)~=pet.character or nativeFaction(c)~=Config.faction
+local function configurePet(c,pet)
+ if Live.call(c,'isDead')~=false or sid(c)~=pet.character or nativeFaction(c)~=Config.faction
   or field(field(Live.call(c,'getRace'),'data'),'stringID')~=pet.race then return false end
  local med=Live.call(c,'getMedical')
  local key=id(c)
@@ -325,9 +328,18 @@ local function protectPet(c,pet)
  local ok,why=Native.protectDog(med,pet.race)
  if not ok then report('PET_PROTECTION_UNAVAILABLE',why);return false end
  report('PET_PROTECTED',key)
+ if pet==Config.pets.cat and not Work.ensurePassive(c) then return false,'MARS_PASSIVE_PENDING' end
  return true
 end
-local function finishHired(order,p,building,fresh)
+local function preparePet(p,cfg)
+ if nativeTemplate(p)~=cfg.template or nativeFaction(p)~=Config.faction then return false,'PET_PLATOON_UNVERIFIED' end
+ local active=Live.call(p,'getActivePlatoon')
+ local c=Live.call(active,'getSquadLeader')
+ if Live.call(active,'getSquadSize')~=1 then return false,'PET_PROTECTION_PENDING' end
+ local ready,why=configurePet(c,Config.pets[cfg.role])
+ return ready,not ready and (why or 'PET_PROTECTION_PENDING') or nil
+end
+local function finishHired(order,p,building,fresh,prepared)
  local pid=Live.call(p,'getPlatoonStringID')
  local row=pid and Store.get().patrols[pid]
  if not row then return false,'HIRED_RECEIPT_MISSING'end
@@ -341,6 +353,12 @@ local function finishHired(order,p,building,fresh)
   return false,'HIRED_PLATOON_UNVERIFIED'
  end
  row.template=template
+ local cfg=hiredConfig(pid,row)
+ if not cfg then return false,'HIRED_TEMPLATE_MISMATCH' end
+ if cfg.pet and not prepared then
+  local ok,why=preparePet(p,cfg)
+  if not ok then return false,why end
+ end
  if not hireHome(p,building) then return false,'HIRED_HOME_UNAVAILABLE' end
  -- Paid extras used to replace this single building slot. Only repair it
  -- when a matching paid squad occupies it, or a pending order left it empty.
@@ -348,13 +366,6 @@ local function finishHired(order,p,building,fresh)
  if isHired(current) or (order.status~='complete' and not regularResident(building,current)) then
   local restored,why=restoreTowerResident(building,order.metadata.residentPID,true)
   if not restored then return false,why end
- end
- local cfg=hiredConfig(pid,row)
- if not cfg then return false,'HIRED_TEMPLATE_MISMATCH' end
- if cfg.pet then
-  local mates=actorCount(p,cfg)
-  if not mates or #mates~=1 or not protectPet(mates[1].char,Config.pets[cfg.role]) then return false,'PET_PROTECTION_PENDING' end
-  if cfg.role=='cat' and not Work.ensurePassive(mates[1].char) then return false,'MARS_PASSIVE_PENDING' end
  end
  local ok,why=driverFor(p,cfg).adopt(building,p,{fresh=fresh==true})
  if not ok then return false,why end
@@ -367,6 +378,25 @@ local function reportHireWait(pid,why)
  if hireWait[pid]==why then return end
  hireWait[pid]=why
  report('HIRED_WAIT','pid='..pid..' reason='..tostring(why))
+end
+local function registerHire(order,p,building,fresh,prepared)
+ local pid=Live.call(p,'getPlatoonStringID')
+ if type(pid)~='string' or pid=='' then return nil,'HIRED_IDENTITY_LOADING' end
+ local meta=order.metadata
+ local template,faction=nativeTemplate(p),nativeFaction(p)
+ if (template and template~=meta.template) or (faction and faction~=Config.faction)
+  or (meta.spawnBefore and meta.spawnBefore[pid]) or Store.retiredPlatoon(pid) then
+  return nil,'HIRED_IDENTITY_UNVERIFIED'
+ end
+ local roster=Store.get().patrols
+ if roster[pid] and roster[pid].order~=order.id then return nil,'HIRED_IDENTITY_CLAIMED' end
+ order.pid=pid
+ roster[pid]=roster[pid] or {pid=pid,building=meta.building,town=meta.town,base=meta.base,
+  number=meta.number,template=meta.template,order=order.id}
+ meta.spawnBefore=nil;meta.spawnHandle=nil
+ local ok,ready,why=pcall(finishHired,order,p,building,fresh,prepared)
+ if not ok or not ready then reportHireWait(pid,ok and why or ready) end
+ return {pid=pid,pending=true}
 end
 function M.hiredDuty(s,ms)
  if not Store.ready() or not attached[s.pid] or not s.work or not s.work.done then return end
@@ -413,7 +443,7 @@ function M.hiredDuty(s,ms)
 end
 local function pendingUnknown(town)
  for _,order in pairs(Store.get().orders)do
-  if order.metadata and order.metadata.town==town
+  if order.kind~='cat' and order.metadata and order.metadata.town==town
    and (order.status=='pending_payment' or order.status=='refund_pending'
     or (order.status=='pending' and (not order.pid or (order.kind=='replace' and not order.member)))) then return true end
  end
@@ -423,6 +453,8 @@ local function track(order)
  if not order then return end
  if order.kind=='replace' then
   recoverOrders[order.id]=order.status=='pending' and order.pid and order.member and true or nil
+ elseif order.kind=='cat' and not order.pid then
+  recoverOrders[order.id]=order.status=='pending' and order.spawnAttempted==true and true or nil
  elseif (order.kind=='hire' or Config.pets[order.kind]) and order.pid then
   recoverPatrols[order.pid]=not attached[order.pid] and true or nil
  end
@@ -500,7 +532,11 @@ local function petAvailable(ctx,kind)
  for _,order in pairs(Store.get().orders)do
   if type(order)=='table' and order.kind==kind and order.metadata and order.metadata.town==ctx.town
    and (not cat or order.metadata.building==ctx.key)
-   and order.status~='refunded' and order.status~='cancelled' then return false,already end
+   and order.status~='refunded' and order.status~='cancelled' then
+   if cat and (order.status=='pending_payment' or order.status=='refund_pending'
+    or (order.status=='pending' and not order.pid)) then return false,'MARS_PAYMENT_PENDING' end
+   return false,already
+  end
  end
  local hired,why=Roster.hiredInTown(ctx.town,Config.pets[kind].template,cat and ctx.key or nil)
  if not hired then return false,why end
@@ -539,11 +575,12 @@ local function openOrderLedger(ctx)
  return true
 end
 local function replace(ctx,selectedID)
- local record,selectionWhy=selectedLoss(ctx,selectedID)
+ local record,cfg=selectedLoss(ctx,selectedID)
  if not record then
-  report('REPLACEMENT_SELECTION_UNAVAILABLE',selectionWhy)
+  report('REPLACEMENT_SELECTION_UNAVAILABLE',cfg)
   notify('Выбранный погибший больше недоступен для замены. Деньги не списаны.');return
  end
+ if cfg.pet then notify('Для питомца замена через этот список недоступна.');return end
  local b=Roster.building(record.building)
  local p,lookup=Roster.findPlatoon(record.pid)
  if not p and lookup~='TRUE_NOT_FOUND' then notify('Прежний отряд пока недоступен для проверки. Оплата не списана.');return end
@@ -604,28 +641,60 @@ local function hire(ctx,nonce,kind)
    or 'Штатный отряд башни пока не подтверждён. Деньги не списаны.',kind)
   return
  end
+ local metadata={building=ctx.key,town=ctx.town,base=base,number=number,template=cfg.template,residentPID=residentPID}
+ if kind=='cat' then
+  local cats,why=Roster.catPlatoons()
+  if not cats then
+   report('MARS_CENSUS_PENDING',why)
+   notify('Состав питомцев пока проверяется. Деньги не списаны.',kind)
+   return
+  end
+  metadata.spawnBefore={}
+  for pid in pairs(cats)do metadata.spawnBefore[pid]=true end
+ end
  if not openOrderLedger(ctx) then return end
  -- The durable sequence prevents a fresh Lua session reusing an earlier
  -- dialogue nonce after loading the same campaign.
  local subject=pet and (kind..':'..(kind=='cat' and ctx.key or ctx.town))
   or ('hire:'..tostring(Store.get().seq+1)..':'..nonce)
- local order,receipt,reason=Orders.pay(kind,subject,price,ctx.wallet,
-  {building=ctx.key,town=ctx.town,base=base,number=number,template=cfg.template,residentPID=residentPID},function(tx)
-   local p=Transport.spawn(pre,ctx.building,cfg)
-   if not p then return nil,'HIRED_FACTORY_RESULT_UNCERTAIN',true end
-   local pid=Live.call(p,'getPlatoonStringID')
-   if not pid then return nil,'HIRED_IDENTITY_LOADING',true end
-   tx.pid=pid
-   Store.get().patrols[pid]={pid=pid,building=ctx.key,town=ctx.town,base=base,number=number,template=cfg.template,order=tx.id}
-   local result={pid=pid,pending=true}
-   local attachedNow,why=finishHired(tx,p,ctx.building,true)
-   if not attachedNow then reportHireWait(pid,why) end
-   return result,nil,false
+ local beforeHome=pet and function(p)return preparePet(p,cfg)end or nil
+ local order,_,reason=Orders.pay(kind,subject,price,ctx.wallet,metadata,function(tx)
+   local p,prepared=Transport.spawn(pre,ctx.building,cfg,beforeHome)
+   local why='HIRED_FACTORY_RESULT_UNCERTAIN'
+   if p then
+    local result
+    if kind=='cat' then
+     local handle=Live.call(p,'getHandle')
+     if Live.call(handle,'isNull')~=true then tx.metadata.spawnHandle=Live.call(handle,'toString') end
+    end
+    result,why=registerHire(tx,p,ctx.building,true,prepared)
+    if result then return result,nil,false end
+   end
+   if kind~='cat' then return nil,why,true end
+   local cats,censusWhy=Roster.catPlatoons()
+   if not cats then return nil,censusWhy,true end
+   local found,matchWhy=Roster.matchCat(tx,cats)
+   if found then
+    local result,err=registerHire(tx,found,ctx.building,true)
+    return result,err,result==nil
+   end
+   -- Only a synchronous null return plus complete, unchanged censuses
+   -- proves the factory created nothing. A throw or late readback cannot.
+   if p==nil and matchWhy=='CAT_SPAWN_ABSENT' then
+    tx.metadata.spawnBefore=nil
+    return nil,'MARS_SPAWN_FAILED',false
+   end
+   return nil,matchWhy or why,true
   end)
  track(order)
  if order and order.status=='pending' then
-  local message=({cat='Марс уже на пути в бар.',dog='Бим оплачен. Ждём его у башни.'})[kind]
-  notify(message or 'Отряд оплачен. Ожидается назначение задач.',kind)
+  if kind=='cat' and not order.pid then
+   report('MARS_ALLOCATION_PENDING',reason)
+   notify('Оплата получена. Проверяю, появился ли Марс. Повторно платить не нужно.',kind)
+  else
+   local message=({cat='Марс уже на пути в бар.',dog='Бим оплачен. Ждём его у башни.'})[kind]
+   notify(message or 'Отряд оплачен. Ожидается назначение задач.',kind)
+  end
  else failed(kind,reason,order)end
 end
 local function process(request)
@@ -649,6 +718,14 @@ local function process(request)
  ctx.wallet=playerWallet(player)
  if not ctx.wallet then report('PLAYER_WALLET_UNVERIFIED');notify('Кошелёк игрока недоступен. Деньги не списаны.');return end
  local pet=Config.pets[request.action]
+ if request.action=='cat' then
+  local available,reason=petAvailable(ctx,'cat')
+  if not available then
+   if reason=='MARS_PAYMENT_PENDING' then notify('Найм Марса ещё проверяется. Повторно платить не нужно.','cat')
+   else failed('cat',reason) end
+   return
+  end
+ end
  local price=pet and pet.price or (request.action=='hire' and HIRE_PRICE or 10000)
  local balance=Live.call(ctx.wallet,'getMoney')
  if type(balance)~='number' then failed(request.action,'BALANCE_UNAVAILABLE');return end
@@ -668,8 +745,10 @@ local function process(request)
   if ctx.nextPatrolNumber~=request.hireSlot then notify('Предложение изменилось. Спроси начальника о найме ещё раз.');return end
   hire(ctx,request.nonce)
  elseif pet then
-  local available,reason=petAvailable(ctx,request.action)
-  if not available then failed(request.action,reason);return end
+  if request.action~='cat' then
+   local available,reason=petAvailable(ctx,request.action)
+   if not available then failed(request.action,reason);return end
+  end
   hire(ctx,request.nonce,request.action)
  end
 end
@@ -710,11 +789,30 @@ local function recover(task)
    local cfg=hiredConfig(pid,row)
    if cfg and driverFor(p,cfg).adopt(b,p) then attached[pid]=true;recoverPatrols[pid]=nil end
   end
- elseif task.kind=='replace' then
+ else
   local key=task.key;local order=Store.get().orders[key]
-  if not order or order.kind~='replace' or order.status~='pending' or Store.evacuation(order.metadata.town) then
+  if not order or order.status~='pending' or Store.evacuation(order.metadata.town) then
    recoverOrders[key]=nil;return
   end
+  if order.kind=='cat' then
+   if order.pid or Store.retiredBuilding(order.metadata.building) then
+    recoverOrders[key]=nil
+    if order.pid then track(order) end
+    return
+   end
+   local b=Roster.building(order.metadata.building)
+   if not b or sid(b)~=Config.bar or nativeFaction(b)~=Config.faction
+    or id(Live.call(b,'getTown'))~=order.metadata.town then return end
+   local cats=Roster.catPlatoons()
+   local p=cats and Roster.matchCat(order,cats)
+   if not p then return end
+   local receipt=registerHire(order,p,b,false)
+   if not receipt then return end
+   recoverOrders[key]=nil;track(order)
+   notify('Найден Марс из оплаченного заказа. Направляю его в бар.','cat')
+   return
+  end
+  if order.kind~='replace' then recoverOrders[key]=nil;return end
   -- Resolve the saved actor and platoon again on this frame. A native
   -- replacement receipt is borrowed only for the original allocation call.
   if not order.pid or not order.member then return end
@@ -736,7 +834,7 @@ local function scheduleRecovery(now)
   local sorted={};for key in pairs(keys)do sorted[#sorted+1]=key end;table.sort(sorted)
   for _,key in ipairs(sorted)do recoveryQueue[#recoveryQueue+1]={kind=kind,key=key}end
  end
- add('patrol',recoverPatrols);add('replace',recoverOrders)
+ add('patrol',recoverPatrols);add('order',recoverOrders)
 end
 function M.request(action,chief,player,selectedID,newLedger,hireSlot)
  if action~='replace' and action~='hire' and action~='evacuate' and not Config.pets[action] then return false,'UNKNOWN_SERVICE'end
@@ -871,7 +969,7 @@ function M.start()
   local character=sid(c)
   local pet=character==Config.dogCharacter and Config.pets.dog or character==Config.catCharacter and Config.pets.cat
   if pet then
-   local ok,why=pcall(protectPet,c,pet)
+   local ok,why=pcall(configurePet,c,pet)
    if not ok then report('PET_PROTECTION_ERROR',why) end
   end
  end)

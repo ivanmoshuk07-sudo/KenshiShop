@@ -260,7 +260,9 @@ local function catDialogue(api,dialogue,line,key)
   s.catOffered=offered;s.newLedger=newLedger
   local quote='За 100 кат могу завести кота. Его зовут Марс.'
   if not offered then
-   quote=why=='MARS_ALREADY_HIRED' and 'У нас уже живёт Марс.' or 'Сейчас завести Марса не получится.'
+   quote=({MARS_ALREADY_HIRED='У нас уже живёт Марс.',
+    MARS_PAYMENT_PENDING='Оплата Марса ещё проверяется. Повторно платить не нужно.'})[why]
+    or 'Сейчас завести Марса не получится.'
   elseif newLedger then quote=quote..LEGACY_ORDER end
   text(s.nodes[CAT_PROMPT],quote)
   locked(s,s.nodes[CONFIRM_CAT],not offered)

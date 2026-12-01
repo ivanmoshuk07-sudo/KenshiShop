@@ -1,6 +1,6 @@
-# KenshiShop — 1.0 beta.8.9
+# KenshiShop — 1.0 beta.8.10
 
-**[Скачать полный мод beta.8.9](https://github.com/ivanmoshuk07-sudo/KenshiShop/releases/download/v1.0-beta.8.9/KenshiShop_1.0-beta.8.9_FULL.zip)** · [Инструкция и изменения](README_BETA8_RU.md) · [Прежняя полная beta.8.8](https://github.com/ivanmoshuk07-sudo/KenshiShop/releases/download/v1.0-beta.8.8/KenshiShop_1.0-beta.8.8_FULL.zip)
+**[Скачать полный мод beta.8.10](https://github.com/ivanmoshuk07-sudo/KenshiShop/releases/download/v1.0-beta.8.10/KenshiShop_1.0-beta.8.10_FULL.zip)** · [Инструкция и изменения](README_BETA8_RU.md) · [Прежняя полная beta.8.9](https://github.com/ivanmoshuk07-sudo/KenshiShop/releases/download/v1.0-beta.8.9/KenshiShop_1.0-beta.8.9_FULL.zip)
 
 Бармен может завести кота Марса за 100 кат. Марс гуляет в баре днём и по городу ночью. Его модель и отдельная раса входят в KenshiShop.
 
