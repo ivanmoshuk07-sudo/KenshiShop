@@ -20,6 +20,7 @@ import build_beta8_13 as rounds
 import build_beta8_14 as patrols
 import build_beta8_15 as rollback
 import build_beta8_16 as city_patrol
+import build_beta8_17 as no_rescue
 
 
 def main():
@@ -35,17 +36,22 @@ def main():
         source.write(previous)
         source.flush()
         beta814 = patrols.update(rounds.update(bim.update(km.ler(source.name))))
-        assert km.serializar(city_patrol.update(rollback.update(beta814))) == (ROOT / path).read_bytes()
+        beta816 = city_patrol.update(rollback.update(beta814))
+        assert km.serializar(no_rescue.update(beta816)) == (ROOT / path).read_bytes()
         updated = km.ler(source.name)
 
     current_mod = km.ler(ROOT / path)
     current = {r['strid']: r for r in current_mod['records']}
+    rescue_ids = {sid(9005), sid(10005), b'51395-rebirth.mod'}
+    assert not any(goal[0] in rescue_ids for row in current_mod['records']
+                   for category, goals in row['extra'] if b'AI Goals' in category
+                   for goal in goals)
     assert sid(11903) not in current
     patrol_baseline = subprocess.check_output(['git', 'show', f'v1.0-beta.8.5:{path}'], cwd=ROOT)
     with tempfile.NamedTemporaryFile() as source:
         source.write(patrol_baseline)
         source.flush()
-        previous_patrols = {r['strid']: r for r in km.ler(source.name)['records']}
+        previous_patrols = {r['strid']: r for r in no_rescue.update(km.ler(source.name))['records']}
     for alias, original_id in ((11900, 10004), (11901, 11001), (11902, 10002)):
         assert current[sid(original_id)] == previous_patrols[sid(original_id)]
         for field in ('extra', 'bool', 'long'):
@@ -63,7 +69,7 @@ def main():
     with tempfile.NamedTemporaryFile() as source:
         source.write(previous)
         source.flush()
-        previous_mod = km.ler(source.name)
+        previous_mod = no_rescue.update(km.ler(source.name))
     changed = {sid(number) for number in (11900, 11901, 11902, 11903, mars.DUTY, rollback.MARS_PACKAGE,
                                          city_patrol.MARS, city_patrol.JOE)}
     assert [r for r in current_mod['records'] if r['strid'] not in changed] == [
@@ -216,10 +222,10 @@ def main():
     updated['records'] = [r for r in updated['records'] if r['strid'] not in added]
     updated['description'], updated['unknown'] = baseline['description'], baseline['unknown']
     assert km.serializar(updated) == original
-    for name in ('KenshiShop/scripts/Core/NPC/NativeCare.lua', 'KenshiShop_LegendaryCompat/KenshiShop_LegendaryCompat.mod'):
-        prior = subprocess.check_output(['git', 'show', f'v1.0-beta.8.2:{name}'], cwd=ROOT)
-        assert (ROOT / name).read_bytes() == prior, name
-    print('PASS Mars and Joe all-day patrols; preserved emergency goals and other FCS records.')
+    compat = 'KenshiShop_LegendaryCompat/KenshiShop_LegendaryCompat.mod'
+    assert (ROOT / compat).read_bytes() == subprocess.check_output(
+        ['git', 'show', f'v1.0-beta.8.2:{compat}'], cwd=ROOT)
+    print('PASS removed rescue search; preserved Mars and Joe patrols, protection, medicine and other FCS records.')
 
 
 if __name__ == '__main__':

@@ -6,6 +6,7 @@ local Care=require('Core.NPC.NativeCare')
 local Cremation=require('Core.Crematorium.Job')
 local M={}
 function M.tick(s,ms)
+ Care.migrate(s,ms)
  if s.cfg.role=='undertaker' then
   Cremation.tick(s,ms)
  elseif not s.cfg.pet then

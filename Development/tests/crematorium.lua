@@ -72,7 +72,7 @@ assert(resumes.a and spawns.a==1 and not next(hooks))
 local driver=require('Core.Crematorium.NPC')
 assert(not driver.start(building('foreign',false,true)) and not spawns.foreign)
 
-package.loaded['Core.NPC.NativeCare']={tick=function()error('corpse is not a rescue patient')end}
+package.loaded['Core.NPC.NativeCare']={migrate=function()end,tick=function()error('corpse is not a rescue patient')end}
 package.loaded['Core.NPC.PostDuty']={tick=function()error('undertaker does not occupy a scripted post')end}
 local Duty=require('Core.NPC.Duty')
 local function handle(id)return {toString=function()return id end}end

@@ -3,12 +3,54 @@
 local Live=require('Core.NPC.LiveState')
 local Work=require('Core.NPC.RoleAI')
 local PostJobs=require('Core.NPC.PostJobs')
+local Factions=require('Core.FactionRelations')
 local Log=require('Diagnostics')
 local M={}
+local SEARCH={ [105]=true,[142]=true,[148]=true }
 local function field(o,k)local ok,v=pcall(function()return o[k]end);if ok then return v end end
 local function id(h)
  if not h or Live.call(h,'isNull')~=false then return nil end
  return Live.call(h,'toString')
+end
+
+function M.removeSearch(c)
+ if not Factions.isModFaction(Live.call(c,'getFaction')) or Live.call(c,'isPlayerCharacter')~=false then return end
+ local orders=assert(Live.call(c,'getOrdersReciever'),'RESCUE_ORDERS_UNAVAILABLE')
+ local removed=0
+ -- Loaded characters may retain personal and inherited Taskers from the save.
+ -- Remove only search tasks. Native task 106 is still available to carriers.
+ for _,buckets in ipairs({assert(orders.goals),assert(orders.squadAIPackage)})do
+  for i=1,#buckets do
+   local tasks=buckets[i]
+   for slot=#tasks,1,-1 do
+    if SEARCH[Live.call(tasks[slot],'key')] then
+     tasks:removeAt(slot)
+     removed=removed+1
+    end
+   end
+  end
+ end
+ local active=Live.call(Live.call(orders,'getCurrentGoal'),'key')
+ local cancel=SEARCH[active] and Live.call(orders,'hasOrders')==false
+  and Live.call(Live.call(c,'getCarryingObject'),'isNull')==true
+ if cancel then orders:clearCurrentGoal(false) end
+ if removed>0 or cancel then
+  orders:setNeedGOAP()
+  Log.console(('KS_RESCUE_SEARCH_REMOVED npc=%s goals=%d active=%s')
+   :format(tostring(id(Live.call(c,'getHandle'))),removed,tostring(active)))
+ end
+end
+
+function M.migrate(s,members)
+ s.rescueMigration=s.rescueMigration or {}
+ for _,member in ipairs(members)do
+  local attempts=s.rescueMigration[member.key] or 0
+  if attempts<3 then
+   local ok,why=pcall(M.removeSearch,member.char)
+   s.rescueMigration[member.key]=ok and 3 or attempts+1
+   if not ok and attempts==2 then Log.error('KS_RESCUE_SEARCH_MIGRATION_ERROR '..tostring(why)) end
+  end
+ end
 end
 function M.goal(c,key,personalOnly)
  local o=Live.call(c,'getOrdersReciever')

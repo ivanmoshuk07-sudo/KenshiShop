@@ -4,7 +4,9 @@ local Log=require('Diagnostics')
 local Construction=require('Construction')
 local Ownership=require('Core.Ownership.Registry')
 local Retirement=require('Core.Ownership.Retirement')
-local M={version='1.0-beta.8.16'}
+local Factions=require('Core.FactionRelations')
+local Care=require('Core.NPC.NativeCare')
+local M={version='1.0-beta.8.17'}
 local started=false
 local npcLoadedLogged={}
 function M.start()
@@ -25,6 +27,7 @@ function M.start()
   if not ok then Log.error('CONSTRUCTION_DISPATCH '..tostring(errorText)) end
  end)
  local ok,err=pcall(Events.on,'GameWorld::resetGame',function()
+  Factions.reset()
   require('Core.NPC.NativeNodes').resetSession()
   Registry.resetSession()
   Ownership.resetSession()
@@ -35,6 +38,13 @@ function M.start()
   Log.info('GAME_RESET: interior and NPC transient controllers cleared')
  end)
  if not ok then Log.error('GAME_RESET_HOOK_UNAVAILABLE '..tostring(err)) end
+ local factionLoad,loadToken=pcall(Events.on,'PlayerInterface::loadFromSerialise',Factions.onLoad)
+ if not factionLoad or not loadToken then Log.error('KS_RELATIONS_LOAD_HOOK_UNAVAILABLE') end
+ local rescueLoad,rescueToken=pcall(Events.on,'Character::_NV_loadFromSerialisePostCreationStage',function(c)
+  local migrated,why=pcall(Care.removeSearch,c)
+  if not migrated then Log.error('KS_RESCUE_SEARCH_LOAD_ERROR '..tostring(why)) end
+ end)
+ if not rescueLoad or not rescueToken then Log.error('KS_RESCUE_SEARCH_LOAD_HOOK_UNAVAILABLE') end
  Events.on('Building::_NV_onBuildingLoaded',function(building)
   local success,problem=pcall(function()
    local shop=Registry.byBuilding(building)
