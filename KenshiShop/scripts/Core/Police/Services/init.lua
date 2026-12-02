@@ -434,7 +434,7 @@ function M.hiredDuty(s,ms)
  if s.cfg.role=='cat' then
   if order and order.status=='pending' then
    order.status='complete'
-   notify('Марс прибыл. Днём он гуляет в баре, ночью обходит город.', 'cat')
+   notify('Марс прибыл. Теперь он будет гулять по городу днём и ночью.', 'cat')
   end
   return
  end

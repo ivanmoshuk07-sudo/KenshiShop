@@ -19,6 +19,7 @@ import build_beta8_12 as bim
 import build_beta8_13 as rounds
 import build_beta8_14 as patrols
 import build_beta8_15 as rollback
+import build_beta8_16 as city_patrol
 
 
 def main():
@@ -34,7 +35,7 @@ def main():
         source.write(previous)
         source.flush()
         beta814 = patrols.update(rounds.update(bim.update(km.ler(source.name))))
-        assert km.serializar(rollback.update(beta814)) == (ROOT / path).read_bytes()
+        assert km.serializar(city_patrol.update(rollback.update(beta814))) == (ROOT / path).read_bytes()
         updated = km.ler(source.name)
 
     current_mod = km.ler(ROOT / path)
@@ -50,21 +51,23 @@ def main():
         for field in ('extra', 'bool', 'long'):
             assert current[sid(alias)][field] == current[sid(original_id)][field]
     assert current[sid(rollback.MARS_PACKAGE)]['name'] == rollback.MARS_LABEL
-    assert dict(current[sid(rollback.MARS_PACKAGE)]['extra']) == {
-        b'Leader AI Goals': [(sid(10014), 23, 6, 30)],
-    }
+    assert current[sid(mars.DUTY)]['name'] == rounds.DUTY_NAME
+    goal = (sid(10014), 0, 24, 30)
+    for package in (mars.DUTY, rollback.MARS_PACKAGE, city_patrol.MARS):
+        assert dict(current[sid(package)]['extra']) == {b'Leader AI Goals': [goal]}
+    assert current[sid(city_patrol.MARS)]['name'] == city_patrol.MARS_LABEL
+    assert current[sid(city_patrol.JOE)]['name'] == city_patrol.JOE_LABEL
+    emergency = dict(current[sid(DUTY)]['extra'])[b'Leader AI Goals']
+    assert dict(current[sid(city_patrol.JOE)]['extra']) == {b'Leader AI Goals': [*emergency, goal]}
     previous = subprocess.check_output(['git', 'show', f'v1.0-beta.8.13:{path}'], cwd=ROOT)
     with tempfile.NamedTemporaryFile() as source:
         source.write(previous)
         source.flush()
         previous_mod = km.ler(source.name)
-    changed = {sid(number) for number in (11900, 11901, 11902, 11903, rollback.MARS_PACKAGE)}
+    changed = {sid(number) for number in (11900, 11901, 11902, 11903, mars.DUTY, rollback.MARS_PACKAGE,
+                                         city_patrol.MARS, city_patrol.JOE)}
     assert [r for r in current_mod['records'] if r['strid'] not in changed] == [
         r for r in previous_mod['records'] if r['strid'] not in changed
-    ]
-    assert current[sid(mars.DUTY)]['name'] == rounds.DUTY_NAME
-    assert dict(current[sid(mars.DUTY)]['extra'])[b'Leader AI Goals'] == [
-        (sid(10014), 0, 6, 0), (sid(10014), 23, 24, 0),
     ]
     assert dict(current[sid(10014)]['long'])[b'classification'] == 1
     checks = ((FOLLOW, 44, 2), (bim.PATROL, 36, 2), (bim.SCAVENGE, 230, 1))
@@ -216,7 +219,7 @@ def main():
     for name in ('KenshiShop/scripts/Core/NPC/NativeCare.lua', 'KenshiShop_LegendaryCompat/KenshiShop_LegendaryCompat.mod'):
         prior = subprocess.check_output(['git', 'show', f'v1.0-beta.8.2:{name}'], cwd=ROOT)
         assert (ROOT / name).read_bytes() == prior, name
-    print('PASS original patrol and tower guard packages, Mars overnight goal and unchanged earlier FCS records.')
+    print('PASS Mars and Joe all-day patrols; preserved emergency goals and other FCS records.')
 
 
 if __name__ == '__main__':

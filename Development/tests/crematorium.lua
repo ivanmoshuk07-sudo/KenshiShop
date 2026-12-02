@@ -75,7 +75,6 @@ assert(not driver.start(building('foreign',false,true)) and not spawns.foreign)
 package.loaded['Core.NPC.NativeCare']={tick=function()error('corpse is not a rescue patient')end}
 package.loaded['Core.NPC.PostDuty']={tick=function()error('undertaker does not occupy a scripted post')end}
 local Duty=require('Core.NPC.Duty')
-local Tavern=require('Core.NPC.Rest')
 local function handle(id)return {toString=function()return id end}end
 local function machine(id)
  return {getSpecialFunction=function()return 11 end,getDefaultTask=function()return 136 end,
@@ -88,24 +87,16 @@ local function assignment(id)
  b.isPhysical=function()return true end
  local jobs={}
  local busy,enabled,adds=false,false,0
- local leaderJobs={{key=58,priority=3,weight=1}}
- function leaderJobs:removeAt(slot)table.remove(self,slot)end
- local bb={leaderJobs=leaderJobs}
- function bb:addSquadJob(who,task,subject,priority,weight,targeting,ending,first,last)
-  assert(who==2 and (task==156 or task==87) and priority==1 and targeting==0 and ending==0 and first==0 and last==24)
-  assert(enabled and #jobs==2)
-  self.leaderJobs[#self.leaderJobs+1]={key=task,subject=subject,priority=priority,weight=weight,startTime=first,endTime=last}
- end
- local o={
+ local o={active=0,currentGoalPriority=0,
   getPermajobCount=function()return #jobs end,
   getPermajobData=function(_,i)return jobs[i+1]end,
   isJobsEnabled=function()return enabled end,
   setJobsEnabled=function(_,value)enabled=value end,
   hasOrders=function()return false end,
-  getCurrentGoal=function()return {key=function()return enabled and 137 or 0 end}end,
+  getCurrentGoal=function(self)return {key=function()return self.active end}end,
   setNeedGOAP=function()error('must not interrupt native corpse work')end,
  }
- local c={getOrdersReciever=function()return o end,getBlackboard=function()return bb end,
+ local c={getOrdersReciever=function()return o end,
   getCarryingObject=function()return {isNull=function()return true end}end}
  for _,name in ipairs({'isDead','isDown','isUnconcious','isCrippled','isBeingCarried','isInCombatMode','isFleeing'})do
   c[name]=function()return false end
@@ -116,18 +107,23 @@ local function assignment(id)
   adds=adds+1
   jobs[#jobs+1]={key=function()return 137 end,subject=target:getHandle()}
   jobs[#jobs+1]={key=function()return 138 end,subject=target:getHandle()}
-  enabled=true
+  enabled=true;o.active=137
  end
  local s={cfg=Config.copy(Config.undertaker),building=b,work={done=false},now=1,key=id}
  local ms={{key='joe-'..id,char=c}}
- return s,ms,jobs,o,function(v)busy=v end,function()return adds end,leaderJobs
+ return s,ms,jobs,o,function(v)busy=v end,function()return adds end
 end
-local s,ms,jobs,orders,setBusy,adds,leaderJobs=assignment('a')
+local s,ms,jobs,orders,setBusy,adds=assignment('a')
 assert(Duty.tick(s,ms) and adds()==0)
 s.work.done=true
 setBusy(true)
 assert(Duty.tick(s,ms) and adds()==0 and s.work.cremationJob.attempts==0)
 setBusy(false)
+orders.currentGoalPriority=3
+orders.active=58
+assert(Duty.tick(s,ms) and adds()==0 and s.work.cremationJob.attempts==0)
+orders.currentGoalPriority=1
+orders.active=36
 assert(Duty.tick(s,ms) and adds()==1 and #jobs==2)
 assert(s.work.cremationJob.target=='furnace-a')
 assert(s.duty.members['joe-a'].state=='NATIVE_TASK_137')
@@ -135,81 +131,21 @@ s.now=3;Duty.tick(s,ms)
 assert(s.work.postAudit.rows['joe-a'].result=='CORPSE_DISPOSAL_ACTIVE')
 assert(s.work.postAudit.rows['joe-a'].post=='furnace-a')
 assert(Duty.tick(s,ms) and adds()==1)
-assert(#leaderJobs==1)
-
-local foreign=building('foreign-bar',true,true,'100-KenshiShop.mod')
-foreign.town='foreign-town'
-local partial=building('partial-bar',true,false,'100-KenshiShop.mod')
-local near=building('near-bar',true,true,'100-KenshiShop.mod');near.x=5
-local far=building('far-bar',true,true,'100-KenshiShop.mod');far.x=30
-for _,tavern in ipairs({foreign,partial,far,near})do Tavern.observe(tavern)end
-setBusy(true)
-assert(Duty.tick(s,ms) and #leaderJobs==1)
-setBusy(false)
-s.now=18
-assert(Duty.tick(s,ms) and #leaderJobs==2)
-assert(leaderJobs[2].subject:toString()=='near-bar')
-assert(leaderJobs[1].key==58 and #jobs==2 and adds()==1)
-
--- A load recovers the native job, even if Joe is outside the delivery radius.
-Tavern.resetSession()
+-- The permanent job survives reload and can be enabled while patrolling.
 orders:setJobsEnabled(false)
+orders.active=36
 s.work={done=true}
 assert(Duty.tick(s,ms) and adds()==1 and orders:isJobsEnabled())
 assert(s.work.cremationJob.target=='furnace-a')
-assert(#leaderJobs==2 and leaderJobs[2].subject:toString()=='near-bar')
-
-near.isDestroyed=function()return true end
-Tavern.observe(far)
-s.now=33
-assert(Duty.tick(s,ms) and #leaderJobs==2 and leaderJobs[2].subject:toString()=='far-bar')
-far.isDestroyed=function()return true end
-s.now=48
-assert(Duty.tick(s,ms) and #leaderJobs==1 and leaderJobs[1].key==58)
-assert(#jobs==2 and adds()==1)
+assert(s.work.postAudit.rows['joe-a'].result=='NATIVE_TOWN_PATROL')
+assert(s.work.postAudit.rows['joe-a'].priority==1)
 local second,secondMS,_,_,_,secondAdds=assignment('b')
 second.work.done=true
 assert(Duty.tick(second,secondMS) and secondAdds()==1 and second.work.cremationJob.target=='furnace-b')
-
--- Joe uses the native default task of a verified free chair in his tavern.
-Tavern.resetSession()
-local sittingBar=building('sitting-bar',true,true,'100-KenshiShop.mod')
-local seat=building('tavern-seat',true,true,'3461-otto.mod')
-function seat:furnitureParentBuilding()return sittingBar end
-function seat:isPhysical()return true end
-function seat:getIsOutsideFurniture()return false end
-local free=false
-local c=secondMS[1].char
-function c:getHandle()return handle('joe-b')end
-local machine={
- getSpecialFunction=function()return 17 end,
- getDefaultTask=function()return 87 end,
- getHandle=function()return seat:getHandle()end,
- couldIOperate=function(_,who)assert(who:toString()=='joe-b');return true end,
- isFreeSlot=function()return free end,
-}
-function seat:getUseableStuff()return machine end
-function sittingBar:findAllFurnitureWithFunction(out,key)
- assert(key==17)
- out[1]=seat
-end
-lektor={new=function(kind)assert(kind=='Building*');return {}end}
-Tavern.observe(sittingBar)
-second.now=20;Duty.tick(second,secondMS)
-local seatJobs=c:getBlackboard().leaderJobs
-assert(#seatJobs==2 and seatJobs[2].key==156 and seatJobs[2].subject:toString()=='sitting-bar')
-free=true;second.now=35;Duty.tick(second,secondMS)
-assert(#seatJobs==2 and seatJobs[2].key==87 and seatJobs[2].priority==1)
-assert(seatJobs[2].subject:toString()=='tavern-seat' and secondAdds()==1)
-local assigned=seatJobs[2]
-second.now=50;Duty.tick(second,secondMS)
-assert(#seatJobs==2 and seatJobs[2]==assigned and secondAdds()==1)
-lektor=nil
-print('PASS Joe uses a verified native chair job without replacing his furnace job')
 
 -- A different furnace job must never be overwritten or duplicated.
 jobs[1].subject=handle('furnace-other')
 s.work={done=true}
 for _=1,5 do Duty.tick(s,ms)end
 assert(adds()==1 and s.work.cremationJob.attempts==3 and not s.work.cremationJob.target)
-print('PASS construction, permanent furnace job, same-town tavern rest, save recovery and duplicate prevention')
+print('PASS construction, permanent furnace job, safe handoff while patrolling, save recovery and duplicate prevention')

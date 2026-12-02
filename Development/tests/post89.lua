@@ -89,24 +89,6 @@ test('30 minute rotation changes subjects once; missed intervals do not issue ca
  s.now=750;Duty.tick(s,ms);assert(calls.rethinks==4 and g.subject:toString()~=old and calls.jobs==2)
  s.now=900;Duty.tick(s,ms);assert(calls.rethinks==6 and calls.jobs==2)
 end)
-test('Mars walks between free native bar nodes by day and clears his post at 23',function()
- fixture('cat','bar',1)
- active=0;inside=false;s.now=360
- local c=ms[1].char
- c.getName=function()return 'Марс'end
- c.setName=function()error('cat must not receive the guard name')end
- c.canGoIndoors=function(_,bar)assert(bar==b);return true end
- Duty.tick(s,ms)
- local _,g=Jobs.find(c)
- assert(g and g.priority==1 and g.startTime==6 and g.endTime==23)
- assert(g.subject:getRootObject().isInsideBuilding:toString()=='building')
- local first=g.subject:toString()
- s.now=389;Duty.tick(s,ms);assert(calls.rethinks==1 and g.subject:toString()==first)
- s.now=390;Duty.tick(s,ms);assert(calls.rethinks==2 and g.subject:toString()~=first and calls.jobs==1)
- s.now=1380;Duty.tick(s,ms);assert(not select(2,Jobs.find(c)) and calls.rethinks==3)
- active=36;s.now=1440;Duty.tick(s,ms);assert(calls.jobs==1 and calls.rethinks==3)
- s.now=1800;Duty.tick(s,ms);assert(calls.jobs==2 and select(2,Jobs.find(c)))
-end)
 test('combat/care defer rotation and resume one handoff when safe',function()
  fixture();Duty.tick(s,ms);blocked=true;s.now=750;Duty.tick(s,ms);assert(calls.rethinks==2)
  blocked=false;active=58;Duty.tick(s,ms);assert(calls.rethinks==2)

@@ -45,8 +45,9 @@ local function assign(s,member)
  local halted,reason=Live.halted(char)
  if halted then return false,reason end
  if Live.call(orders,'hasOrders')~=false then return false,'NATIVE_ORDERS' end
- local goal=Live.call(orders,'getCurrentGoal')
- if Origin.field(goal,'priority')==3 then return false,'URGENT_NATIVE_TASK' end
+ local priority=Origin.field(orders,'currentGoalPriority')
+ if type(priority)=='number' and priority>=3 then return false,'URGENT_NATIVE_TASK' end
+ if Live.call(Live.call(char,'getCarryingObject'),'isNull')~=true then return false,'CARRYING_OR_UNKNOWN' end
 
  local ok,err=pcall(function()
   if exists then

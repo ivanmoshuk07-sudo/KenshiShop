@@ -1,14 +1,14 @@
-# KenshiShop — 1.0 beta.8.15
+# KenshiShop — 1.0 beta.8.16
 
-**[Скачать полный мод beta.8.15](https://github.com/ivanmoshuk07-sudo/KenshiShop/releases/download/v1.0-beta.8.15/KenshiShop_1.0-beta.8.15_FULL.zip)** · [Инструкция и изменения](README_BETA8_RU.md) · [Полная beta.8.14](https://github.com/ivanmoshuk07-sudo/KenshiShop/releases/download/v1.0-beta.8.14/KenshiShop_1.0-beta.8.14_FULL.zip)
+**[Скачать полный мод beta.8.16](https://github.com/ivanmoshuk07-sudo/KenshiShop/releases/download/v1.0-beta.8.16/KenshiShop_1.0-beta.8.16_FULL.zip)** · [Инструкция и изменения](README_BETA8_RU.md) · [Полная beta.8.15](https://github.com/ivanmoshuk07-sudo/KenshiShop/releases/download/v1.0-beta.8.15/KenshiShop_1.0-beta.8.15_FULL.zip)
 
-Бармен может завести кота Марса за 100 кат. Марс гуляет в баре днём и по городу ночью. Включён ванильный режим «Пассивный». Его модель и отдельная раса входят в KenshiShop.
+Бармен может завести кота Марса за 100 кат. Марс обходит город днём и ночью. Включён ванильный режим «Пассивный». Его модель и отдельная раса входят в KenshiShop.
 
 У начальника охраны можно нанять щенка костепса Бима за 100 кат. С 06:00 до 23:00 Бим держится рядом с начальником, ночью патрулирует город.
 
 На IV уровне технологий исследуйте «KS: Крематорий (IV)» и постройте крематорий из раздела KenshiShop. К новой печи отправляется один Могильщик Джо. По прибытии он получает постоянную задачу «Утилизация трупов» для этой печи. Поиск, перенос и сжигание тел выполняет ИИ Kenshi.
 
-Когда работы нет, Джо ждёт внутри таверны KenshiShop в своём городе.
+Когда работы у печи нет, Джо патрулирует город днём и ночью.
 
 ## Установка
 

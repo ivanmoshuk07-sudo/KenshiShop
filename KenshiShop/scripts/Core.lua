@@ -4,8 +4,7 @@ local Log=require('Diagnostics')
 local Construction=require('Construction')
 local Ownership=require('Core.Ownership.Registry')
 local Retirement=require('Core.Ownership.Retirement')
-local Rest=require('Core.NPC.Rest')
-local M={version='1.0-beta.8.15'}
+local M={version='1.0-beta.8.16'}
 local started=false
 local npcLoadedLogged={}
 function M.start()
@@ -17,7 +16,6 @@ function M.start()
   local ok,errorText=pcall(function()
    local shop=Registry.byBuilding(building)
    if shop and not Retirement.retired(building:getHandle():toString()) then
-    if shop.name=='bar' then Rest.observe(building) end
     local observed,err=pcall(Ownership.onConstruction,shop.name,building)
     if not observed then Log.error('OWN_CONSTRUCTION_DISPATCH '..shop.name..' '..tostring(err)) end
     Log.info('CONSTRUCTION_MATCH '..shop.sid..' (independent '..shop.name..' queue)')
@@ -28,7 +26,6 @@ function M.start()
  end)
  local ok,err=pcall(Events.on,'GameWorld::resetGame',function()
   require('Core.NPC.NativeNodes').resetSession()
-  Rest.resetSession()
   Registry.resetSession()
   Ownership.resetSession()
   require('Core.Ownership.NPCFurnitureRestore').resetSession()
@@ -42,7 +39,6 @@ function M.start()
   local success,problem=pcall(function()
    local shop=Registry.byBuilding(building)
    if shop and not Retirement.retired(building:getHandle():toString()) then
-    if shop.name=='bar' then Rest.observe(building) end
     Construction.observe(building,'building_loaded_no_furnish')
     -- Independent, bounded ownership/protection audit: no NPC creation.
     local audited,ownerError=pcall(Ownership.onLoaded,shop.name,building)

@@ -43,14 +43,9 @@ local function report(s,r,status,why)
   ..' status='..status..' detail='..tostring(why))
 end
 local function observe(s,r,c)
- if not r.observeAt or s.now<r.observeAt then return end
+ if not r.node or not r.observeAt or s.now<r.observeAt then return end
  r.observeAt=nil
  local o=Live.call(c,'getOrdersReciever');local g=Live.call(o,'getCurrentGoal')
- if s.cfg.role=='cat' and r.mode=='NIGHT' then
-  report(s,r,'TOWN_PATROL_CHECK','expected=36 active='..tostring(Live.call(g,'key')))
-  return
- end
- if not r.node then return end
  local ok,subject=pcall(function()return g.subject:toString()end)
  local pos=Live.call(c,'getPosition');local target=Live.call(Live.call(r.node.handle,'getRootObjectBase'),'getPosition')
  local distance=pos and target and Transform.error(pos,target)
@@ -69,7 +64,7 @@ function M.tick(s,ms)
  if role=='patrol' and s.cfg.shop~='police' then return end
  local day=M.day(s.now)
  local towerPosts=s.cfg.towerPosts
- local rotate=(role=='guard' and not towerPosts) or (role=='cat' and day)
+ local rotate=role=='guard' and not towerPosts
  local patrolActive=role=='patrol' and ((s.cfg.patrolNight and not day) or (not s.cfg.patrolNight and day))
  if role=='trader' and (s.cfg.shop=='bar' or s.cfg.shop=='robotics') then return end
  local state=s.postDuty or {members={},floorByMember={},patrolSlots={}};s.postDuty=state
@@ -131,7 +126,7 @@ function M.tick(s,ms)
    local used={};for _,slot in pairs(state.patrolSlots)do used[slot]=true end
    for slot=1,3 do if not used[slot] then state.patrolSlots[m.key]=slot;break end end
   end
-  if tracePosts or role=='cat' then observe(s,r,m.char) else r.observeAt=nil end
+  if tracePosts then observe(s,r,m.char) else r.observeAt=nil end
   if role=='guard' and state.floorByMember[m.key]==nil then
    -- Native names persist in the save, so a surviving second-floor guard
    -- keeps that role after reloading even when the first guard has died.
@@ -142,29 +137,19 @@ function M.tick(s,ms)
   local floor=role=='guard' and state.floorByMember[m.key] or 0
   local mode=role=='guard' and ('FLOOR_'..floor) or (day and 'DAY' or 'NIGHT')
   local due=r.mode~=mode or (rotate and s.now>=(r.nextAt or 0))
-  if role=='cat' and r.requestedMode~=mode then
-   r.requestedMode=mode;r.tries=0
-  end
   if due and r.tries<3 then
    local safe,why=Jobs.safe(m.char)
    if not safe then report(s,r,'DEFER',why)
-   elseif (role=='trader' and day) or (role=='cat' and not day) or patrolActive then
+   elseif (role=='trader' and day) or patrolActive then
     local ok,err=Jobs.clear(m.char)
     if ok then
      if r.node then Nodes.claim(s,nil,false,m)end
      r.node=nil;r.mode=mode;r.tries=0
-     if role=='cat' then
-      r.nextAt=nil
-      r.observeAt=s.now+2
-      report(s,r,'NATIVE_TOWN_PATROL','expected=36')
-     elseif role=='patrol' then
+     if role=='patrol' then
       report(s,r,s.cfg.patrolNight and 'NATIVE_PATROL_NIGHT' or 'NATIVE_PATROL_DAY',
        'leader=36 followers=141 hours='..(s.cfg.patrolNight and '23_06' or '06_23'))
      else report(s,r,'NATIVE_SHOPKEEPER','task=20')end
     else report(s,r,'DEFER',err)end
-   elseif role=='cat' and Live.call(m.char,'canGoIndoors',s.building)==false then
-    r.tries=r.tries+1
-    report(s,r,'WAIT_NODE','NATIVE_INDOOR_ACCESS_DENIED')
    else
     local list=M.candidates(s.cfg.shop,role,floor,towerPosts)
     local nextIndex=r.index%math.max(1,#list)+1
@@ -175,11 +160,7 @@ function M.tick(s,ms)
      local candidate=(nextIndex+offset-1)%#list+1
      if Nodes.available(s,list[candidate],outside,m.key)then index=list[candidate];nextIndex=candidate;break end
     end
-    if not index then
-     if role=='cat' then r.mode=mode;r.nextAt=s.now+30 end
-     report(s,r,'NO_POST','floor='..floor)
-    elseif role=='cat' and r.mode==mode and r.node and nextIndex==r.index then
-     r.nextAt=s.now+30
+    if not index then report(s,r,'NO_POST','floor='..floor)
     else
      local node,err
      node,err=Nodes.target(s,s.building,ms,index,outside)
@@ -187,11 +168,11 @@ function M.tick(s,ms)
       if err~='WAIT_NATIVE_INTERIOR' then r.tries=r.tries+1 end
       report(s,r,'WAIT_NODE',err)
      else
-      local ok,detail=Jobs.assign(m.char,node,role=='cat' and 6 or nil,role=='cat' and 23 or nil)
+      local ok,detail=Jobs.assign(m.char,node)
       if ok then
        local newMode=r.mode~=mode
        r.mode=mode;r.index=nextIndex;r.nextAt=s.now+30;r.tries=0;r.node=node
-       r.observeAt=(tracePosts or (role=='cat' and newMode)) and s.now+2 or nil
+       r.observeAt=tracePosts and s.now+2 or nil
        Nodes.claim(s,index,outside,m)
        if role=='guard' and not towerPosts and not r.labelled then
         local name='KS: Охрана ('..(floor+1)..' этаж)'

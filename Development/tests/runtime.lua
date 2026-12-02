@@ -89,7 +89,7 @@ end
 test('roles choose 24h/day/guard/chief/patrol packages',function()
  for _,x in ipairs({{'bar','trader','10000'},{'robotics','trader','10000'},{'engineering','trader','10001'},
   {'weapons','trader','10001'},{'armour','trader','10001'},{'bar','guard','10002'},
-  {'police','chief','10003'},{'police','patrol','10004'},{'bar','cat','11904'}})do
+  {'police','chief','10003'},{'police','patrol','10004'},{'bar','cat','12000'}})do
   local id=Work.package({shop=x[1],role=x[2]});assert(id==x[3]..'-KenshiShop.mod')
  end
 end)
@@ -125,23 +125,30 @@ end)
 test('handoff once; successful audit is idempotent',function()
  local s=state();assert(Work.ensure(s,{a,b}));assert(Work.ensure(s,{a,b}));assert(replaceCount==1 and setupCount==2)
 end)
-test('undertaker receives his native work package and mission town without service nodes',function()
+test('undertaker keeps furnace work and drops only marked tavern jobs',function()
  local s=state()
  local originalSize,originalLookup=ap.getSquadSize,gm.getData
  local nodes=package.loaded['Core.NPC.NativeNodes']
  local originalEnsure=nodes.ensure
  ap.getSquadSize=function()return 1 end
  gm.getData=function(_,id,kind)
-  assert(id=='11602-KenshiShop.mod' and kind==72)
-  return {name='KS Undertaker service'}
+  assert(id=='12001-KenshiShop.mod' and kind==72)
+  return {name='KS Undertaker service and patrol'}
  end
  nodes.ensure=function()error('crematorium has no service posts')end
  s.cfg={shop='crematorium',role='undertaker',count=1,faction='400-KenshiShop.mod'}
  assert(Work.isWorkingPackage(s.cfg,'KS Undertaker duty'))
- label='KS Undertaker duty'
+ label='KS Undertaker service'
+ assert(Work.isWorkingPackage(s.cfg,label))
+ bb.leaderJobs[1]={key=87,priority=1,weight=1.085}
+ bb.leaderJobs[2]={key=152,priority=1,weight=1.085}
+ bb.leaderJobs[3]={key=156,priority=1,weight=1.085}
+ bb.leaderJobs[4]={key=87,priority=1,weight=1}
+ bb.leaderJobs[5]={key=137,priority=2,weight=1}
  assert(Work.ensure(s,{a}) and Work.ensure(s,{a}))
  assert(replaceCount==1 and setupCount==1 and s.work.done)
- assert(label=='KS Undertaker service' and currentPackage.missionTown:toString()=='town')
+ assert(label=='KS Undertaker service and patrol' and currentPackage.missionTown:toString()=='town')
+ assert(#bb.leaderJobs==2 and bb.leaderJobs[1].weight==1 and bb.leaderJobs[2].key==137)
  assert(bb.targetTown==town and owns._homeTown==origin)
  nodes.ensure=originalEnsure
  ap.getSquadSize,gm.getData=originalSize,originalLookup

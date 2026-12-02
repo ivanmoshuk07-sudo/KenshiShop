@@ -4,14 +4,10 @@ local Audit=require('Core.NPC.PostAudit')
 local PostDuty=require('Core.NPC.PostDuty')
 local Care=require('Core.NPC.NativeCare')
 local Cremation=require('Core.Crematorium.Job')
-local Rest=require('Core.NPC.Rest')
 local M={}
 function M.tick(s,ms)
  if s.cfg.role=='undertaker' then
   Cremation.tick(s,ms)
-  Rest.tick(s,ms)
- elseif s.cfg.role=='cat' then
-  PostDuty.tick(s,ms)
  elseif not s.cfg.pet then
   Care.tick(s,ms)
   PostDuty.tick(s,ms)

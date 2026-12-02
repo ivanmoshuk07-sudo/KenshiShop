@@ -8,7 +8,6 @@ local Home=require('Core.NPC.HomeAssignment')
 local Service=require('Core.NPC.ServiceTown')
 local Origin=require('Core.NPC.OriginTown')
 local Activate=require('Core.NPC.NativeActivation')
-local Rest=require('Core.NPC.Rest')
 local M={}
 function M.isWorkingPackage(cfg,name)
  local _,label=M.package(cfg)
@@ -21,8 +20,9 @@ function M.isWorkingPackage(cfg,name)
   if cfg.patrolNight then return name=='KS Night patrol and tavern rest' end
   if name=='KS Day patrol and tavern rest' then return true end
  end
- if cfg.role=='undertaker' and name=='KS Undertaker duty' then return true end
- if cfg.role=='cat' and (name=='KS Mars bar and town' or name=='KS Mars passive bar and town' or name=='KS Mars bar rounds') then return true end
+ if cfg.role=='undertaker' and (name=='KS Undertaker duty' or name=='KS Undertaker service') then return true end
+ if cfg.role=='cat' and (name=='KS Mars bar and town' or name=='KS Mars passive bar and town'
+  or name=='KS Mars bar rounds' or name=='KS Mars bar and city patrol') then return true end
  if cfg.role=='dog' and name=='KS Bim town watch' then return true end
  for _,version in ipairs({'KSB2','KS90','KS87','KS86','KS85','KS84','KS83','KS82'})do
   if name==label:gsub('KSB2',version)then return true end
@@ -35,9 +35,9 @@ function M.package(cfg)
   return '10001-KenshiShop.mod','KSB2 Trader 06-23'
  elseif cfg.role=='guard' then return '10002-KenshiShop.mod','KSB2 Indoor guards'
  elseif cfg.role=='chief' then return '10003-KenshiShop.mod','KSB2 Police chief'
- elseif cfg.role=='undertaker' then return '11602-KenshiShop.mod','KS Undertaker service'
+ elseif cfg.role=='undertaker' then return '12001-KenshiShop.mod','KS Undertaker service and patrol'
  elseif cfg.role=='dog' then return '11703-KenshiShop.mod','KS Bim chief and town'
- elseif cfg.role=='cat' then return '11904-KenshiShop.mod','KS Mars bar and city patrol'
+ elseif cfg.role=='cat' then return '12000-KenshiShop.mod','KS Mars town patrol'
  elseif cfg.role=='patrol' then
   if cfg.patrolNight then return '11001-KenshiShop.mod','KSB3 Hired night patrol' end
   return '10004-KenshiShop.mod','KSB2 Town patrol'
@@ -49,6 +49,20 @@ end
 local function fail(s,r,why)
  r.tries=r.tries+1;say(s,'FAIL',tostring(why)..' attempt='..r.tries..'/3')
  return false
+end
+-- Remove only the old tavern jobs carrying the mod's priority/weight marker.
+local function clearOldRest(bb,undertaker)
+ local fields=undertaker and {'leaderJobs'} or {'leaderJobs','squadJobs','squadJobs2'}
+ for _,field in ipairs(fields)do
+  local jobs=bb[field]
+  assert(jobs and #jobs<=64,'NATIVE_REST_JOBS_UNAVAILABLE '..field)
+  for slot=#jobs,1,-1 do
+   local job=jobs[slot]
+   local key,weight=job.key,job.weight
+   if (key==156 or (undertaker and (key==87 or key==152))) and job.priority==1
+    and type(weight)=='number' and math.abs(weight-1.085)<0.00001 then jobs:removeAt(slot) end
+  end
+ end
 end
 function M.ensurePassive(c)
  local stats=Live.call(c,'getStats')
@@ -128,7 +142,7 @@ function M.ensure(s,ms)
  -- must not later overwrite the selected work package or its home context.
  for _,mate in ipairs(ms)do
   if not r.setup[mate.key] then
-   if s.cfg.role=='patrol' then
+   if s.cfg.role=='patrol' or s.cfg.role=='cat' then
     local _,post=Posts.find(mate.char)
     if Posts.ours(post) then
      local cleared,why=Posts.clear(mate.char)
@@ -172,7 +186,7 @@ function M.ensure(s,ms)
    end
   end
  end
- if s.cfg.role~='undertaker' and (not s.cfg.pet or s.cfg.role=='cat') then
+ if s.cfg.role~='undertaker' and not s.cfg.pet then
   local nodeOK,nodeWhy=Nodes.ensure(s,s.building)
   if not nodeOK then
    if r.nodeWhy~=nodeWhy then say(s,'WAIT_NODES',nodeWhy);r.nodeWhy=nodeWhy end
@@ -188,9 +202,9 @@ function M.ensure(s,ms)
  if r.installed then r.missionDrifts=(r.missionDrifts or 0)+1 end
  local bound,why=Service.bind(s,bb)
  if not bound then return fail(s,r,'SERVICE_ASSIGN '..tostring(why)) end
- if (s.cfg.role=='patrol' or s.cfg.towerPosts) and not r.restMigrated then
-  local cleaned,err=pcall(Rest.clearPatrolJobs,bb)
-  if not cleaned then return fail(s,r,'OLD_PATROL_REST '..tostring(err)) end
+ if (s.cfg.role=='patrol' or s.cfg.towerPosts or s.cfg.role=='undertaker') and not r.restMigrated then
+  local cleaned,err=pcall(clearOldRest,bb,s.cfg.role=='undertaker')
+  if not cleaned then return fail(s,r,'OLD_REST_JOB '..tostring(err)) end
   r.restMigrated=true
  end
  if s.cfg.role=='dog' then

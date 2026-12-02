@@ -233,25 +233,31 @@ test('Joe uses the same outside allocation and post-spawn home as hired pets',fu
  assert(Transport.spawn(plan,state.building,cfg)==p)
  assert(allocated and O.handleID(owns._homeBuilding)=='building')
 end)
-test('saved Mars keeps his home and switches once to passive duty',function()
+test('saved Mars switches once to passive town patrol and releases the old bar node',function()
  fixture(origin)
  state.cfg=require('Core.Police.Services.Config').copy('11802-KenshiShop.mod')
  table.remove(ms,2)
- bb.name='KS Mars bar rounds'
+ bb.name='KS Mars bar and city patrol'
  local order=false
  local c=ms[1].char
+ local post={key=function()return 51 end,weight=1.089}
+ local receiver=c:getOrdersReciever()
+ receiver.goals={{},{post},{},{},{}}
+ receiver.getCurrentGoal=function()return {key=function()return 51 end}end
+ function receiver:removeGoal(key)assert(key==51);table.remove(self.goals[2],1)end
+ c.getOrdersReciever=function()return receiver end
  c.getStandingOrder=function(_,kind)assert(kind==13);return order end
  c.setStandingOrder=function(_,kind,value)assert(kind==13);order=value end
  function getGameWorld()
   return {gamedata={getData=function(_,id,kind)
-   assert(id=='11904-KenshiShop.mod' and kind==72)
-   return {name='KS Mars bar and city patrol'}
+   assert(id=='12000-KenshiShop.mod' and kind==72)
+   return {name='KS Mars town patrol'}
   end}}
  end
  assert(Work.isWorkingPackage(state.cfg,bb.name))
  assert(Work.ensure(state,ms) and Work.ensure(state,ms))
  assert(order==true and Work.isWorkingPackage(state.cfg,bb.name) and Service.verify(state,bb))
- assert(replacements==1 and wakes==1 and owns._homeTown==origin)
+ assert(replacements==1 and wakes==2 and #receiver.goals[2]==0 and owns._homeTown==origin)
  assert(O.handleID(owns._homeBuilding)=='building')
 end)
 test('saved Bim binds the chief before activating the new watch package',function()

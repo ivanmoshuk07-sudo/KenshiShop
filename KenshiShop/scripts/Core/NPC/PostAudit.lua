@@ -5,24 +5,24 @@ local Log=require('Diagnostics')
 local Nodes=require('Core.NPC.NativeNodes')
 local M={}
 local function task(c)
- local g=Live.call(Live.call(c,'getOrdersReciever'),'getCurrentGoal')
- return Live.call(g,'key'),O.field(g,'priority')
+ local orders=Live.call(c,'getOrdersReciever')
+ local g=Live.call(orders,'getCurrentGoal')
+ return Live.call(g,'key'),O.field(orders,'currentGoalPriority')
 end
 function M.probe(s,c,key)
  local active,priority=task(c)
  local row={active=active,priority=priority,home=O.handleID(O.field(Live.call(c,'getStateBroadcast'),'homeBuilding'))}
  if s.cfg.role=='undertaker' then
   local steps={[136]='CREMATION_ACTIVE',[137]='CORPSE_DISPOSAL_ACTIVE',[138]='CORPSE_SEARCH_ACTIVE'}
-  row.expected='136/137/138'
+  row.expected='136/137/138/36'
   local job=s.work.cremationJob
   row.post=job and job.target
-  row.result=steps[active] or (row.post and 'AWAITING_NATIVE_DISPOSAL' or 'CREMATION_JOB_PENDING')
-  local rest=s.work.rest
-  if not steps[active] and rest and rest.ready and rest.seat then
-   row.expected=rest.seatTask
-   row.post=rest.seat
-   row.result=active==rest.seatTask and 'TAVERN_SEAT_ACTIVE' or 'TAVERN_SEAT_ASSIGNED'
-  end
+  row.result=steps[active] or (row.post and (active==36 and 'NATIVE_TOWN_PATROL' or 'AWAITING_NATIVE_DISPOSAL') or 'CREMATION_JOB_PENDING')
+  return row
+ end
+ if s.cfg.role=='cat' then
+  row.expected=36
+  row.result=active==36 and 'NATIVE_TOWN_PATROL' or 'AWAITING_TOWN_PATROL'
   return row
  end
  if s.cfg.role=='patrol' then
@@ -52,12 +52,6 @@ function M.probe(s,c,key)
   local root=Live.call(O.field(goal,'subject'),'getRootObjectBase')
   row.floor=Live.call(root,'getFloor');row.layoutFloor=duty.node.floor;row.floorMatch=row.floor==row.layoutFloor
   row.geometry=duty.node.outside and 'NATIVE_DOOR_POST' or 'EXPLICIT_NATIVE_POST'
-  return row
- end
- if s.cfg.role=='cat' then
-  local day=hour and hour>=6 and hour<23
-  row.expected=day and 51 or 36
-  row.result=not day and active==36 and 'NATIVE_TOWN_PATROL' or 'WAITING_FOR_ROUND'
   return row
  end
  local method=({trader='findShopkeeperNode',guard='findGuardNodeForBuilding_indoorOnly',chief='findGuardNodeForBuilding_inOrOut'})[s.cfg.role]
