@@ -312,7 +312,7 @@ end)
 test('second offer describes day patrol and night rest at the tower',function()
  fixture();assert(Dialogue.attach(chief));hireSlot=2
  greet();action(11105);frame()
- assert(nodes[11400].texts[1]:find('патрулируют город',1,true) and nodes[11400].texts[1]:find('Ночью отдыхают в башне',1,true))
+ assert(nodes[11400].texts[1]:find('круглосуточно стоят на постах внутри башни',1,true))
  action(11401);assert(#requests==1 and requests[1].slot==2)
  hireSlot=nil;greet();action(11105);frame()
  assert(dialogue:isLocked(nodes[11401]) and nodes[11400].texts[1]=='Оба дополнительных отряда уже наняты.')

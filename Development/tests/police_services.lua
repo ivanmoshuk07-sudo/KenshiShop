@@ -17,6 +17,7 @@ local native,buildings,monitors,stopped,monitorConfigs={},{},{},{},{}
 local priorPatrols,patrolsAvailable={},true
 local catCensusAvailable=true
 local dutyReady,readyWorld=true,true
+local postsReady=true
 local monitorBuildings={}
 local function hand(key,object)
  return {toString=function()return key end,isNull=function()return key==nil end,
@@ -113,6 +114,12 @@ local function driver(cfg)
  end,resetSession=function()if pid then monitors[pid]=nil;stopped[pid]=(stopped[pid] or 0)+1 end end}
 end
 package.loaded['Core.NPC.Controller']={new=driver}
+package.loaded['Core.NPC.NativeNodes']={
+ available=function()return postsReady end,
+ target=function(_,_,_,_,outside)
+  if postsReady then return {outside=outside,floor=0} end
+ end,
+}
 for _,cfg in pairs(Config.templates)do if cfg.driver then package.loaded[cfg.driver]=driver()end end
 package.loaded['Core.NPC.RoleAI']={ensure=function(s)s.work=s.work or {};s.work.done=true;return true end,
  ensurePassive=function(c)assert(c:getGameData().stringID==Config.catCharacter);c.passive=true;return true end}
@@ -199,7 +206,7 @@ local function data()return {sdata={},addString=function(self,key,value)self.sda
 local function fixture()
  Services.resetSession();native={original=original,['bar-owner']=barOwner};original.members={member('survivor')};original.home=tower
  monitors={};stopped={};monitorBuildings={};monitorConfigs={};tower.refuseResidentSet=false
- tower:setResidentSquad(original);dutyReady=true;readyWorld=true
+ tower:setResidentSquad(original);dutyReady=true;readyWorld=true;postsReady=true
  bar:setResidentSquad(barOwner)
  clock=100;bank=100000;spawns=0;adopts=0;finishes=0;logs={};notices={}
  dogAPIReady=true;protectedDogs=0;protectedCats=0
@@ -226,8 +233,13 @@ local function exerciseDuty()
   local p=native[pid]
   local cfg=monitorConfigs[pid]
   if p and p.members and monitors[pid] and cfg and cfg.serviceHired then
+   local members={}
+   for _,m in ipairs(p.members)do
+    members[m.key]=cfg.towerPosts and {mode='FLOOR_0',node={outside=false,floor=0}}
+     or {mode=clock%1440>=360 and clock%1440<1380 and 'DAY' or 'NIGHT'}
+   end
    Services.hiredDuty({pid=pid,key=b:getHandle():toString(),now=clock,cfg=cfg,
-    work={done=true,rest={ready=true,status='NO_TAVERN'}}},p.members)
+    work={done=true},postDuty={members=members}},p.members)
   end
  end
 end
@@ -485,7 +497,7 @@ test('two extra squads cost once each, keep distinct duties and close further hi
  assert(bank==60000 and spawns==2 and adopts==2)
  assert(Store.get().patrols.hired1.base==3 and Store.get().patrols.hired2.base==6)
  assert(native.hired1.squadTemplate.stringID==Config.hired and monitorConfigs.hired1.patrolNight)
- assert(native.hired2.squadTemplate.stringID==Config.hiredGuard and monitorConfigs.hired2.restPlace=='tower')
+ assert(native.hired2.squadTemplate.stringID==Config.hiredGuard and monitorConfigs.hired2.towerPosts)
  local slot,why=Services.hireOffer(chief,player);assert(slot==nil and why=='HIRE_LIMIT')
  click('hire');assert(bank==60000 and spawns==2)
  assert(tower.residentSquad:getPlatoon()==original,'factory-created hired patrol must not replace the tower resident')
@@ -518,6 +530,7 @@ test('missing exterior spawn or funds do not charge or allocate',function()
  fixture();blockSpawn=true;click('hire');assert(bank==100000 and spawns==0)
  blockSpawn=false;bank=19999;click('hire');assert(bank==19999 and spawns==0)
  bank=100000;blockSpawn=true;click('hire');assert(bank==100000 and spawns==0)
+ blockSpawn=false;postsReady=false;click('hire');assert(bank==100000 and spawns==0)
 end)
 test('hired checkout waits for observed native duty before closing the paid order',function()
  fixture();dutyReady=false;click('hire')
@@ -543,7 +556,7 @@ test('three legacy paid squads reattach when the last hire displaced the tower r
  local save=data();emit('PlayerInterface::serialise',{},save);emit('PlayerInterface::loadFromSerialise',{},save)
  local before=adopts;recover()
  assert(tower.residentSquad:getPlatoon()==original and adopts==before+3 and bank==40000 and spawns==3)
- assert(monitorConfigs.hired2.restPlace=='tower' and monitorConfigs.hired2.template==Config.hired)
+ assert(monitorConfigs.hired2.towerPosts and monitorConfigs.hired2.template==Config.hired)
  click('hire');assert(bank==40000 and spawns==3)
  assert(Store.get().orders['3'].status=='pending')
  dutyReady=true;exerciseDuty();assert(Store.get().orders['3'].status=='complete' and bank==40000 and spawns==3)

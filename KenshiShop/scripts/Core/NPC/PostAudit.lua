@@ -29,13 +29,11 @@ function M.probe(s,c,key)
   local hour=type(s.now)=='number' and s.now/60%24
   local day=hour and hour>=6 and hour<23
   local patrolling=hour~=nil and ((s.cfg.patrolNight and not day) or (not s.cfg.patrolNight and day))
-  local tower=s.cfg.restPlace=='tower'
-  row.expected=patrolling and (key==s.work.leader and 36 or 141) or (tower and 43 or 214)
-  row.result=patrolling and 'NATIVE_PATROL_OR_FOLLOW' or (tower and 'TOWER_REST' or 'TAVERN_REST')
-  if tower and not patrolling then row.post=row.home end
+  row.expected=patrolling and (key==s.work.leader and 36 or 141) or 51
+  row.result=patrolling and 'NATIVE_PATROL_OR_FOLLOW' or (s.cfg.patrolNight and 'PATROL_DAY_POST' or 'PATROL_NIGHT_POST')
   return row
  end
- row.expected=({trader=20,guard=268,chief=38})[s.cfg.role]
+ row.expected=s.cfg.towerPosts and 51 or ({trader=20,guard=268,chief=38})[s.cfg.role]
  local held,why=Live.halted(c)
  if held then row.result='DEFER_'..tostring(why);return row end
  if ({[25]=true,[57]=true,[58]=true,[60]=true,[70]=true,[99]=true,[100]=true,[105]=true,[106]=true,[142]=true,[148]=true})[active] then

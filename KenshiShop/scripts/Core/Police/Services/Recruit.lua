@@ -191,7 +191,7 @@ function M.spawn(plan)
   -- still have created an actor and must never be refunded/retried blindly.
   plan.attempted=true
   local home=plan.building
-  if plan.cfg.role=='patrol' then home=nil end
+  if plan.cfg.role=='patrol' or plan.cfg.towerPosts then home=nil end
   local root=assert(plan.world.theFactory:createRandomCharacter(plan.faction,plan.spawn,plan.ap,plan.charTemplate,home,1),'CHARACTER_ALLOCATION_UNVERIFIED')
   local receipt={root=root,platoon=plan.platoon,pid=assert(pid(plan.platoon),'PLATOON_ID_UNAVAILABLE'),pending=true,newPlatoon=plan.newPlatoon}
   plan.receipt=receipt

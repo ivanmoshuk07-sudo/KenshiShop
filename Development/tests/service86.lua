@@ -237,15 +237,15 @@ test('saved Mars keeps his home and switches once to passive duty',function()
  fixture(origin)
  state.cfg=require('Core.Police.Services.Config').copy('11802-KenshiShop.mod')
  table.remove(ms,2)
- bb.name='KS Mars passive bar and town'
+ bb.name='KS Mars bar rounds'
  local order=false
  local c=ms[1].char
  c.getStandingOrder=function(_,kind)assert(kind==13);return order end
  c.setStandingOrder=function(_,kind,value)assert(kind==13);order=value end
  function getGameWorld()
   return {gamedata={getData=function(_,id,kind)
-   assert(id=='11803-KenshiShop.mod' and kind==72)
-   return {name='KS Mars bar rounds'}
+   assert(id=='11904-KenshiShop.mod' and kind==72)
+   return {name='KS Mars bar and city patrol'}
   end}}
  end
  assert(Work.isWorkingPackage(state.cfg,bb.name))

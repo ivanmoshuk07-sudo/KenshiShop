@@ -24,9 +24,9 @@ local function rosterKey(ms)
  local keys={};for _,m in ipairs(ms)do keys[#keys+1]=m.key end
  table.sort(keys);return table.concat(keys,'\0')
 end
-function M.candidates(shop,role,floor)
+function M.candidates(shop,role,floor,towerPosts)
  local out={}
- local kind=role=='trader' and 1 or 2
+ local kind=(role=='trader' or towerPosts) and 1 or 2
  for i,p in ipairs(Posts[shop] or {})do
   if p.kind==kind and p.floor==floor then out[#out+1]=i end
  end
@@ -43,9 +43,14 @@ local function report(s,r,status,why)
   ..' status='..status..' detail='..tostring(why))
 end
 local function observe(s,r,c)
- if not r.node or not r.observeAt or s.now<r.observeAt then return end
+ if not r.observeAt or s.now<r.observeAt then return end
  r.observeAt=nil
  local o=Live.call(c,'getOrdersReciever');local g=Live.call(o,'getCurrentGoal')
+ if s.cfg.role=='cat' and r.mode=='NIGHT' then
+  report(s,r,'TOWN_PATROL_CHECK','expected=36 active='..tostring(Live.call(g,'key')))
+  return
+ end
+ if not r.node then return end
  local ok,subject=pcall(function()return g.subject:toString()end)
  local pos=Live.call(c,'getPosition');local target=Live.call(Live.call(r.node.handle,'getRootObjectBase'),'getPosition')
  local distance=pos and target and Transform.error(pos,target)
@@ -61,11 +66,13 @@ end
 function M.tick(s,ms)
  if not s.work or not s.work.done or not s.building or type(s.now)~='number' then return end
  local role=s.cfg.role
- if role=='patrol' then return end
+ if role=='patrol' and s.cfg.shop~='police' then return end
  local day=M.day(s.now)
- local rotate=role=='guard' or (role=='cat' and day)
+ local towerPosts=s.cfg.towerPosts
+ local rotate=(role=='guard' and not towerPosts) or (role=='cat' and day)
+ local patrolActive=role=='patrol' and ((s.cfg.patrolNight and not day) or (not s.cfg.patrolNight and day))
  if role=='trader' and (s.cfg.shop=='bar' or s.cfg.shop=='robotics') then return end
- local state=s.postDuty or {members={},floorByMember={}};s.postDuty=state
+ local state=s.postDuty or {members={},floorByMember={},patrolSlots={}};s.postDuty=state
  local roster=rosterKey(ms)
  local rollback=state.lastNow and s.now<state.lastNow
  local awake=not state.nextWake or s.now>=state.nextWake or state.roster~=roster or rollback
@@ -98,7 +105,7 @@ function M.tick(s,ms)
  local present={};for _,m in ipairs(ms)do present[m.key]=true end
  for key in pairs(state.members)do
   if not present[key]then
-   state.members[key]=nil;state.floorByMember[key]=nil
+   state.members[key]=nil;state.floorByMember[key]=nil;state.patrolSlots[key]=nil
   end
  end
  Nodes.prune(s,ms)
@@ -120,13 +127,17 @@ function M.tick(s,ms)
  table.sort(ordered,function(a,b)return a.key<b.key end)
  for rank,m in ipairs(ordered)do
   local r=state.members[m.key] or {member=m.key,index=0,tries=0};state.members[m.key]=r
-  if tracePosts then observe(s,r,m.char) else r.observeAt=nil end
+  if role=='patrol' and state.patrolSlots[m.key]==nil then
+   local used={};for _,slot in pairs(state.patrolSlots)do used[slot]=true end
+   for slot=1,3 do if not used[slot] then state.patrolSlots[m.key]=slot;break end end
+  end
+  if tracePosts or role=='cat' then observe(s,r,m.char) else r.observeAt=nil end
   if role=='guard' and state.floorByMember[m.key]==nil then
    -- Native names persist in the save, so a surviving second-floor guard
    -- keeps that role after reloading even when the first guard has died.
    local name=Live.call(m.char,'getName') or ''
    local saved=tonumber(name:match('^KS: Охрана %((%d+) этаж%)$'))
-   state.floorByMember[m.key]=(saved==1 or saved==2) and saved-1 or (rank-1)%2
+   state.floorByMember[m.key]=towerPosts and 0 or ((saved==1 or saved==2) and saved-1 or (rank-1)%2)
   end
   local floor=role=='guard' and state.floorByMember[m.key] or 0
   local mode=role=='guard' and ('FLOOR_'..floor) or (day and 'DAY' or 'NIGHT')
@@ -137,23 +148,28 @@ function M.tick(s,ms)
   if due and r.tries<3 then
    local safe,why=Jobs.safe(m.char)
    if not safe then report(s,r,'DEFER',why)
-   elseif (role=='trader' and day) or (role=='cat' and not day) then
+   elseif (role=='trader' and day) or (role=='cat' and not day) or patrolActive then
     local ok,err=Jobs.clear(m.char)
     if ok then
      if r.node then Nodes.claim(s,nil,false,m)end
      r.node=nil;r.mode=mode;r.tries=0
      if role=='cat' then
       r.nextAt=nil
-      report(s,r,'NATIVE_TOWN_PATROL','task=36')
+      r.observeAt=s.now+2
+      report(s,r,'NATIVE_TOWN_PATROL','expected=36')
+     elseif role=='patrol' then
+      report(s,r,s.cfg.patrolNight and 'NATIVE_PATROL_NIGHT' or 'NATIVE_PATROL_DAY',
+       'leader=36 followers=141 hours='..(s.cfg.patrolNight and '23_06' or '06_23'))
      else report(s,r,'NATIVE_SHOPKEEPER','task=20')end
     else report(s,r,'DEFER',err)end
    elseif role=='cat' and Live.call(m.char,'canGoIndoors',s.building)==false then
     r.tries=r.tries+1
     report(s,r,'WAIT_NODE','NATIVE_INDOOR_ACCESS_DENIED')
    else
-    local list=M.candidates(s.cfg.shop,role,floor)
+    local list=M.candidates(s.cfg.shop,role,floor,towerPosts)
     local nextIndex=r.index%math.max(1,#list)+1
     local outside=role=='chief' and day
+    if role=='patrol' then outside=(s.cfg.streetSlotBase or 0)+(state.patrolSlots[m.key] or 0) end
     local index
     for offset=0,#list-1 do
      local candidate=(nextIndex+offset-1)%#list+1
@@ -175,9 +191,9 @@ function M.tick(s,ms)
       if ok then
        local newMode=r.mode~=mode
        r.mode=mode;r.index=nextIndex;r.nextAt=s.now+30;r.tries=0;r.node=node
-       r.observeAt=tracePosts and s.now+2 or nil
+       r.observeAt=(tracePosts or (role=='cat' and newMode)) and s.now+2 or nil
        Nodes.claim(s,index,outside,m)
-       if role=='guard' and not r.labelled then
+       if role=='guard' and not towerPosts and not r.labelled then
         local name='KS: Охрана ('..(floor+1)..' этаж)'
         local fn;pcall(function()fn=m.char.setName end)
         if type(fn)=='function' then
@@ -209,7 +225,7 @@ function M.tick(s,ms)
   local due=r.mode~=mode or (rotate and s.now>=(r.nextAt or 0))
   if due and r.tries<3 then wake=s.now end
   if rotate and r.mode==mode and r.nextAt and r.nextAt>s.now then wake=math.min(wake,r.nextAt)end
-  if tracePosts and r.observeAt then wake=math.min(wake,r.observeAt)end
+  if r.observeAt then wake=math.min(wake,r.observeAt)end
  end
  state.nextWake=wake
 end

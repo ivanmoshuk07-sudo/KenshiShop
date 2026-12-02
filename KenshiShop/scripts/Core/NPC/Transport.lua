@@ -97,7 +97,7 @@ function M.preflight(building,config)
 end
 function M.spawn(p,building,config,beforeHome)
  MemberIndex.reset()
- local outsideOnly=config.pet or config.role=='undertaker' or (config.shop=='police' and config.role=='patrol')
+ local outsideOnly=config.pet or config.role=='undertaker' or config.towerPosts or (config.shop=='police' and config.role=='patrol')
  local home=building
  if outsideOnly then home=nil end
  local target=building:getHandle()

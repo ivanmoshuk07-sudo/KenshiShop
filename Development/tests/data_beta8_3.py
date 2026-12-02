@@ -18,6 +18,7 @@ import build_beta8_11 as passive_mars
 import build_beta8_12 as bim
 import build_beta8_13 as rounds
 import build_beta8_14 as patrols
+import build_beta8_15 as rollback
 
 
 def main():
@@ -32,43 +33,35 @@ def main():
     with tempfile.NamedTemporaryFile() as source:
         source.write(previous)
         source.flush()
-        assert km.serializar(patrols.update(rounds.update(bim.update(km.ler(source.name))))) == (ROOT / path).read_bytes()
+        beta814 = patrols.update(rounds.update(bim.update(km.ler(source.name))))
+        assert km.serializar(rollback.update(beta814)) == (ROOT / path).read_bytes()
         updated = km.ler(source.name)
 
     current_mod = km.ler(ROOT / path)
     current = {r['strid']: r for r in current_mod['records']}
-    source = dict(current[sid(10004)]['extra'])
-    assert dict(current[sid(11903)]['long']) == {
-        b'classification': 1, b'ending': 0, b'enum': 43, b'targeting': 0,
+    assert sid(11903) not in current
+    patrol_baseline = subprocess.check_output(['git', 'show', f'v1.0-beta.8.5:{path}'], cwd=ROOT)
+    with tempfile.NamedTemporaryFile() as source:
+        source.write(patrol_baseline)
+        source.flush()
+        previous_patrols = {r['strid']: r for r in km.ler(source.name)['records']}
+    for alias, original_id in ((11900, 10004), (11901, 11001), (11902, 10002)):
+        assert current[sid(original_id)] == previous_patrols[sid(original_id)]
+        for field in ('extra', 'bool', 'long'):
+            assert current[sid(alias)][field] == current[sid(original_id)][field]
+    assert current[sid(rollback.MARS_PACKAGE)]['name'] == rollback.MARS_LABEL
+    assert dict(current[sid(rollback.MARS_PACKAGE)]['extra']) == {
+        b'Leader AI Goals': [(sid(10014), 23, 6, 30)],
     }
-    for number, signal, day_rest, rest_task in (
-        (11900, 17, False, b'14500-gamedata.base'),
-        (11901, 17, True, b'14500-gamedata.base'),
-        (11902, 0, False, sid(11903)),
-    ):
-        package = current[sid(number)]
-        assert package['typecode'] == 72
-        assert dict(package['long'])[b'signal func'] == signal
-        assert dict(package['long'])[b'unloaded func'] == 5
-        groups = dict(package['extra'])
-        assert groups.keys() == source.keys()
-        for group, goals in groups.items():
-            leader = group == b'Leader AI Goals'
-            duty_task = sid(10014 if leader else 10015)
-            day = (rest_task, 6, 23, 100) if day_rest else (duty_task, 6, 23, 30 if leader else 100)
-            night = (duty_task, 23, 6, 30 if leader else 100) if day_rest else (rest_task, 23, 6, 100)
-            emergency = [goal for goal in source[group] if goal[0] != duty_task]
-            assert len(goals) == len(emergency) + 2 and day in goals and night in goals
-            assert [goal for goal in goals if goal not in (day, night)] == emergency
     previous = subprocess.check_output(['git', 'show', f'v1.0-beta.8.13:{path}'], cwd=ROOT)
     with tempfile.NamedTemporaryFile() as source:
         source.write(previous)
         source.flush()
         previous_mod = km.ler(source.name)
-    assert current_mod['records'][:len(previous_mod['records'])] == previous_mod['records']
-    assert {r['strid'] for r in current_mod['records'][len(previous_mod['records']):]} == {
-        sid(number) for number in (11900, 11901, 11902, 11903)
-    }
+    changed = {sid(number) for number in (11900, 11901, 11902, 11903, rollback.MARS_PACKAGE)}
+    assert [r for r in current_mod['records'] if r['strid'] not in changed] == [
+        r for r in previous_mod['records'] if r['strid'] not in changed
+    ]
     assert current[sid(mars.DUTY)]['name'] == rounds.DUTY_NAME
     assert dict(current[sid(mars.DUTY)]['extra'])[b'Leader AI Goals'] == [
         (sid(10014), 0, 6, 0), (sid(10014), 23, 24, 0),
@@ -223,7 +216,7 @@ def main():
     for name in ('KenshiShop/scripts/Core/NPC/NativeCare.lua', 'KenshiShop_LegendaryCompat/KenshiShop_LegendaryCompat.mod'):
         prior = subprocess.check_output(['git', 'show', f'v1.0-beta.8.2:{name}'], cwd=ROOT)
         assert (ROOT / name).read_bytes() == prior, name
-    print('PASS Mars and Bim records, all three native patrol schedules and unchanged earlier FCS records.')
+    print('PASS original patrol and tower guard packages, Mars overnight goal and unchanged earlier FCS records.')
 
 
 if __name__ == '__main__':

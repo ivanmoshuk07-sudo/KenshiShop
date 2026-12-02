@@ -20,7 +20,7 @@ local definitions={
  {'310','police','chief',1,'Core.Police.NPC.Chief'},
  {'311','police','patrol',3,'Core.Police.NPC.Patrol'},
  {'11000','police','patrol',3},
- {'11500','police','patrol',3},
+ {'11500','police','guard',3},
  {'11601','crematorium','undertaker',1,'Core.Crematorium.NPC'},
  {'11702','police','dog',1},
  {'11802','bar','cat',1},
@@ -30,7 +30,7 @@ for _,v in ipairs(definitions)do
  M.templates[v[1]..'-KenshiShop.mod']={template=v[1]..'-KenshiShop.mod',shop=v[2],role=v[3],count=v[4],driver=v[5],faction=M.faction,
   patrolNight=v[1]=='11000',serviceHired=v[1]=='11000' or v[1]=='11500' or M.pets[v[3]]~=nil,
   pet=M.pets[v[3]]~=nil,
-  restPlace=v[3]=='patrol' and (v[1]=='11500' and 'tower' or 'tavern') or nil}
+  towerPosts=v[1]=='11500'}
 end
 function M.copy(template)
  local row=M.templates[template];if not row then return nil end
@@ -38,10 +38,12 @@ function M.copy(template)
 end
 function M.forHire(number,template)
  local cfg=M.copy(template or (number==2 and M.hiredGuard or M.hired))
- if not cfg or not cfg.serviceHired or cfg.role~='patrol' then return nil end
+ if not cfg or not cfg.serviceHired or cfg.pet then return nil end
  -- Hire number, rather than template, distinguishes older paid squads.
- cfg.patrolNight=number~=2
- cfg.restPlace=number==2 and 'tower' or 'tavern'
+ cfg.towerPosts=number==2
+ cfg.role=cfg.towerPosts and 'guard' or 'patrol'
+ cfg.patrolNight=not cfg.towerPosts
+ if not cfg.towerPosts then cfg.streetSlotBase=number*3 end
  return cfg
 end
 return M

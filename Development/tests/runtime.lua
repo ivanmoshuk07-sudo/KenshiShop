@@ -89,33 +89,17 @@ end
 test('roles choose 24h/day/guard/chief/patrol packages',function()
  for _,x in ipairs({{'bar','trader','10000'},{'robotics','trader','10000'},{'engineering','trader','10001'},
   {'weapons','trader','10001'},{'armour','trader','10001'},{'bar','guard','10002'},
-  {'police','chief','10003'},{'police','patrol','11900'}})do
+  {'police','chief','10003'},{'police','patrol','10004'},{'bar','cat','11904'}})do
   local id=Work.package({shop=x[1],role=x[2]});assert(id==x[3]..'-KenshiShop.mod')
  end
 end)
-test('the second paid squad migrates a saved guard package into day patrol',function()
- local s=state()
- local config=require('Core.Police.Services.Config')
- local originalLookup=gm.getData
- gm.getData=function(_,id,kind)
-  assert(id=='11902-KenshiShop.mod' and kind==72)
-  return {name='KS Day patrol and tower rest'}
- end
- s.cfg=config.forHire(2,config.hired)
- s.cfg.count=2
- label='KSB2 Indoor guards'
- assert(Work.isWorkingPackage(s.cfg,label))
- assert(Work.ensure(s,{a,b}) and label=='KS Day patrol and tower rest')
- assert(currentPackage.missionTown:toString()=='town' and replaceCount==1)
- gm.getData=originalLookup
-end)
-test('only old marked patrol rest is removed during package handoff',function()
+test('saved patrols and tower guards return to the original packages and release only marked rest jobs',function()
  local Config=require('Core.Police.Services.Config')
  local originalLookup=gm.getData
  for _,entry in ipairs({
-  {Config.copy('311-KenshiShop.mod'),'KSB2 Town patrol','11900-KenshiShop.mod','KS Day patrol and tavern rest'},
-  {Config.forHire(1),'KSB3 Hired night patrol','11901-KenshiShop.mod','KS Night patrol and tavern rest'},
-  {Config.forHire(2,Config.hired),'KSB2 Town patrol','11902-KenshiShop.mod','KS Day patrol and tower rest'},
+  {Config.copy('311-KenshiShop.mod'),'KS Day patrol and tavern rest','10004-KenshiShop.mod','KSB2 Town patrol'},
+  {Config.forHire(1),'KS Night patrol and tavern rest','11001-KenshiShop.mod','KSB3 Hired night patrol'},
+  {Config.forHire(2,Config.hired),'KS Day patrol and tower rest','10002-KenshiShop.mod','KSB2 Indoor guards'},
  })do
   local s=state();s.cfg=entry[1];label=entry[2];s.cfg.count=2
   gm.getData=function(_,id,kind)
@@ -209,7 +193,7 @@ end)
 test('all saved shop, chief and patrol roles adopt current packages exactly once after care ends',function()
  local originalSize=ap.getSquadSize;local originalLookup=gm.getData
  local ids={['10000-KenshiShop.mod']='KSB2 Trader 24h',['10001-KenshiShop.mod']='KSB2 Trader 06-23',
-  ['10002-KenshiShop.mod']='KSB2 Indoor guards',['10003-KenshiShop.mod']='KSB2 Police chief',['11900-KenshiShop.mod']='KS Day patrol and tavern rest'}
+  ['10002-KenshiShop.mod']='KSB2 Indoor guards',['10003-KenshiShop.mod']='KSB2 Police chief',['10004-KenshiShop.mod']='KSB2 Town patrol'}
  gm.getData=function(_,id)assert(ids[id]);return {name=ids[id]}end
  for _,cfg in ipairs({{'bar','trader',1,'Trader 24h'},{'robotics','trader',1,'Trader 24h'},
   {'weapons','trader',1,'Trader 06-23'},{'armour','trader',1,'Trader 06-23'},{'engineering','trader',1,'Trader 06-23'},

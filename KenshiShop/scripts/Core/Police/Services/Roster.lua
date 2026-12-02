@@ -221,6 +221,7 @@ function M.config(p)
   local saved=pid and Store.get().patrols[pid]
   if not cfg.pet and saved and type(saved.number)=='number' then cfg=Config.forHire(saved.number,template) end
   cfg.existingID=pid
+  if cfg.role=='patrol' and saved and type(saved.base)=='number' then cfg.streetSlotBase=saved.base end
  end
  return cfg
 end
@@ -252,7 +253,7 @@ function M.observe(s,ms)
   if member and not seen[member] then
    seen[member]=true;ordered[#ordered+1]={key=member,char=m.char}
    local old=roster[member]
-   local slot=cfg.role=='guard' and guardSlot(call(m.char,'getName')) or nil
+   local slot=cfg.role=='guard' and not cfg.towerPosts and guardSlot(call(m.char,'getName')) or nil
    slot=slot or (type(old)=='table' and old.slot)
    if type(slot)=='number' then used[slot]=true end
   end
@@ -263,14 +264,14 @@ function M.observe(s,ms)
   local row=roster[m.key]
   if type(row)~='table' then row={id=m.key,dead=false};roster[m.key]=row end
   local name=text(call(m.char,'getName'))
-  local slot=cfg.role=='guard' and guardSlot(name) or nil
+  local slot=cfg.role=='guard' and not cfg.towerPosts and guardSlot(name) or nil
   slot=slot or row.slot
   if type(slot)~='number' then slot=1;while used[slot]do slot=slot+1 end;used[slot]=true end
   row.id=m.key;row.pid=pid;row.building=key;row.town=town;row.squadTemplate=cfg.template;row.slot=slot
   row.charTemplate=dataID(call(m.char,'getGameData')) or row.charTemplate
   row.race=dataID(field(call(m.char,'getRace'),'data')) or row.race
   row.name=name or row.name
-  if cfg.role=='guard' then row.floor=slot-1 end
+  if cfg.role=='guard' then row.floor=cfg.towerPosts and 0 or slot-1 end
   if lead then row.leader=lead==m.key end
   -- Observation never revives an already confirmed death or clears receipts.
   if call(m.char,'isDead')==true then row.dead=true end
@@ -301,8 +302,8 @@ function M.death(c)
  row.charTemplate=dataID(call(c,'getGameData')) or row.charTemplate
  row.race=dataID(field(call(c,'getRace'),'data')) or row.race
  row.name=text(call(c,'getName')) or row.name
- local cfg=Config.copy(row.squadTemplate)
- local slot=cfg and cfg.role=='guard' and guardSlot(row.name)
+ local cfg=M.config(p) or Config.copy(row.squadTemplate)
+ local slot=cfg and cfg.role=='guard' and not cfg.towerPosts and guardSlot(row.name)
  if slot then row.slot=slot;row.floor=slot-1 end
  row.dead=true
  return true,row

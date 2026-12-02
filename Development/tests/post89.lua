@@ -383,4 +383,120 @@ test('an invalid resolved actor is never dereferenced for claim health',function
  Nodes.prune(s,{})
  assert(Nodes.available(s,index,false,'replacement') and read==0)
 end)
+test('three patrol members get distinct outdoor night posts at the actual tower entrance',function()
+ fixture('patrol','police',3);active=36;s.now=1380;Duty.tick(s,ms)
+ assert(calls.jobs==3 and calls.rethinks==3)
+ local positions={};local handles={}
+ for i,m in ipairs(ms)do
+  local r=s.postDuty.members[m.key];assert(r.mode=='NIGHT' and r.node.outside and r.node.floor==0)
+  assert(r.node.root.isInsideBuilding:isNull())
+  local p=r.node.base:getPosition();local key=string.format('%.3f:%.3f',p.x,p.z)
+  assert(not positions[key] and not handles[r.node.handle:toString()]);positions[key]=true;handles[r.node.handle:toString()]=true
+  assert(math.abs(p.z-210)<0.0001 and math.abs(p.x-101)<=5.001)
+ end
+ for i=1,100 do s.now=1380+i;Duty.tick(s,ms)end
+ assert(calls.jobs==3 and calls.rethinks==3)
+end)
+test('06:00 removes each night job once; native patrol/follow is left to the package',function()
+ fixture('patrol','police',3);active=141;s.now=1380;Duty.tick(s,ms)
+ active=51;s.now=1800;Duty.tick(s,ms)
+ assert(calls.jobs==3 and calls.rethinks==6)
+ for _,m in ipairs(ms)do assert(not select(2,Jobs.find(m.char)) and s.postDuty.members[m.key].mode=='DAY')end
+ for i=1,100 do s.now=1800+i;Duty.tick(s,ms)end
+ assert(calls.rethinks==6)
+end)
+test('carrying and bed continuation defer only that patrol member, then complete one night handoff',function()
+ fixture('patrol','police',3);active=36;s.now=1380
+ local carrier=ms[1].char;local carry=true
+ carrier.getCarryingObject=function()return hand(carry and 'patient' or nil)end
+ Duty.tick(s,ms);assert(calls.jobs==2)
+ carry=false;active=106;Duty.tick(s,ms);assert(calls.jobs==2)
+ active=36;Duty.tick(s,ms);assert(calls.jobs==3)
+end)
+test('hired patrol stands by the tower during the day and patrols natively at night',function()
+ fixture('patrol','police',3);s.cfg.patrolNight=true;s.cfg.streetSlotBase=3;active=36
+ Duty.tick(s,ms);assert(calls.jobs==3 and calls.rethinks==3)
+ for _,m in ipairs(ms)do
+  local r=s.postDuty.members[m.key];assert(r.mode=='DAY' and r.node.outside and r.node.floor==0)
+  assert(math.abs(r.node.base:getPosition().z-217.5)<0.0001)
+ end
+ for i=1,50 do s.now=720+i;Duty.tick(s,ms)end;assert(calls.jobs==3 and calls.rethinks==3)
+ active=51;s.now=1380;Duty.tick(s,ms)
+ for _,m in ipairs(ms)do assert(not select(2,Jobs.find(m.char)))end
+ assert(calls.jobs==3 and calls.rethinks==6)
+ for i=1,50 do s.now=1380+i;Duty.tick(s,ms)end;assert(calls.jobs==3 and calls.rethinks==6)
+ s.now=1800;active=141;Duty.tick(s,ms);assert(calls.jobs==6 and calls.rethinks==9)
+end)
+test('three tower guards receive distinct interior native posts through every shift',function()
+ fixture('guard','police',3)
+ s.cfg.serviceHired=true;s.cfg.towerPosts=true
+ Duty.tick(s,ms)
+ local posts={}
+ for _,m in ipairs(ms)do
+  local duty=s.postDuty.members[m.key]
+  local node=assert(duty.node)
+  assert(duty.mode=='FLOOR_0' and node.floor==0 and node.outside==false)
+  assert(node.root.isInsideBuilding:toString()==s.key)
+  local id=node.handle:toString();assert(not posts[id]);posts[id]=true
+  local _,goal=Jobs.find(m.char)
+  assert(goal and goal.subject:toString()==id and goal.priority==1 and goal.startTime==0 and goal.endTime==24)
+ end
+ local before=calls.rethinks
+ for _,time in ipairs({12*60+30,23*60,24*60,30*60})do
+  s.now=time;Duty.tick(s,ms)
+  for _,m in ipairs(ms)do assert(posts[s.postDuty.members[m.key].node.handle:toString()])end
+ end
+ assert(calls.jobs==3 and calls.rethinks==before)
+end)
+test('separately indexed outdoor patrol posts never claim ordinary slots',function()
+ fixture('patrol','police',6);s.cfg.count=3;s.cfg.patrolNight=true;s.cfg.streetSlotBase=3
+ local first={ms[1],ms[2],ms[3]};local second={ms[4],ms[5],ms[6]}
+ Duty.tick(s,first)
+ local other={key=s.key,building=b,cfg={role='patrol',shop='police',count=3,patrolNight=true,streetSlotBase=6},work={done=true},now=s.now}
+ Duty.tick(other,second);assert(calls.jobs==6)
+ local locations={}
+ for _,group in ipairs({{s,first},{other,second}})do
+  for _,m in ipairs(group[2])do
+   local p=group[1].postDuty.members[m.key].node.base:getPosition()
+   local k=string.format('%.3f:%.3f',p.x,p.z);assert(not locations[k]);locations[k]=true
+  end
+ end
+ for slot=1,3 do assert(Nodes.available(s,1,slot,'original'))end
+end)
+test('a replacement patrol member reuses its predecessor slot while survivors keep theirs',function()
+ fixture('patrol','police',4);s.cfg.count=3;s.cfg.patrolNight=true;s.cfg.streetSlotBase=3
+ local old={ms[1],ms[2],ms[3]};Duty.tick(s,old)
+ local oldSlot=s.postDuty.patrolSlots[ms[1].key];local survivorSlot=s.postDuty.patrolSlots[ms[2].key]
+ s.now=730;Duty.tick(s,{ms[2],ms[3],ms[4]})
+ assert(s.postDuty.patrolSlots[ms[1].key]==nil and s.postDuty.patrolSlots[ms[4].key]==oldSlot)
+ assert(s.postDuty.patrolSlots[ms[2].key]==survivorSlot and calls.jobs==4)
+end)
+test('native patrol shift waits for its deadline without polling each member',function()
+ fixture('patrol','police',3);Duty.tick(s,ms)
+ local physical,roots=calls.physical,calls.root
+ for _,m in ipairs(ms)do m.char.getOrdersReciever=function()error('settled patrol was polled')end end
+ for minute=721,739 do s.now=minute;Duty.tick(s,ms)end
+ assert(calls.physical==physical+1 and calls.root==roots+1 and calls.rethinks==0)
+end)
+test('extinct hired patrol claims follow the saved street row across new native platoon IDs',function()
+ fixture('patrol','police',7);s.cfg.count=3;s.cfg.patrolNight=true;s.cfg.serviceHired=true
+ s.cfg.streetSlotBase=3;s.cfg.existingID='old-pid'
+ Duty.tick(s,{ms[1],ms[2],ms[3]})
+ local other={key=s.key,building=b,cfg={role='patrol',shop='police',count=3,patrolNight=true,
+  serviceHired=true,streetSlotBase=6,existingID='other-pid'},work={done=true},now=s.now}
+ Duty.tick(other,{ms[4],ms[5],ms[6]})
+ local stale=0
+ for i=1,3 do
+  current[ms[i].key]=nil
+  ms[i].char.isDead=function()stale=stale+1;error('DELETED_CHARACTER_POINTER')end
+ end
+ local replacement={key=s.key,building=b,cfg={role='patrol',shop='police',count=3,patrolNight=true,
+  serviceHired=true,streetSlotBase=3,existingID='new-pid'},work={done=true},now=s.now+1}
+ Duty.tick(replacement,{ms[7]})
+ assert(calls.jobs==7 and stale==0)
+ local index=Duty.candidates('police','patrol',0)[1]
+ assert(Nodes.available(replacement,index,4,ms[7].key))
+ for slot=5,6 do assert(Nodes.available(replacement,index,slot,'other'))end
+ for slot=7,9 do assert(not Nodes.available(replacement,index,slot,'other'))end
+end)
 print('Native post/shift API tests passed: '..count..'; game AI execution is not simulated')
