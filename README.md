@@ -1,6 +1,6 @@
 # KenshiShop — 1.0 beta.8.17
 
-**[Скачать полный мод beta.8.17](https://github.com/ivanmoshuk07-sudo/KenshiShop/releases/download/v1.0-beta.8.17/KenshiShop_1.0-beta.8.17_FULL.zip)** · [Инструкция и изменения](README_BETA8_RU.md) · [Полная beta.8.16](https://github.com/ivanmoshuk07-sudo/KenshiShop/releases/download/v1.0-beta.8.16/KenshiShop_1.0-beta.8.16_FULL.zip)
+**[Скачать полный мод beta.8.17](https://github.com/ivanmoshuk07-sudo/KenshiShop/releases/download/v1.0-beta.8.17/KenshiShop_1.0-beta.8.17_FULL.zip)** · [Инструкция и изменения](README_BETA8_RU.md)
 
 Бармен может завести кота Марса за 100 кат. Марс обходит город днём и ночью. Включён ванильный режим «Пассивный». Его модель и отдельная раса входят в KenshiShop.
 
