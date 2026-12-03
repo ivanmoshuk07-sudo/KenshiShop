@@ -180,6 +180,16 @@ function M.run(parent,ownerFaction,ownerID,ownerPlatoon)
  if #samples>0 then details=details..' examples='..table.concat(samples,';') end
  return failed==0 and unmatched==0,details
 end
+-- Keep a match only when both the slot and the object have a unique nearest
+-- counterpart. A missing slot must not claim the object in a neighboring slot.
+local function noteNearest(matches,key,index,distance)
+ local best=matches[key]
+ if not best or distance<best.distance then
+  matches[key]={index=index,distance=distance}
+ elseif distance==best.distance then
+  best.index=nil
+ end
+end
 -- Read-only bar-only load inspection. All data from native game owner lists;
 -- never reassigns or creates furniture and cannot affect other shop interiors.
 function M.auditBar(parent)
@@ -191,6 +201,7 @@ function M.auditBar(parent)
  local npc=w and w.factionMgr and call(w.factionMgr,'getFactionByStringID','400-KenshiShop.mod')
  if not player or not npc or not w.gamedata then return false,'FACTION_OR_DATA_NOT_READY' end
  local parentKey=key(parent)
+ if not parentKey then return false,'PARENT_HANDLE_UNAVAILABLE' end
  local candidates,seen={},{}
  local ok,err=collect(player,candidates,seen)
  if not ok then return false,'PLAYER_'..err end
@@ -225,48 +236,54 @@ function M.auditBar(parent)
  local policy=require('Core.Bar.Building.OwnerPolicy')
  local ownerPlan,planErr=policy.plan(layout,w.gamedata)
  if not ownerPlan then return false,'OWNER_PLAN '..tostring(planErr) end
- local matches={}
+ local nearestObject,nearestSlot={},{}
  local modelMatches,positionMatches,eligibleMatches=0,0,0
  -- Candidate pool comes from two independent sources: faction lists and
  -- mounted children. Never assign a foreign object solely by a loose radius.
  for wi,want in ipairs(expected)do
-  local nearest,dist
   for ci,c in ipairs(available)do
-   if not matches[ci] and c.id==want.id then
+   if c.id==want.id then
     modelMatches=modelMatches+1
     local dx,dy,dz=c.pos.x-want.pos.x,c.pos.y-want.pos.y,c.pos.z-want.pos.z
     local d=math.sqrt(dx*dx+dy*dy+dz*dz)
     if d<=MATCH_RADIUS then
      positionMatches=positionMatches+1
-     local parentVerified=c.linked==parentKey or c.mounted
+     local parentVerified=c.linked==parentKey or (c.linked==nil and c.mounted)
      -- When the native furniture-parent link is not exposed in Lua, only
      -- permit an exact-position fallback, never a general proximity scan.
      local exactUnlinked=c.linked==nil and d<=0.10
      if parentVerified or exactUnlinked then
       eligibleMatches=eligibleMatches+1
-      if not dist or d<dist then nearest=ci;dist=d end
+      noteNearest(nearestObject,wi,ci,d)
+      noteNearest(nearestSlot,ci,wi,d)
      end
     end
    end
   end
-  if nearest then matches[nearest]=wi end
  end
  local passed,wrong,unmatched,unknown,playerItems,npcItems=0,0,0,0,0,0
  local samples={}
+ local missingItems={}
  local byWanted={}
- for ci,wi in pairs(matches)do byWanted[wi]=available[ci].b end
  -- Use player faction data directly; factionID() expects a Building, not Faction.
  local playerD=call(player,'getData')
  local playerStr=playerD and tostring(playerD.stringID) or nil
  for wi,want in ipairs(expected)do
   local intended=assert(ownerPlan.owners[wi])
   local record=call(w.gamedata,'getData',want.id,0)
-  local _,source=policy.classify(layout.objects[wi],record)
+  local _,source,name=policy.classify(layout.objects[wi],record)
   if source=='UNCLASSIFIED_DEFAULT_NPC' then unknown=unknown+1 end
   if intended=='PLAYER' then playerItems=playerItems+1 else npcItems=npcItems+1 end
-  local b=byWanted[wi]
+  local nearest=nearestObject[wi]
+  local ci=nearest and nearest.index
+  local b
+  if ci and nearestSlot[ci].index==wi then
+   b=available[ci].b
+   byWanted[wi]=b
+  end
   if not b then
    unmatched=unmatched+1
+   missingItems[#missingItems+1]=wi..':'..want.id..' ('..tostring(name)..')'
    if #samples<6 then samples[#samples+1]='unmatched:'..wi end
   else
    local expectedID=intended=='PLAYER' and playerStr or '400-KenshiShop.mod'
@@ -291,8 +308,8 @@ function M.auditBar(parent)
   ..' npc_items='..npcItems..' shared='..ownerPlan.sharedTotal
   ..' shared_player='..ownerPlan.sharedPlayer..' shared_npc='..ownerPlan.sharedNPC..' unclassified='..unknown
  if #samples>0 then msg=msg..' samples='..table.concat(samples,',') end
- -- Expose native objects only to the bar-specific, fail-closed restoration module.
- -- No setter runs here; a repair MUST require a complete unambiguous 101-item match.
+ if unmatched>0 then msg=msg..' unmatched_items='..table.concat(missingItems,', ') end
+ -- Keep original layout indices, including holes, for the player's seating split.
  return wrong==0 and unmatched==0,msg,byWanted,ownerPlan
 end
 -- Alpha.38: same exact-model/position/parent audit for all NON-BAR shops.
