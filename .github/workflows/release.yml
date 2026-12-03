@@ -42,6 +42,7 @@ jobs:
           lua Development/tests/police_services.lua KenshiShop/scripts
           lua Development/tests/police_evacuees.lua KenshiShop/scripts
           lua Development/tests/police_property.lua KenshiShop/scripts
+          lua Development/tests/bar_furniture.lua KenshiShop/scripts
           lua Development/tests/crematorium.lua KenshiShop/scripts
       - name: Validate crematorium and preserved gameplay records
         run: python Development/tests/data_beta8_3.py
