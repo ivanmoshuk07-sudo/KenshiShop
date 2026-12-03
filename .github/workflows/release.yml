@@ -30,6 +30,7 @@ jobs:
           lua Development/tests/native87.lua KenshiShop/scripts
           lua Development/tests/native88.lua KenshiShop/scripts
           lua Development/tests/post89.lua KenshiShop/scripts
+          lua Development/tests/patrol_rest.lua KenshiShop/scripts
           lua Development/tests/care90.lua KenshiShop/scripts
           lua Development/tests/relations_rescue.lua KenshiShop/scripts
           lua Development/tests/limbs91.lua KenshiShop/scripts

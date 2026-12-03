@@ -452,15 +452,18 @@ function M.hiredDuty(s,ms)
   end
   return
  end
- if not s.postDuty then return end
  if not order or order.status~='pending' then return end
  local mode=s.cfg.towerPosts and 'FLOOR_0' or (Posts.day(s.now) and 'DAY' or 'NIGHT')
+ if s.cfg.towerPosts then
+  if not s.postDuty then return end
+ elseif not s.patrolRest or s.patrolRest.onDuty~=(mode=='NIGHT') then return end
  local count=0
  for _,m in ipairs(ms)do
   if Live.call(m.char,'isDead')~=true then
-   local member=s.postDuty.members[m.key]
-   if not member or member.mode~=mode then return end
-   if s.cfg.towerPosts and (not member.node or member.node.outside~=false or member.node.floor~=0) then return end
+   if s.cfg.towerPosts then
+    local member=s.postDuty.members[m.key]
+    if not member or member.mode~=mode or not member.node or member.node.outside~=false or member.node.floor~=0 then return end
+   end
    count=count+1
   end
  end
@@ -468,7 +471,7 @@ function M.hiredDuty(s,ms)
  order.status='complete'
  report('HIRED_DUTY_READY','order='..order.id..' pid='..s.pid..' members='..count..' shift='..mode)
  if s.cfg.towerPosts then notify('Второй отряд получил посты внутри башни.')
- else notify('Патруль получил задачи. Днём — посты у башни, ночью — обход города.') end
+ else notify('Ночной патруль приступил к службе. Днём раненые ищут кровать, остальные отдыхают сидя.') end
 end
 local function pendingUnknown(town)
  for _,order in pairs(Store.get().orders)do

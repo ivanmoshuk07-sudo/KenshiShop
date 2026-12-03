@@ -239,7 +239,8 @@ local function exerciseDuty()
      or {mode=clock%1440>=360 and clock%1440<1380 and 'DAY' or 'NIGHT'}
    end
    Services.hiredDuty({pid=pid,key=b:getHandle():toString(),now=clock,cfg=cfg,
-    work={done=true},postDuty={members=members}},p.members)
+    work={done=true},postDuty=cfg.towerPosts and {members=members} or nil,
+    patrolRest=not cfg.towerPosts and {onDuty=clock%1440<360 or clock%1440>=1380} or nil},p.members)
   end
  end
 end

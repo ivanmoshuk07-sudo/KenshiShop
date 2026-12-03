@@ -17,8 +17,11 @@ function M.isWorkingPackage(cfg,name)
   if name=='KS Day patrol and tower rest' or name=='KSB2 Town patrol' or name=='KSB3 Hired night patrol' then return true end
  end
  if cfg.role=='patrol' then
-  if cfg.patrolNight then return name=='KS Night patrol and tavern rest' end
-  if name=='KS Day patrol and tavern rest' then return true end
+  if cfg.patrolNight then return name=='KSB3 Hired night patrol' or name=='KS Night patrol and tavern rest' end
+  if name=='KSB2 Town patrol' or name=='KS Day patrol and tavern rest' then return true end
+  for _,version in ipairs({'KS90','KS87','KS86','KS85','KS84','KS83','KS82'})do
+   if name==version..' Town patrol' then return true end
+  end
  end
  if cfg.role=='undertaker' and (name=='KS Undertaker duty' or name=='KS Undertaker service') then return true end
  if cfg.role=='cat' and (name=='KS Mars bar and town' or name=='KS Mars passive bar and town'
@@ -39,8 +42,8 @@ function M.package(cfg)
  elseif cfg.role=='dog' then return '11703-KenshiShop.mod','KS Bim chief and town'
  elseif cfg.role=='cat' then return '12000-KenshiShop.mod','KS Mars town patrol'
  elseif cfg.role=='patrol' then
-  if cfg.patrolNight then return '11001-KenshiShop.mod','KSB3 Hired night patrol' end
-  return '10004-KenshiShop.mod','KSB2 Town patrol'
+  if cfg.patrolNight then return '12101-KenshiShop.mod','KS Night patrol and recovery' end
+  return '12100-KenshiShop.mod','KS Day patrol and recovery'
  end
 end
 local function say(s,event,why)
@@ -186,7 +189,7 @@ function M.ensure(s,ms)
    end
   end
  end
- if s.cfg.role~='undertaker' and not s.cfg.pet then
+ if s.cfg.role~='undertaker' and s.cfg.role~='patrol' and not s.cfg.pet then
   local nodeOK,nodeWhy=Nodes.ensure(s,s.building)
   if not nodeOK then
    if r.nodeWhy~=nodeWhy then say(s,'WAIT_NODES',nodeWhy);r.nodeWhy=nodeWhy end

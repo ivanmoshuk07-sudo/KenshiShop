@@ -29,8 +29,9 @@ function M.probe(s,c,key)
   local hour=type(s.now)=='number' and s.now/60%24
   local day=hour and hour>=6 and hour<23
   local patrolling=hour~=nil and ((s.cfg.patrolNight and not day) or (not s.cfg.patrolNight and day))
-  row.expected=patrolling and (key==s.work.leader and 36 or 141) or 51
-  row.result=patrolling and 'NATIVE_PATROL_OR_FOLLOW' or (s.cfg.patrolNight and 'PATROL_DAY_POST' or 'PATROL_NIGHT_POST')
+  row.expected=patrolling and (key==s.work.leader and 36 or 141) or '258/257/275'
+  row.result=({[258]='BED_GOAL_ACTIVE',[257]='WAKE_GOAL_ACTIVE',[275]='SIT_GOAL_ACTIVE'})[active]
+   or (patrolling and 'PATROL_SHIFT' or 'REST_SHIFT')
   return row
  end
  row.expected=s.cfg.towerPosts and 51 or ({trader=20,guard=268,chief=38})[s.cfg.role]
