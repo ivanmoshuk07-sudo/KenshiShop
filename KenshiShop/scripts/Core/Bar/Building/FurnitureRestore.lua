@@ -168,12 +168,13 @@ function M.request(parent,source)
   else
    applied,passed,detail,status=pcall(M.apply,b,s.source..'_TRY_'..s.attempts)
   end
-  local success=applied and passed
+  local complete=applied and passed
+  local success=complete or status=='PARTIAL'
   local outcome=applied and tostring(detail) or tostring(passed or detail)
   Log.console('BAR_SPLIT_ATTEMPT building='..k..' attempt='..s.attempts..'/'..MAX_ATTEMPTS
-    ..' success='..tostring(success)..' '..outcome)
-  if success or s.attempts>=MAX_ATTEMPTS then
-   if not success and status~='PARTIAL' then
+    ..' success='..tostring(success)..' complete='..tostring(complete)..' '..outcome)
+  if complete or s.attempts>=MAX_ATTEMPTS then
+   if not success then
     Log.error('BAR_SPLIT_RESTORE_STOP building='..k..' failed_after_3 reason='..outcome)
    end
    if s.hook then Events.off(s.hook);s.hook=nil end

@@ -83,6 +83,7 @@ assert(plan.sharedPlayer==19 and plan.sharedNPC==18)
 
 assert(Restore.request(bar,'LOAD'))
 advance(25)
+contains(log[#log],'success=true complete=false')
 contains(log[#log],'status=PARTIAL');contains(log[#log],'matched=98/101 fixed=21 remaining=0 missing=3')
 local function verifyOwners()
  local writes=0
