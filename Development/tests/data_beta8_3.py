@@ -22,6 +22,7 @@ import build_beta8_15 as rollback
 import build_beta8_16 as city_patrol
 import build_beta8_17 as no_rescue
 import build_beta8_18 as recovery
+import build_beta8_19 as no_carry
 
 
 def main():
@@ -38,7 +39,7 @@ def main():
         source.flush()
         beta814 = patrols.update(rounds.update(bim.update(km.ler(source.name))))
         beta816 = city_patrol.update(rollback.update(beta814))
-        assert km.serializar(recovery.update(no_rescue.update(beta816))) == (ROOT / path).read_bytes()
+        assert km.serializar(no_carry.update(recovery.update(no_rescue.update(beta816)))) == (ROOT / path).read_bytes()
         updated = km.ler(source.name)
 
     current_mod = km.ler(ROOT / path)
@@ -55,7 +56,8 @@ def main():
             assert goals == [*old_groups[group], (sid(recovery.WAKE), 0, 24, 0),
                              *((sid(recovery.SIT), start, end, 100) for start, end in rest)]
     assert current[sid(recovery.BED_HELPER)]['extra'] == [(b'Leader AI Goals', [(sid(recovery.BED), 0, 24, 0)])]
-    rescue_ids = {sid(9005), sid(10005), b'51395-rebirth.mod'}
+    rescue_ids = {r['strid'] for r in current.values() if r['typecode'] == 22
+                  and dict(r['long']).get(b'enum') in (105, 106, 142, 148)} | {b'51395-rebirth.mod', b'2791-gamedata.base'}
     assert not any(goal[0] in rescue_ids for row in current_mod['records']
                    for category, goals in row['extra'] if b'AI Goals' in category
                    for goal in goals)
@@ -64,7 +66,7 @@ def main():
     with tempfile.NamedTemporaryFile() as source:
         source.write(patrol_baseline)
         source.flush()
-        previous_patrols = {r['strid']: r for r in no_rescue.update(km.ler(source.name))['records']}
+        previous_patrols = {r['strid']: r for r in no_carry.update(no_rescue.update(km.ler(source.name)))['records']}
     for alias, original_id in ((11900, 10004), (11901, 11001), (11902, 10002)):
         assert current[sid(original_id)] == previous_patrols[sid(original_id)]
         for field in ('extra', 'bool', 'long'):
@@ -82,7 +84,7 @@ def main():
     with tempfile.NamedTemporaryFile() as source:
         source.write(previous)
         source.flush()
-        previous_mod = no_rescue.update(km.ler(source.name))
+        previous_mod = no_carry.update(no_rescue.update(km.ler(source.name)))
     changed = {sid(number) for number in (11900, 11901, 11902, 11903, mars.DUTY, rollback.MARS_PACKAGE,
                                          city_patrol.MARS, city_patrol.JOE, recovery.DAY, recovery.NIGHT,
                                          recovery.SIT, recovery.WAKE, recovery.BED, recovery.BED_HELPER)}

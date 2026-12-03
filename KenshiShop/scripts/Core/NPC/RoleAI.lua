@@ -220,7 +220,7 @@ function M.ensure(s,ms)
  local priorities=s.cfg.role=='undertaker' and 'urgent=3 furnace_job=native'
   or (s.cfg.role=='cat' and 'passive=true')
   or (s.cfg.role=='dog' and 'urgent=3 work=2')
-  or 'urgent=3 rescue=2 work=1'
+  or 'urgent=3 work=1'
  say(s,'READY','package='..id..' label='..label..' service='..tostring(Origin.id(s.building:getTown()))..' '..priorities..' gameplay=UNVERIFIED')
  return true
 end

@@ -117,18 +117,18 @@ end
 
 do
  local c,orders=loadedNPC('400-KenshiShop.mod',148,false,false)
- Care.removeSearch(c)
+ Care.removeRescue(c)
  local personal,squad=orders.goals[1],orders.squadAIPackage[1]
- assert(#personal==2 and personal[1]:key()==58 and personal[2]:key()==106)
+ assert(#personal==1 and personal[1]:key()==58)
  assert(#squad==3 and squad[1]:key()==57 and squad[2]:key()==36 and squad[3]:key()==136)
  assert(not orders:getCurrentGoal():key() and orders.reevaluated)
  local old,carrying=loadedNPC('401-KenshiShop.mod',106,true,false)
- Care.removeSearch(old)
- assert(carrying:getCurrentGoal():key()==106 and #carrying.goals[1]==2)
+ Care.removeRescue(old)
+ assert(not carrying:getCurrentGoal():key() and #carrying.goals[1]==1)
  for _,case in ipairs({{'vanilla',false},{'400-KenshiShop.mod',true}})do
   local c2,o2=loadedNPC(case[1],148,false,case[2])
-  Care.removeSearch(c2)
+  Care.removeRescue(c2)
   assert(o2:getCurrentGoal():key()==148 and #o2.goals[1]==4 and not o2.reevaluated)
  end
 end
-print('PASS loaded mod NPCs lose only the rescue search tasks')
+print('PASS loaded mod NPCs lose rescue search and carry tasks')

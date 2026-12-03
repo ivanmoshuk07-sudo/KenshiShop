@@ -6,7 +6,7 @@ local Ownership=require('Core.Ownership.Registry')
 local Retirement=require('Core.Ownership.Retirement')
 local Factions=require('Core.FactionRelations')
 local Care=require('Core.NPC.NativeCare')
-local M={version='1.0-beta.8.18'}
+local M={version='1.0-beta.8.19'}
 local started=false
 local npcLoadedLogged={}
 function M.start()
@@ -41,10 +41,10 @@ function M.start()
  local factionLoad,loadToken=pcall(Events.on,'PlayerInterface::loadFromSerialise',Factions.onLoad)
  if not factionLoad or not loadToken then Log.error('KS_RELATIONS_LOAD_HOOK_UNAVAILABLE') end
  local rescueLoad,rescueToken=pcall(Events.on,'Character::_NV_loadFromSerialisePostCreationStage',function(c)
-  local migrated,why=pcall(Care.removeSearch,c)
-  if not migrated then Log.error('KS_RESCUE_SEARCH_LOAD_ERROR '..tostring(why)) end
+  local migrated,why=pcall(Care.removeRescue,c)
+  if not migrated then Log.error('KS_RESCUE_LOAD_ERROR '..tostring(why)) end
  end)
- if not rescueLoad or not rescueToken then Log.error('KS_RESCUE_SEARCH_LOAD_HOOK_UNAVAILABLE') end
+ if not rescueLoad or not rescueToken then Log.error('KS_RESCUE_LOAD_HOOK_UNAVAILABLE') end
  Events.on('Building::_NV_onBuildingLoaded',function(building)
   local success,problem=pcall(function()
    local shop=Registry.byBuilding(building)
