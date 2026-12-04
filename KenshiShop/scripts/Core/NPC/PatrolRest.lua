@@ -1,4 +1,4 @@
--- Patrol, sitting and getting up are scheduled by the FCS package. Only the
+-- Patrol, bar leisure and getting up are scheduled by the FCS package. Only the
 -- decision to offer a specific free bed depends on an individual patrolman.
 local Live = require('Core.NPC.LiveState')
 local Origin = require('Core.NPC.OriginTown')
@@ -69,7 +69,7 @@ local function offerBed(c, ai, orders, target)
 end
 
 local function refreshShift(c, orders, changed, onDuty, active)
- if changed and ((onDuty and active == 275) or (not onDuty and (active == 36 or active == 141))) then
+ if changed and ((onDuty and (active == 214 or active == 118 or active == 275)) or (not onDuty and (active == 36 or active == 141))) then
   c:reThinkCurrentAIAction()
   orders:setNeedGOAP()
  end
@@ -100,12 +100,12 @@ local function update(c, orders, goal, onDuty, claimed, member, shiftChanged)
  -- An active native medical/defence job may have no explicit player order.
  -- Only idle, post, patrol, follow and leisure actions can accept a bed.
  local routine = active == 0 or active == 14 or active == 19 or active == 36
-  or active == 43 or active == 51 or active == 54 or active == 141 or active == 275
+  or active == 43 or active == 51 or active == 54 or active == 141 or active == 214 or active == 118 or active == 275
   or (active == USE_BED and goal ~= nil)
  if not routine then return 'BUSY' end
  if onDuty or rested then
   if goal then release(orders, goal, false) else refreshShift(c, orders, shiftChanged, onDuty, active) end
-  return onDuty and 'ON_DUTY' or 'SEEK_SEAT'
+  return onDuty and 'ON_DUTY' or 'BAR_LEISURE'
  end
  -- The native finder can exclude a bed once the approaching NPC has claimed
  -- its operator slot. Keep that reservation unless the owner loses the slot.

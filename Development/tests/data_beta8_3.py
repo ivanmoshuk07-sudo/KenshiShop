@@ -23,6 +23,7 @@ import build_beta8_16 as city_patrol
 import build_beta8_17 as no_rescue
 import build_beta8_18 as recovery
 import build_beta8_19 as no_carry
+import build_beta8_20 as bar_rest
 
 
 def main():
@@ -39,7 +40,7 @@ def main():
         source.flush()
         beta814 = patrols.update(rounds.update(bim.update(km.ler(source.name))))
         beta816 = city_patrol.update(rollback.update(beta814))
-        assert km.serializar(no_carry.update(recovery.update(no_rescue.update(beta816)))) == (ROOT / path).read_bytes()
+        assert km.serializar(bar_rest.update(no_carry.update(recovery.update(no_rescue.update(beta816))))) == (ROOT / path).read_bytes()
         updated = km.ler(source.name)
 
     current_mod = km.ler(ROOT / path)
@@ -47,14 +48,17 @@ def main():
     for number, key, priority in ((recovery.SIT, 275, 1), (recovery.WAKE, 257, 2), (recovery.BED, 258, 2)):
         fields = dict(current[sid(number)]['long'])
         assert (fields[b'enum'], fields[b'classification'], fields[b'targeting']) == (key, priority, 0)
-    for new, old, rest in ((recovery.DAY, 10004, [(23, 24), (0, 6)]),
-                           (recovery.NIGHT, 11001, [(6, 23)])):
+    for new, old in ((recovery.DAY, 10004), (recovery.NIGHT, 11001)):
         old_groups = dict(current[sid(old)]['extra'])
         groups = dict(current[sid(new)]['extra'])
         assert groups.keys() == old_groups.keys() == {b'Leader AI Goals', b'Squad AI Goals', b'Squad2 AI Goals'}
         for group, goals in groups.items():
-            assert goals == [*old_groups[group], (sid(recovery.WAKE), 0, 24, 0),
-                             *((sid(recovery.SIT), start, end, 100) for start, end in rest)]
+            assert goals == [*old_groups[group], (sid(recovery.WAKE), 0, 24, 0)]
+    bar = current[sid(bar_rest.BAR)]
+    assert dict(bar['long'])[b'signal func'] == 17 and dict(bar['long'])[b'unloaded func'] == 4
+    assert set(bar_rest.BAR_LEADER) <= set(dict(bar['extra'])[b'Leader AI Goals'])
+    assert all(job[0] != sid(recovery.SIT) for row in current.values()
+               for _, jobs in row['extra'] for job in jobs)
     assert current[sid(recovery.BED_HELPER)]['extra'] == [(b'Leader AI Goals', [(sid(recovery.BED), 0, 24, 0)])]
     rescue_ids = {r['strid'] for r in current.values() if r['typecode'] == 22
                   and dict(r['long']).get(b'enum') in (105, 106, 142, 148)} | {b'51395-rebirth.mod', b'2791-gamedata.base'}
@@ -87,7 +91,7 @@ def main():
         previous_mod = no_carry.update(no_rescue.update(km.ler(source.name)))
     changed = {sid(number) for number in (11900, 11901, 11902, 11903, mars.DUTY, rollback.MARS_PACKAGE,
                                          city_patrol.MARS, city_patrol.JOE, recovery.DAY, recovery.NIGHT,
-                                         recovery.SIT, recovery.WAKE, recovery.BED, recovery.BED_HELPER)}
+                                         recovery.SIT, recovery.WAKE, recovery.BED, recovery.BED_HELPER, bar_rest.BAR)}
     assert [r for r in current_mod['records'] if r['strid'] not in changed] == [
         r for r in previous_mod['records'] if r['strid'] not in changed
     ]

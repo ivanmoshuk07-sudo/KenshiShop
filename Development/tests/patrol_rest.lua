@@ -30,7 +30,7 @@ end}}
 function getGameWorld() return world end
 local faction = {getData = function() return {stringID = '400-KenshiShop.mod'} end}
 local function member(id)
- local c = {rested = true, inBed = false, active = 275, additions = 0, clears = 0, plans = 0, finds = 0}
+ local c = {rested = true, inBed = false, active = 214, additions = 0, clears = 0, plans = 0, finds = 0}
  local h = hand(id)
  local orders = {goals = {{},{},{},{},{}}}
  function orders:hasOrders() return c.ordered == true end
@@ -109,7 +109,7 @@ test('two wounded patrolmen wait for separate free beds and retain native reserv
  a.char.currentTarget, a.char.active = bed1, 258
  tick(resumed, {b,a}, 1380); assert(a.char.clears == 1 and a.char.active == 14 and b.char.clears == 1)
 end)
-test('no usable bed leaves sitting available; gain, loss and healing en route are reversible', function()
+test('no usable bed leaves bar leisure available; gain, loss and healing en route are reversible', function()
  local s, a = patrol(false), member('a')
  a.char.rested = false
  tick(s, {a}, 120); assert(a.char.additions == 0)
@@ -131,7 +131,49 @@ test('foreign jobs, explicit orders, player characters, patients and active medi
  a.char.ordered, a.char.player = false, true; tick(s,{a},124)
  a.char.player, a.char.patient = false, 'patient'; tick(s,{a},126)
  a.char.patient, a.char.active = nil, 58; tick(s,{a},128)
- a.char.active, a.char.rested = 275, nil; tick(s,{a},130)
+ a.char.active, a.char.rested = 118, nil; tick(s,{a},130)
  assert(a.char.additions == 0 and a.char.finds == 0)
+end)
+test('loaded visitor journal records goals, actual beds, unload and reset', function()
+ local log={}
+ package.loaded.Diagnostics={console=function(line)log[#log+1]=line end,error=error}
+ local J=require('Core.NPC.ActivityJournal')
+ local w={initialized=true,gameResetting=false,charUpdateListMain={}}
+ local minute=0
+ function getGameWorld()return w end
+ function w:getTimeStamp_inGameHours()return {getTotalHours=function()return minute/60 end}end
+ local function hand(id,member,building)
+  return {isNull=function()return false end,toString=function()return id end,
+   getCharacter=function()return member end,getBuilding=function()return building end}
+ end
+ local function faction(id)return {getData=function()return {stringID=id}end}end
+ local visitor={};local h=hand('visitor',visitor)
+ function visitor:getHandle()return h end
+ function visitor:isValid()return true end
+ function visitor:isPlayerCharacter()return false end
+ function visitor:getFaction()return faction('nomads')end
+ function visitor:getPlatoon()return {me={getPlatoonStringID=function()return 'squad1'end,
+  squadTemplate={stringID='merchant-nomads',name='Merchant Nomads'}},getSquadLeader=function()return visitor end}end
+ local goal={key=function()return 141 end}
+ function visitor:getOrdersReciever()return {getCurrentGoal=function()return goal end}end
+ function visitor:getPosition()return {x=0,y=0,z=0}end
+ function visitor:getMedical()return {isFullyRested=function()return true end}end
+ local sleeping=false
+ function visitor:getAI()return {isInBed=function()return sleeping end}end
+ w.charUpdateListMain[visitor]=true
+ J.tick();assert(#log==1 and log[1]:find('event=FIRST') and log[1]:find('leader=visitor'))
+ minute=1;J.tick();assert(#log==1)
+ local bed={getSpecialFunction=function()return 6 end,getFaction=function()return faction('player')end,
+  getUseableStuff=function()return {getOccupant=function()return h end}end}
+ goal={key=function()return 258 end,subject=hand('bed-81',nil,bed)}
+ sleeping=true;minute=2;J.tick()
+ assert(#log==2 and log[2]:find('previousGoal=141') and log[2]:find('goal=258') and log[2]:find('inBed=true'))
+ assert(log[2]:find('bedOwner=player') and log[2]:find('bed=bed%-81'))
+ visitor.inWhat=goal.subject
+ goal={key=function()return 0 end};minute=3;J.tick()
+ assert(log[3]:find('targetBed=%?') and log[3]:find('bed=bed%-81') and log[3]:find('bedOwner=player'))
+ minute=4;w.charUpdateListMain={};J.tick()
+ minute=5;w.charUpdateListMain[visitor]=true;J.tick();assert(log[4]:find('event=FIRST'))
+ J.reset();J.tick();assert(#log==5 and log[5]:find('previousGoal=%?'))
 end)
 print('Patrol rest API tests passed: '..count)

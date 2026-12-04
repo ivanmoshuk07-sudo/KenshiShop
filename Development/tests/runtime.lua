@@ -127,6 +127,30 @@ end)
 test('handoff once; successful audit is idempotent',function()
  local s=state();assert(Work.ensure(s,{a,b}));assert(Work.ensure(s,{a,b}));assert(replaceCount==1 and setupCount==2)
 end)
+test('both patrols switch to bar rest and resume across shift boundaries and reload',function()
+ local original=gm.getData
+ for _,night in ipairs({false,true})do
+  local s=state()
+  s.cfg.role,s.cfg.shop,s.cfg.patrolNight='patrol','police',night
+  gm.getData=function(_,id)
+   local expected,name=Work.package(s.cfg,s.now);assert(id==expected)
+   return {name=name}
+  end
+  for _,minute in ipairs({359,360,361,1379,1380,1381,1800})do
+   s.now=minute
+   local off=(minute%1440>=360 and minute%1440<1380)==night
+   local expected=off and 'KS Patrol hang out in a bar' or
+    (night and 'KS Night patrol and recovery' or 'KS Day patrol and recovery')
+   assert(Work.ensure(s,{a,b}) and label==expected)
+   local count=replaceCount
+   assert(Work.ensure(s,{a,b}) and replaceCount==count)
+   if minute==361 then s.work=nil end
+  end
+  label='External contract';s.now=2820
+  assert(not Work.ensure(s,{a,b}) and label=='External contract')
+ end
+ gm.getData=original
+end)
 test('upgrading a patrol releases its saved tower post and preserves a foreign post',function()
  local s=state();s.cfg.shop='police';s.cfg.role='patrol';label='KSB2 Town patrol'
  local previousLookup,previousA,previousB=gm.getData,a.char.getOrdersReciever,b.char.getOrdersReciever

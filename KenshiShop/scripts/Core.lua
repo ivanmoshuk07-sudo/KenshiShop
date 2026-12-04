@@ -6,12 +6,14 @@ local Ownership=require('Core.Ownership.Registry')
 local Retirement=require('Core.Ownership.Retirement')
 local Factions=require('Core.FactionRelations')
 local Care=require('Core.NPC.NativeCare')
-local M={version='1.0-beta.8.19'}
+local Journal=require('Core.NPC.ActivityJournal')
+local M={version='1.0-beta.8.20'}
 local started=false
 local npcLoadedLogged={}
 function M.start()
  if started then return end
  started=true
+ Events.on('MyGUI::Gui::eventFrameStart',Journal.tick)
  local serviceOK,serviceStatus=pcall(function()return require('Core.Police.Services').start()end)
  if not serviceOK or serviceStatus~=true then Log.error('NPC_CHIEF_SERVICE_START '..tostring(serviceStatus))end
  Events.on('Building::_NV_notifyConstructionComplete',function(building)
@@ -27,6 +29,7 @@ function M.start()
   if not ok then Log.error('CONSTRUCTION_DISPATCH '..tostring(errorText)) end
  end)
  local ok,err=pcall(Events.on,'GameWorld::resetGame',function()
+  Journal.reset()
   Factions.reset()
   require('Core.NPC.NativeNodes').resetSession()
   Registry.resetSession()
@@ -38,6 +41,7 @@ function M.start()
   Log.info('GAME_RESET: interior and NPC transient controllers cleared')
  end)
  if not ok then Log.error('GAME_RESET_HOOK_UNAVAILABLE '..tostring(err)) end
+ Events.on('PlayerInterface::loadFromSerialise',Journal.reset)
  local factionLoad,loadToken=pcall(Events.on,'PlayerInterface::loadFromSerialise',Factions.onLoad)
  if not factionLoad or not loadToken then Log.error('KS_RELATIONS_LOAD_HOOK_UNAVAILABLE') end
  local rescueLoad,rescueToken=pcall(Events.on,'Character::_NV_loadFromSerialisePostCreationStage',function(c)

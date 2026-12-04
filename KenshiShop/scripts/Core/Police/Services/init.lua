@@ -471,7 +471,7 @@ function M.hiredDuty(s,ms)
  order.status='complete'
  report('HIRED_DUTY_READY','order='..order.id..' pid='..s.pid..' members='..count..' shift='..mode)
  if s.cfg.towerPosts then notify('Второй отряд получил посты внутри башни.')
- else notify('Ночной патруль приступил к службе. Днём раненые ищут кровать, остальные отдыхают сидя.') end
+ else notify('Ночной патруль приступил к службе. Днём раненые ищут кровать, остальные отдыхают в баре.') end
 end
 local function pendingUnknown(town)
  for _,order in pairs(Store.get().orders)do
