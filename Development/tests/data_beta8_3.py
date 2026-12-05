@@ -40,7 +40,9 @@ def main():
         source.flush()
         beta814 = patrols.update(rounds.update(bim.update(km.ler(source.name))))
         beta816 = city_patrol.update(rollback.update(beta814))
-        assert km.serializar(bar_rest.update(no_carry.update(recovery.update(no_rescue.update(beta816))))) == (ROOT / path).read_bytes()
+        expected = bar_rest.update(no_carry.update(recovery.update(no_rescue.update(beta816))))
+        expected['description'] = b'KenshiShop 1.0 beta.8.21: patrol bar shifts.'
+        assert km.serializar(expected) == (ROOT / path).read_bytes()
         updated = km.ler(source.name)
 
     current_mod = km.ler(ROOT / path)
