@@ -10,7 +10,6 @@ local Evacuation=require('Core.Police.Services.Evacuation')
 local PropertyReturn=require('Core.Police.Services.PropertyReturn')
 local Controller=require('Core.NPC.Controller')
 local Transport=require('Core.NPC.Transport')
-local Nodes=require('Core.NPC.NativeNodes')
 local Posts=require('Core.NPC.PostDuty')
 local Work=require('Core.NPC.RoleAI')
 local Native=require('Core.NPC.NativeBridge')
@@ -296,6 +295,10 @@ local function restoreTowerResident(building,preferred,paid,discovered)
   if not row then
    for _,candidate in ipairs(discovered or {})do if candidate.pid==currentID then row=candidate;break end end
   end
+  if not row and nativeTemplate(current)==Config.dog and sid(building)==Config.tower
+   and Live.call(field(Live.call(current,'getOwnerships'),'_homeBuilding'),'toString')==id(building) then
+   row={building=id(building),town=id(Live.call(building,'getTown'))}
+  end
   if not isHired(current) or nativeFaction(current)~=Config.faction
    or not row or row.building~=id(building) or row.town~=id(Live.call(building,'getTown')) then
    return nil,'FOREIGN_TOWER_RESIDENT_PRESERVED'
@@ -453,24 +456,18 @@ function M.hiredDuty(s,ms)
   return
  end
  if not order or order.status~='pending' then return end
- local mode=s.cfg.towerPosts and 'FLOOR_0' or (Posts.day(s.now) and 'DAY' or 'NIGHT')
- if s.cfg.towerPosts then
-  if not s.postDuty then return end
- elseif not s.patrolRest or s.patrolRest.onDuty~=(mode=='NIGHT') then return end
+ local day=Posts.day(s.now)
+ local mode=day and 'DAY' or 'NIGHT'
+ local onDuty=day~=(s.cfg.patrolNight==true)
+ if not s.patrolRest or s.patrolRest.onDuty~=onDuty then return end
  local count=0
  for _,m in ipairs(ms)do
-  if Live.call(m.char,'isDead')~=true then
-   if s.cfg.towerPosts then
-    local member=s.postDuty.members[m.key]
-    if not member or member.mode~=mode or not member.node or member.node.outside~=false or member.node.floor~=0 then return end
-   end
-   count=count+1
-  end
+  if Live.call(m.char,'isDead')~=true then count=count+1 end
  end
  if count==0 then return end
  order.status='complete'
  report('HIRED_DUTY_READY','order='..order.id..' pid='..s.pid..' members='..count..' shift='..mode)
- if s.cfg.towerPosts then notify('Второй отряд получил посты внутри башни.')
+ if not s.cfg.patrolNight then notify('Дневной патруль прибыл. Обход города с 06:00 до 23:00.')
  else notify('Ночной патруль приступил к службе. Днём раненые ищут кровать, остальные отдыхают в баре.') end
 end
 local function pendingUnknown(town)
@@ -528,18 +525,16 @@ local function prepareNativePatrols(ctx)
  end
  ctx.nativePatrols={}
  highest=math.max(count,highest)
- if ctx.openNewLedger or Store.legacyOrdersArchived() then
-  local existing,why=Roster.hiredInTown(ctx.town)
-  if not existing then return false,why end
-  for _,row in ipairs(existing)do
-   local prior=state.patrols[row.pid]
-   if prior then
-    if prior.building~=row.building or prior.town~=row.town then return false,'HIRED_NATIVE_HOME_CHANGED' end
-   elseif not seen[row.pid] then
-    highest=highest+1
-    row.number=highest;row.base=highest*3
-    ctx.nativePatrols[#ctx.nativePatrols+1]=row
-   end
+ local existing,why=Roster.hiredInTown(ctx.town)
+ if not existing then return false,why end
+ for _,row in ipairs(existing)do
+  local prior=state.patrols[row.pid]
+  if prior then
+   if prior.building~=row.building or prior.town~=row.town then return false,'HIRED_NATIVE_HOME_CHANGED' end
+  elseif not seen[row.pid] then
+   highest=math.max(highest+1,row.template==Config.hiredGuard and 2 or 1)
+   row.number=highest;row.base=highest*3
+   ctx.nativePatrols[#ctx.nativePatrols+1]=row
   end
  end
  ctx.nextPatrolNumber=highest+1
@@ -664,27 +659,6 @@ local function hire(ctx,nonce,kind)
   notify(kind=='cat' and 'Марс пока не может добраться до бара. Деньги не списаны.'
    or 'Отряд пока нельзя направить к башне. Деньги не списаны.',kind)
   return
- end
- if not pet then
-  local state={cfg=cfg,key=ctx.key,building=ctx.building}
-  local indices=Posts.candidates('police',cfg.role,0,cfg.towerPosts)
-  local verified=0
-  if cfg.towerPosts then
-   for _,index in ipairs(indices)do
-    if Nodes.available(state,index,false) and Nodes.target(state,ctx.building,{},index,false) then verified=verified+1 end
-    if verified==cfg.count then break end
-   end
-  elseif indices[1] then
-   for slot=1,cfg.count do
-    if Nodes.target(state,ctx.building,{},indices[1],base+slot) then verified=verified+1 end
-   end
-  end
-  if verified~=cfg.count then
-   report('HIRED_POST_PREFLIGHT','slot='..number..' verified='..verified)
-   notify(cfg.towerPosts and 'Внутри башни пока нет трёх доступных постов. Деньги не списаны.'
-    or 'У башни пока нет трёх доступных дневных постов. Деньги не списаны.')
-   return
-  end
  end
  local regular,reason=restoreTowerResident(ctx.building,nil,false,ctx.nativePatrols)
  local residentPID=Live.call(regular,'getPlatoonStringID')

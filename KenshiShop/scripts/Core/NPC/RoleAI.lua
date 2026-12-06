@@ -15,8 +15,8 @@ function M.isWorkingPackage(cfg,name)
  local _,label=M.package(cfg)
  if not label then return false end
  if name==label then return true end
- if cfg.towerPosts then
-  if name=='KS Day patrol and tower rest' or name=='KSB2 Town patrol' or name=='KSB3 Hired night patrol' then return true end
+ if cfg.towerPosts or (cfg.role=='patrol' and cfg.serviceHired and not cfg.patrolNight) then
+  if name=='KSB2 Indoor guards' or name=='KS Day patrol and tower rest' or name=='KSB2 Town patrol' or name=='KSB3 Hired night patrol' then return true end
  end
  if cfg.role=='patrol' then
   if name==BAR_LABEL then return true end

@@ -6,7 +6,7 @@ local Ownership=require('Core.Ownership.Registry')
 local Retirement=require('Core.Ownership.Retirement')
 local Factions=require('Core.FactionRelations')
 local Care=require('Core.NPC.NativeCare')
-local M={version='1.0-beta.8.21'}
+local M={version='1.0-beta.8.22'}
 local started=false
 local npcLoadedLogged={}
 function M.start()

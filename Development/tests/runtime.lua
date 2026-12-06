@@ -101,7 +101,7 @@ test('saved patrols and tower guards adopt their current packages and release on
   {Config.forHire(1),'KS Night patrol and tavern rest','12101-KenshiShop.mod','KS Night patrol and recovery'},
   {Config.copy('311-KenshiShop.mod'),'KSB2 Town patrol','12100-KenshiShop.mod','KS Day patrol and recovery'},
   {Config.forHire(1),'KSB3 Hired night patrol','12101-KenshiShop.mod','KS Night patrol and recovery'},
-  {Config.forHire(2,Config.hired),'KS Day patrol and tower rest','10002-KenshiShop.mod','KSB2 Indoor guards'},
+  {Config.forHire(2,Config.hired),'KS Day patrol and tower rest','12100-KenshiShop.mod','KS Day patrol and recovery'},
  })do
   local s=state();s.cfg=entry[1];label=entry[2];s.cfg.count=2
   gm.getData=function(_,id,kind)
