@@ -6,7 +6,7 @@ local Ownership=require('Core.Ownership.Registry')
 local Retirement=require('Core.Ownership.Retirement')
 local Factions=require('Core.FactionRelations')
 local Care=require('Core.NPC.NativeCare')
-local M={version='1.0-beta.8.22'}
+local M={version='1.0-beta.8.23'}
 local started=false
 local npcLoadedLogged={}
 function M.start()
@@ -63,7 +63,7 @@ function M.start()
     local resumed,why=pcall(shop.npcResume,building)
     if not resumed then Log.error('NPC_RESUME_LOAD_EXCEPTION '..shop.name..' '..tostring(why)) end
     local services=rawget(_G,'KenshiShopPoliceServices')
-    if services and services.buildingLoaded then services.buildingLoaded(key) end
+    if services and services.buildingLoaded then services.buildingLoaded(key,shop.name) end
     if shop.name=='bar' and shop.furnitureLoad then
       local okAudit,errAudit=pcall(shop.furnitureLoad,building)
       if not okAudit then Log.error('BAR_FURN_AUDIT_DISPATCH '..tostring(errAudit)) end

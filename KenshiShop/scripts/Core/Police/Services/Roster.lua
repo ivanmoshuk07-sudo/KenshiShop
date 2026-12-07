@@ -181,7 +181,8 @@ function M.hiredInTown(townID,petTemplate,buildingID)
      local building=call(house,'getBuilding')
      local town=id(call(building,'getTown'))
      local recorded=Store.get().patrols[pid]
-     if not town and not (key and recorded and recorded.building==key) then
+     if not town and (not buildingID or not key or key==buildingID)
+      and not (key and recorded and recorded.building==key) then
       return nil,'HIRED_NATIVE_HOME_UNVERIFIED'
      end
      if town==townID and (not buildingID or key==buildingID) then

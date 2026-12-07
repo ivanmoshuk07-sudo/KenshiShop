@@ -19,7 +19,7 @@ function M.isWorkingPackage(cfg,name)
   if name=='KSB2 Indoor guards' or name=='KS Day patrol and tower rest' or name=='KSB2 Town patrol' or name=='KSB3 Hired night patrol' then return true end
  end
  if cfg.role=='patrol' then
-  if name==BAR_LABEL then return true end
+  if name==BAR_LABEL or name=='KS Day patrol and recovery' or name=='KS Night patrol and recovery' then return true end
   if cfg.patrolNight then return name=='KSB3 Hired night patrol' or name=='KS Night patrol and tavern rest' end
   if name=='KSB2 Town patrol' or name=='KS Day patrol and tavern rest' then return true end
   for _,version in ipairs({'KS90','KS87','KS86','KS85','KS84','KS83','KS82'})do
@@ -107,8 +107,12 @@ function M.ensure(s,ms)
  -- Switch only between our own shift packages. Retry interrupted handoffs
  -- without re-initializing characters or counting a shift as mission drift.
  if s.cfg.role=='patrol' then
-  if r.targetLabel~=label then r.tries=0;r.targetLabel=label end
-  if r.installed and current==r.installedLabel and current~=label then
+  if r.targetLabel~=label then r.tries=0;r.retryAt=nil;r.targetLabel=label end
+  if r.retryAt then
+   if s.now<r.retryAt then return false end
+   r.retryAt=nil;r.tries=0;r.missionDrifts=0;r.activation=nil;r.driftLimit=nil
+  end
+  if r.installed and current~=label and M.isWorkingPackage(s.cfg,current) then
    r.installed=false;r.activation=nil;r.missionDrifts=0;r.driftLimit=nil
   end
  end
@@ -122,8 +126,12 @@ function M.ensure(s,ms)
   return false -- do not replace a later native contract/emergency package
  end
  r.done=false
- if r.tries>=3 then return false end
+ if r.tries>=3 then
+  if s.cfg.role=='patrol' and s.now then r.retryAt=s.now+10 end
+  return false
+ end
  if r.installed and (r.missionDrifts or 0)>=3 then
+  if s.cfg.role=='patrol' and s.now then r.retryAt=s.now+10 end
   if not r.driftLimit then say(s,'FAIL','MISSION_REBIND_LIMIT max=3');r.driftLimit=true end
   return false
  end
@@ -230,6 +238,7 @@ function M.ensure(s,ms)
  end
  local awake,err=Activate.ensure(r,ms)
  if not awake then return fail(s,r,'NATIVE_ACTIVATION '..tostring(err)) end
+ if s.cfg.role=='patrol' then r.tries=0 end
  r.done=true;r.installed=true;r.installedLabel=label
  local priorities=s.cfg.role=='undertaker' and 'urgent=3 furnace_job=native'
   or (s.cfg.role=='cat' and 'passive=true')

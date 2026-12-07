@@ -321,4 +321,28 @@ test('later native packages and combat are not overridden by mission monitoring'
  assert(not Work.ensure(state,ms) and state.work.tries==0)
  busy=false;assert(Work.ensure(state,ms) and replacements==count)
 end)
+test('loaded patrols recover their own shift and tower town even after repeated mission drift',function()
+ local Config=require('Core.Police.Services.Config')
+ for _,cfg in ipairs({Config.copy('311-KenshiShop.mod'),Config.forHire(1),Config.forHire(2)})do
+  for _,hour in ipairs({0,6,12,23})do
+   fixture(origin);state.cfg=cfg;state.now=hour*60
+   local _,label=Work.package(cfg,state.now)
+   assert((label=='KS Patrol hang out in a bar')==((hour>=6 and hour<23)==cfg.patrolNight))
+   bb.name=cfg.patrolNight and 'KS Day patrol and recovery' or 'KS Night patrol and recovery'
+   bb.leaderJobs={};bb.squadJobs={};bb.squadJobs2={}
+   function getGameWorld()return {gamedata={getData=function()return {name=label}end}}end
+   bb.targetTown=origin;activePackage.missionTown=origin:getHandle()
+   assert(Work.isWorkingPackage(cfg,bb.name) and Work.ensure(state,ms))
+   assert(bb.name==label and Service.verify(state,bb) and owns._homeTown==origin)
+   for _=1,3 do
+    bb.targetTown=origin;activePackage.missionTown=origin:getHandle()
+    assert(Work.ensure(state,ms) and bb.targetTown==service and Service.verify(state,bb))
+   end
+   activePackage.missionTown=origin:getHandle()
+   assert(not Work.ensure(state,ms) and state.work.retryAt)
+   state.now=state.now+10;busy=true;assert(not Work.ensure(state,ms))
+   busy=false;assert(Work.ensure(state,ms) and Service.verify(state,bb) and replacements==1)
+  end
+ end
+end)
 print('Origin/service boundary tests passed: '..passed)
