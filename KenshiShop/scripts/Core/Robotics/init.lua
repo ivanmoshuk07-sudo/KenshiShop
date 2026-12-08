@@ -23,7 +23,10 @@ function M.enqueue(building)
     local b=handle:getBuilding()
     if not b or not b:isValid() then return end
     local result
-    if b:getNumInternalBuildings()>=Interior.expectedInternalCount() then
+    -- 1.1.3: any existing furniture means furnished. A partly furnished shop
+    -- (player removed pieces) was treated as empty and re-furnishing was blocked
+    -- with a false INTERIOR_STOP error on every load.
+    if b:getNumInternalBuildings()>0 then
       result={status='INTERIOR_ALREADY_FURNISHED'}
       Log.info('INTERIOR_REUSED shop=robotics: existing furniture untouched')
     else

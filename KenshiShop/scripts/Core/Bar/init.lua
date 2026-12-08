@@ -41,7 +41,10 @@ function M.enqueue(building)
     pending[k]=nil
     Log.console('BAR_CONSTRUCTION_READY building='..k..' after_materials_verified=true frames='..s.frames)
     local result
-    if b:getNumInternalBuildings()>=Interior.expectedInternalCount() then
+    -- 1.1.3: any existing furniture means furnished. A partly furnished shop
+    -- (player removed pieces) was treated as empty and re-furnishing was blocked
+    -- with a false INTERIOR_STOP error on every load.
+    if b:getNumInternalBuildings()>0 then
      result={status='INTERIOR_ALREADY_FURNISHED'}
      Log.info('INTERIOR_REUSED shop=bar: existing furniture untouched')
     else
