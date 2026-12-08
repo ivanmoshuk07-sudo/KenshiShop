@@ -14,7 +14,7 @@ cl /nologo /LD /MT /EHsc /std:c++17 /O2 /W4 /WX /DNDEBUG Development\NativeBridg
 
 Используется статический CRT; DLL импортирует только KERNEL32.dll. Workflow `.github/workflows/native-bridge.yml` выполняет Windows ABI probe с отдельными тестовыми KenshiLua/KenshiLib DLL. Он проверяет исходную фабрику узлов, новое ограничение по расам, подавление четырёх конечностей, передачу обычных вызовов и очистку реестра. Тестовые DLL в мод не попадают; игровое поведение эти тесты не имитируют и не сертифицируют.
 
-Хеши DLL и исходников alpha.91 записаны в Development/references/native_no_sever91.json. Проверки data89, data90 и data91 относятся к соответствующим историческим бинарным файлам.
+Хеши DLL и исходников alpha.91 записаны в Development/History/references/native_no_sever91.json. Проверки History/tests/data89, data90 и data91 относятся к соответствующим историческим бинарным файлам.
 
 ## 1.0 beta
 
