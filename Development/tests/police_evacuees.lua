@@ -84,7 +84,8 @@ assert(first:getOwnerships()._homeBuilding:toString()=='bar' and first.canRefres
 local progress={}
 firstMembers[1].char.halted=true
 firstMembers[1].char:getOrdersReciever().pending=true
-assert(not Evacuees.step(ctx,plan,progress,0))
+local stepDone,stepWhy=Evacuees.step(ctx,plan,progress,0)
+assert(not stepDone and stepWhy:find('first:COMBAT',1,true),stepWhy) -- reason names the squad
 assert(applications==1 and first:getOwnerships()._homeBuilding:toString()=='bar'
  and firstMembers[1].char:getOrdersReciever():hasOrders())
 assert(unloaded:getOwnerships()._homeBuilding:isNull() and unloaded:getOwnerships()._homeTown==origin)

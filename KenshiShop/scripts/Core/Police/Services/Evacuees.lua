@@ -327,19 +327,22 @@ function M.step(ctx,squads,progress,now)
  end
  local world=getGameWorld()
  local waiting,pending=nil,0
+ local reasons={}
  for id,row in pairs(squads)do
   local state=progress.squads[id] or {};progress.squads[id]=state
   local target=targets[id]
   if target then
    state.missingAt=nil
    local done,reason=leave(world,town,target.platoon,row,state,target.unloaded)
-   if not done then pending=pending+1;waiting=reason end
+   if not done then pending=pending+1;reasons[#reasons+1]=tostring(id)..':'..tostring(reason) end
   else
    -- A transient empty roster at game load is not an evacuation result.
    if not state.missingAt or state.missingAt>now then state.missingAt=now end
-   if now-state.missingAt<MISSING_MINUTES then pending=pending+1;waiting='EVACUATION_NATIVE_ROSTER_SETTLING' end
+   if now-state.missingAt<MISSING_MINUTES then pending=pending+1;reasons[#reasons+1]=tostring(id)..':EVACUATION_NATIVE_ROSTER_SETTLING' end
   end
  end
+ -- Name every waiting squad, so the log shows who holds the departure.
+ if #reasons>0 then table.sort(reasons);waiting=table.concat(reasons,' | ') end
  if pending==0 then
   -- Final census: a living KenshiShop service NPC outside the plan that still
   -- stands inside the town blocks completion. After REMAINING_MINUTES the
