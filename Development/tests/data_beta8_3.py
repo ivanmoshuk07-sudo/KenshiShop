@@ -25,6 +25,7 @@ import build_beta8_18 as recovery
 import build_beta8_19 as no_carry
 import build_beta8_20 as bar_rest
 import build_beta8_22 as day_hire
+import build_1_1_1 as race_assets
 
 
 def main():
@@ -43,6 +44,7 @@ def main():
         beta816 = city_patrol.update(rollback.update(beta814))
         expected = bar_rest.update(no_carry.update(recovery.update(no_rescue.update(beta816))))
         day_hire.update(expected)
+        race_assets.apply(expected)
         assert km.serializar(expected) == (ROOT / path).read_bytes()
         updated = km.ler(source.name)
 
@@ -92,6 +94,7 @@ def main():
         source.write(previous)
         source.flush()
         previous_mod = no_carry.update(no_rescue.update(km.ler(source.name)))
+        race_assets.apply(previous_mod)
     changed = {sid(number) for number in (312, 11900, 11901, 11902, 11903, mars.DUTY, rollback.MARS_PACKAGE,
                                          city_patrol.MARS, city_patrol.JOE, recovery.DAY, recovery.NIGHT,
                                          recovery.SIT, recovery.WAKE, recovery.BED, recovery.BED_HELPER, bar_rest.BAR)}
