@@ -71,6 +71,84 @@ function M.plan(ctx,buildings)
  return squads
 end
 
+-- READ-ONLY diagnostic for KS.evacPlan(). Mirrors the selection rules of
+-- M.plan for every KenshiShop-faction platoon and reports why each squad is
+-- included, skipped or blocking. It never writes engine state.
+function M.inspect(ctx,buildings)
+ local lines={}
+ local function add(text)lines[#lines+1]=text end
+ buildings=buildings or {}
+ local w=getGameWorld()
+ add('town='..tostring(ctx.town)..' anchor='..tostring(ctx.key)
+  ..' service_town='..tostring(serviceTown(ctx)~=nil)..' retreat_package='..tostring(retreatData(w)~=nil))
+ local list={}
+ for k in pairs(buildings)do list[#list+1]=k end
+ table.sort(list)
+ add('scope_buildings='..#list..' '..table.concat(list,','))
+ local groups,complete,why=Roster.platoons()
+ add('roster_complete='..tostring(complete)..' reason='..tostring(why or 'NONE'))
+ local saved=Store.get()
+ local known={}
+ for _,row in pairs(saved.roster or {})do
+  if row.town==ctx.town and row.pid and buildings[row.building] and not row.dead then known[row.pid]='roster' end
+ end
+ for pidKey,row in pairs(saved.patrols or {})do
+  if row.town==ctx.town and buildings[row.building] then known[pidKey]='patrol' end
+ end
+ local counts={INCLUDE=0,SKIP=0,BLOCK=0,OTHER=0}
+ for index,group in ipairs(groups or {})do
+  for _,p in ipairs(group)do
+   local id=pid(p)
+   local sid=template(p)
+   local cfg=Config.templates[sid]
+   local key=Origin.handleID(home(p))
+   local faction=factionID(p)
+   local dead=Origin.field(p,'isDead')==true
+   local own=Live.call(p,'getOwnerships')
+   local homeTown=Origin.field(own,'_homeTown')
+   local nativeTown=Origin.id(Origin.field(Live.call(p,'getBlackboard'),'targetTown'))
+   local memberHomes,memberNote={},'unloaded'
+   if index==1 then
+    local ms,err=Transport.members(w,p,cfg and cfg.count or 1)
+    if ms then
+     memberNote=tostring(#ms)
+     local seen={}
+     for _,m in ipairs(ms)do
+      local mh=Origin.handleID(Origin.field(Live.call(m.char,'getOwnerships'),'_homeBuilding')) or 'nil'
+      if not seen[mh] then seen[mh]=true;memberHomes[#memberHomes+1]=mh..(buildings[mh] and '(scope)' or '') end
+     end
+    else memberNote='ERR:'..tostring(err) end
+   end
+   local decision
+   if buildings[key] and cfg then
+    if faction~=Config.faction or type(id)~='string' or id=='' then decision='BLOCK EVACUATION_PLATOON_UNVERIFIED'
+    elseif not dead and not Origin.npc(homeTown) then decision='BLOCK EVACUATION_NATIVE_HOMETOWN_UNAVAILABLE'
+    else decision='INCLUDE' end
+   elseif cfg and faction==Config.faction and not dead then
+    if nativeTown==ctx.town or (known[id] and not key) then decision='BLOCK EVACUATION_SERVICE_HOME_LOADING'
+    elseif not key then decision='SKIP HOME_BUILDING_NULL'
+    else decision='SKIP HOME_OUTSIDE_SCOPE' end
+   elseif not cfg then decision='OTHER TEMPLATE_NOT_KENSHISHOP_SERVICE'
+   else decision='OTHER DEAD_OR_FOREIGN' end
+   local head=decision:match('^%u+')
+   counts[head]=(counts[head] or 0)+1
+   add(decision..' pid='..tostring(id)..' list='..(index==1 and 'active' or 'unloaded')
+    ..' template='..tostring(sid)..' role='..tostring(cfg and (cfg.shop..'/'..cfg.role) or 'nil')
+    ..' faction='..tostring(faction)..' dead='..tostring(dead)
+    ..' home='..tostring(key)..' home_in_scope='..tostring(buildings[key]==true)
+    ..' home_town='..tostring(Origin.id(homeTown))..' home_town_npc='..tostring(Origin.npc(homeTown))
+    ..' target_town='..tostring(nativeTown)..' known='..tostring(known[id] or 'no')
+    ..' members='..memberNote..' member_homes='..(#memberHomes>0 and table.concat(memberHomes,',') or '-'))
+  end
+ end
+ local squads,planWhy=M.plan(ctx,buildings)
+ local planned=0
+ for _ in pairs(squads or {})do planned=planned+1 end
+ add('summary include='..counts.INCLUDE..' skip='..counts.SKIP..' block='..counts.BLOCK..' other='..counts.OTHER
+  ..' plan_result='..(squads and ('OK squads='..planned) or ('FAIL '..tostring(planWhy))))
+ return lines
+end
+
 local function members(w,p,cfg)
  local ap=Live.call(p,'getActivePlatoon')
  if not ap then return nil end

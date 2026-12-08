@@ -73,6 +73,13 @@ local Evacuees=require('Core.Police.Services.Evacuees')
 assert(not Evacuees.plan({town='town',townObject=town,key='bar'},{bar=true}))
 local plan=assert(Evacuees.plan(ctx,{bar=true}))
 assert(plan.first.building=='bar' and plan.unloaded and not plan.other)
+-- KS.evacPlan(): read-only, mirrors plan and names the skip reason.
+local preview=table.concat(Evacuees.inspect(ctx,{bar=true}),'\n')
+assert(applications==0,'inspect must not install packages')
+assert(preview:find('INCLUDE pid=first',1,true) and preview:find('INCLUDE pid=unloaded',1,true))
+assert(preview:find('SKIP HOME_OUTSIDE_SCOPE pid=other',1,true))
+assert(preview:find('summary include=2 skip=1 block=0 other=0 plan_result=OK squads=2',1,true),preview)
+assert(first:getOwnerships()._homeBuilding:toString()=='bar' and first.canRefresh==true)
 local progress={}
 firstMembers[1].char.halted=true
 firstMembers[1].char:getOrdersReciever().pending=true

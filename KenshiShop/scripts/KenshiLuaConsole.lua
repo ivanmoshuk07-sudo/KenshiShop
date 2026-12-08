@@ -4,7 +4,7 @@
 local Log = require('Diagnostics')
 local layoutsOK, Layouts = pcall(require, 'Layouts')
 if not layoutsOK then Layouts = {} end
-local API = {version = '1.0-beta.8.23'}
+local API = {version = '1.0-beta.8.24-diag1'}
 local state = {
     started = false, core = 'not started', coreError = nil,
     tracked = {}, order = {},
@@ -182,6 +182,7 @@ API.help = call('help',function()
   'Native NPC work: traders, floor guards, chief and day/night patrol; Medic/Robotics',
   'Priority: 3 protection/medicine/robotics; 2 finish an existing carry; 1 role work/posts',
   'Talk to the police chief: choose a confirmed casualty, confirm replacement for 10000 cats; night patrol squad 20000 cats',
+  'KS.evacPlan() - READ-ONLY preview of "leave town": which squads would leave and why others are skipped',
   'KS.status()    - module/core status',
   'KS.scan()      - one-shot read-only scan of PLAYER-owned shops',
   'KS.list()      - detected shops',

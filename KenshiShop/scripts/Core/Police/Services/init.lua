@@ -75,6 +75,41 @@ local function playerWallet(player)
  local balance=Live.call(wallet,'getMoney')
  if type(balance)=='number' and balance==Live.call(player,'getMoney') then return wallet end
 end
+-- READ-ONLY departure preview for KS.evacPlan(): same tower checks as the
+-- dialogue context, without a player speaker, then scope and squad selection.
+-- Nothing is queued, saved, paid or changed.
+function M.evacuationPreview()
+ local Evacuees=require('Core.Police.Services.Evacuees')
+ local out={}
+ local function add(text)out[#out+1]=text;report('EVAC_PREVIEW',text)end
+ add('store_ready='..tostring(Store.evacuationReady())..' hooks='..tostring(hooksInstalled))
+ local keys={}
+ for key in pairs(chiefs)do keys[#keys+1]=key end
+ table.sort(keys)
+ if #keys==0 then add('NO_CHIEF_OBSERVED: wait until the police tower and its chief are loaded, then retry');return out end
+ for _,key in ipairs(keys)do
+  local chief=Live.call(chiefs[key],'getCharacter')
+  local own=Live.call(chief,'getOwnerships')
+  local building=Live.call(field(own,'_homeBuilding'),'getBuilding')
+  local town=Live.call(building,'getTown')
+  local townID=id(town)
+  if not chief or Live.call(chief,'isDead')~=false or sid(chief)~='7310-KenshiShop.mod' then
+   add('tower='..key..' CHIEF_UNAVAILABLE')
+  elseif not building or id(building)~=key or sid(building)~=Config.tower or type(townID)~='string' then
+   add('tower='..key..' CHIEF_TOWER_UNAVAILABLE')
+  else
+   local ctx={chief=chief,building=building,key=key,town=townID,townObject=town}
+   add('tower='..key..' town='..townID..' town_player='..tostring(Live.call(Live.call(town,'getFaction'),'isThePlayer'))
+    ..' already_evacuating='..tostring(Store.evacuation(townID)~=nil))
+   local property,why=PropertyReturn.prepare(ctx)
+   add('property_scope='..(property and 'OK' or ('FAIL '..tostring(why))))
+   local ok,lines=pcall(Evacuees.inspect,ctx,property and property.buildings or {})
+   if ok then for _,line in ipairs(lines)do add(line)end
+   else add('INSPECT_ERROR '..tostring(lines))end
+  end
+ end
+ return out
+end
 function M.newLedgerOffered()
  return hooksInstalled and Store.canStartNewOrders()
 end
