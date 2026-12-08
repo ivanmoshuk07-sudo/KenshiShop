@@ -6,8 +6,10 @@ local logged={}
 KenshiLua={log=function(line)logged[#logged+1]=line end}
 local hooks={}
 Events={on=function(event,fn)hooks[#hooks+1]={event=event,fn=fn};return #hooks end,off=function()end}
-local minute=0
-package.loaded['Core.NPC.LiveState']={clock=function()return minute end}
+local minute,ready,clockReads=0,true,0
+package.loaded['Core.NPC.LiveState']={
+ readyWorld=function()return ready and {} or nil end,
+ clock=function()clockReads=clockReads+1;assert(ready,'clock read from an uninitialized world');return minute end}
 local Perf=require('Core.Perf')
 local function frames(n)for _=1,n do hooks[1].fn()end end
 local function perfLines()
@@ -77,6 +79,14 @@ test('frame hook time counts toward worst frame, other labels do not',function()
  Perf.reset()
  Perf.call('ctrl.busy',function()local t=os.clock();while os.clock()-t<0.003 do end end);frames(1)
  assert(tonumber(Perf.lines('t')[1]:match('worst_frame_ms=([%d%.]+)'))<1)
+end)
+
+test('main menu: the game clock is never read before the world is ready',function()
+ Perf.reset();logged={};ready=false;clockReads=0;minute=0
+ frames(300)
+ assert(clockReads==0 and #perfLines()==0)
+ ready=true;minute=1000;frames(30);assert(clockReads==1)
+ minute=1060;frames(30);assert(perfLines()[1]:find('reason=game_hour'))
 end)
 
 print('Perf measurement tests passed: '..count)

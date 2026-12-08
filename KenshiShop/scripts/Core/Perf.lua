@@ -71,7 +71,14 @@ function M.flush(reason)
 end
 
 local function gameMinute()
- local ok,v=pcall(function()return require('Core.NPC.LiveState').clock()end)
+ -- The game clock is read only from an initialized world, as everywhere else
+ -- in the mod. In the main menu GameWorld exists but is not initialized, and
+ -- reading its timestamp is a native access violation that pcall cannot catch
+ -- (1.1.2-perf1 crashed on the main menu this way).
+ local Live=require('Core.NPC.LiveState')
+ local ready,w=pcall(Live.readyWorld)
+ if not ready or not w then return nil end
+ local ok,v=pcall(Live.clock)
  return ok and type(v)=='number' and v or nil
 end
 local function tick()
