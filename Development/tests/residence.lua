@@ -6,8 +6,12 @@ local function test(name,fn)fn();count=count+1;print('PASS '..name)end
 local Residence=require('Core.NPC.Residence')
 local function faction(id)return {getData=function()return {stringID=id}end}end
 local function handle(p)return {getPlatoon=function()return p end,toString=function()return 'h:'..p.pid end}end
+local homes={}
 local function platoon(pid,template,factionID)
- local p={pid=pid,squadTemplate={stringID=template}}
+ local p={pid=pid,squadTemplate={stringID=template},squadType=1}
+ p.getSquadType=function(self)return self.squadType end
+ p.setSquadType=function(self,k)self.squadType=k end
+ p.getOwnerships=function()return {setHomeBuilding=function(_,h,k)homes[pid]={h:toString(),k}end}end
  p.getPlatoonStringID=function()return pid end
  p.getFaction=function()return faction(factionID or '400-KenshiShop.mod')end
  p.getHandle=function()return handle(p)end
@@ -26,11 +30,13 @@ local function trader()
  return t
 end
 
-test('Mars in the bar resident slot is replaced by the bartender',function()
- local b=building(platoon('Merchants_18','11802-KenshiShop.mod'))
+test('Mars in the bar resident slot becomes roaming and the bartender takes the slot',function()
+ local mars=platoon('Merchants_18','11802-KenshiShop.mod')
+ local b=building(mars)
  local ok,why=Residence.bind(b,trader(),platoon('Merchants_17','7800-KenshiShop.mod'))
- assert(ok and why=='NATIVE_SETTER' and b.calls==1,tostring(why))
+ assert(ok and why=='NATIVE_SETTER_PET_ROAMING' and b.calls==1,tostring(why))
  assert(b.residentSquad:getPlatoon().pid=='Merchants_16')
+ assert(mars.squadType==2 and homes.Merchants_18[1]=='bar' and homes.Merchants_18[2]==2)
 end)
 
 test('Bim in a resident slot is replaced as well',function()
@@ -49,7 +55,8 @@ end)
 
 test('the guard squad and an empty slot keep working as before',function()
  local guard=platoon('Merchants_17','7800-KenshiShop.mod')
- assert(Residence.bind(building(guard),trader(),guard))
+ local ok,why=Residence.bind(building(guard),trader(),guard)
+ assert(ok and why=='NATIVE_SETTER' and guard.squadType==1)
  assert(Residence.bind(building(nil),trader(),guard))
 end)
 
