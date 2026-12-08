@@ -78,7 +78,33 @@ end
 -- READ-ONLY departure preview for KS.evacPlan(): same tower checks as the
 -- dialogue context, without a player speaker, then scope and squad selection.
 -- Nothing is queued, saved, paid or changed.
-function M.evacuationPreview()
+-- Console helpers. The town is the one where the selected player character
+-- stands; it must be a player-owned town.
+local function selectedTown()
+ local c=Live.call(field(getPlayerInterface(),'selectedCharacter'),'getCharacter')
+ if not c then return nil,'SELECT_CHARACTER: select one of your characters inside the outpost' end
+ if Live.call(c,'isPlayerCharacter')~=true then return nil,'SELECTED_NOT_PLAYER_CHARACTER' end
+ local town=Live.call(c,'getCurrentTownLocation')
+ local townID=id(town)
+ if type(townID)~='string' or townID=='' then return nil,'SELECTED_CHARACTER_NOT_IN_TOWN' end
+ if Live.call(Live.call(town,'getFaction'),'isThePlayer')~=true then return nil,'TOWN_NOT_PLAYER_OWNED '..townID end
+ return town,townID,c
+end
+-- Observed chief of the tower in townID, with the same checks as the dialogue.
+local function towerChief(key)
+ local chief=Live.call(chiefs[key],'getCharacter')
+ local building=Live.call(field(Live.call(chief,'getOwnerships'),'_homeBuilding'),'getBuilding')
+ local town=Live.call(building,'getTown')
+ local townID=id(town)
+ if not chief or Live.call(chief,'isDead')~=false or sid(chief)~='7310-KenshiShop.mod' then return nil,'CHIEF_UNAVAILABLE' end
+ if not building or id(building)~=key or sid(building)~=Config.tower or type(townID)~='string' then return nil,'CHIEF_TOWER_UNAVAILABLE' end
+ return {chief=chief,building=building,key=key,town=townID,townObject=town}
+end
+
+-- READ-ONLY departure preview for KS.evacPlan() / KS.leaveTown(): same tower
+-- checks as the dialogue context, then scope and squad selection. Nothing is
+-- queued, saved, paid or changed. onlyTown limits it to one town.
+function M.evacuationPreview(onlyTown)
  local Evacuees=require('Core.Police.Services.Evacuees')
  local out={}
  local function add(text)out[#out+1]=text;report('EVAC_PREVIEW',text)end
@@ -86,29 +112,64 @@ function M.evacuationPreview()
  local keys={}
  for key in pairs(chiefs)do keys[#keys+1]=key end
  table.sort(keys)
- if #keys==0 then add('NO_CHIEF_OBSERVED: wait until the police tower and its chief are loaded, then retry');return out end
+ local shown=0
  for _,key in ipairs(keys)do
-  local chief=Live.call(chiefs[key],'getCharacter')
-  local own=Live.call(chief,'getOwnerships')
-  local building=Live.call(field(own,'_homeBuilding'),'getBuilding')
-  local town=Live.call(building,'getTown')
-  local townID=id(town)
-  if not chief or Live.call(chief,'isDead')~=false or sid(chief)~='7310-KenshiShop.mod' then
-   add('tower='..key..' CHIEF_UNAVAILABLE')
-  elseif not building or id(building)~=key or sid(building)~=Config.tower or type(townID)~='string' then
-   add('tower='..key..' CHIEF_TOWER_UNAVAILABLE')
-  else
-   local ctx={chief=chief,building=building,key=key,town=townID,townObject=town}
-   add('tower='..key..' town='..townID..' town_player='..tostring(Live.call(Live.call(town,'getFaction'),'isThePlayer'))
-    ..' already_evacuating='..tostring(Store.evacuation(townID)~=nil))
-   local property,why=PropertyReturn.prepare(ctx)
-   add('property_scope='..(property and 'OK' or ('FAIL '..tostring(why))))
+  local ctx,why=towerChief(key)
+  if not ctx then
+   if not onlyTown then add('tower='..key..' '..why) end
+  elseif not onlyTown or ctx.town==onlyTown then
+   shown=shown+1
+   add('tower='..key..' town='..ctx.town..' town_player='..tostring(Live.call(Live.call(ctx.townObject,'getFaction'),'isThePlayer'))
+    ..' already_evacuating='..tostring(Store.evacuation(ctx.town)~=nil))
+   local property,scopeWhy=PropertyReturn.prepare(ctx)
+   add('property_scope='..(property and 'OK' or ('FAIL '..tostring(scopeWhy))))
    local ok,lines=pcall(Evacuees.inspect,ctx,property and property.buildings or {})
    if ok then for _,line in ipairs(lines)do add(line)end
    else add('INSPECT_ERROR '..tostring(lines))end
   end
  end
+ if shown==0 then add('NO_CHIEF_OBSERVED: wait until the police tower and its chief are loaded, then retry') end
  return out
+end
+
+-- KS.leaveTown(): preview; KS.leaveTown(true): queue the same request as the
+-- chief's "leave town" dialogue line, with the selected character as player.
+function M.leaveTown(confirm)
+ local town,townID,player=selectedTown()
+ if not town then return {tostring(townID)} end
+ if Store.evacuation(townID) then return {'DEPARTURE_ALREADY_RUNNING town='..townID..'; stragglers later: KS.expel()'} end
+ local chief
+ for key in pairs(chiefs)do
+  local ctx=towerChief(key)
+  if ctx and ctx.town==townID then chief=ctx.chief end
+ end
+ if not chief then
+  return {'NO_CHIEF_IN_TOWN town='..townID..': the tower is not loaded yet or the town was already left (stragglers: KS.expel())'}
+ end
+ if not confirm then
+  local lines=M.evacuationPreview(townID)
+  lines[#lines+1]='PREVIEW only. Start the departure: KS.leaveTown(true)'
+  return lines
+ end
+ local ok,why=M.request('evacuate',chief,player)
+ report('CONSOLE_LEAVE_TOWN','town='..townID..' queued='..tostring(ok)..' reason='..tostring(why or 'NONE'))
+ if not ok then return {'LEAVE_TOWN_NOT_QUEUED '..tostring(why)} end
+ return {'LEAVE_TOWN_QUEUED town='..townID..': the chief message confirms the start; progress is in the log (NPC_CHIEF_EVACUATION_*)'}
+end
+
+-- KS.expel(): list stragglers; KS.expel(true): send them away.
+function M.expel(confirm)
+ local Evacuees=require('Core.Police.Services.Evacuees')
+ local town,townID=selectedTown()
+ if not town then return {tostring(townID)} end
+ if Store.evacuation(townID) then
+  return {'DEPARTURE_RUNNING town='..townID..': wait until it completes, then use KS.expel() for anyone left'}
+ end
+ local ok,lines=pcall(Evacuees.expel,town,townID,confirm==true)
+ if not ok then lines={'EXPEL_ERROR '..tostring(lines)} end
+ for _,line in ipairs(lines)do report('EXPEL',line)end
+ if not confirm then lines[#lines+1]='PREVIEW only. Send them: KS.expel(true)' end
+ return lines
 end
 function M.newLedgerOffered()
  return hooksInstalled and Store.canStartNewOrders()

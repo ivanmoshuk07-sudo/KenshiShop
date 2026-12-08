@@ -863,4 +863,20 @@ test('a later verified save reenables purchases after a transient native save fa
  emit('PlayerInterface::serialise',{},data());click('hire')
  assert(bank==80000 and spawns==1)
 end)
+test('console leaveTown/expel need a selected character inside a player town and change nothing otherwise',function()
+ fixture()
+ local before=bank
+ local saved=rawget(_G,'getPlayerInterface')
+ local selected
+ _G.getPlayerInterface=function()return {selectedCharacter={getCharacter=function()return selected end}}end
+ assert(Services.leaveTown(true)[1]:find('SELECT_CHARACTER',1,true))
+ assert(Services.expel(true)[1]:find('SELECT_CHARACTER',1,true))
+ local npcTown={getHandle=function()return {toString=function()return 'npc-town' end}end,
+  getFaction=function()return {isThePlayer=function()return false end}end}
+ selected={isPlayerCharacter=function()return true end,getCurrentTownLocation=function()return npcTown end}
+ assert(Services.leaveTown(true)[1]:find('TOWN_NOT_PLAYER_OWNED npc-town',1,true))
+ assert(Services.expel(true)[1]:find('TOWN_NOT_PLAYER_OWNED npc-town',1,true))
+ assert(bank==before and spawns==0)
+ _G.getPlayerInterface=saved
+end)
 print('Chief service payment/reload integration tests passed: '..count)

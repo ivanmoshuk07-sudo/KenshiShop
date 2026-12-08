@@ -143,4 +143,20 @@ local done,why=Evacuees.step(ctx2,plan2,p2,5)
 assert(not done and why=='EVACUATION_SQUAD_REMAINS stray',why)
 assert(not Evacuees.step(ctx2,plan2,p2,60))
 assert(Evacuees.step(ctx2,plan2,p2,125) and p2.leftBehind=='stray')
-print('Police evacuation native plan, safety, loaded/unloaded retreat, reload and scope OK')
+-- KS.expel(): a homeless straggler inside town is sent with the same retreat;
+-- a squad still serving an active shop is skipped; squads outside are ignored.
+applications=0
+local lost=squad('lost',nil,true)
+local busy=squad('busy','shop',true)
+local away,awayMembers=squad('away',nil,true)
+for _,m in ipairs(awayMembers)do m.char.position=300 end
+groups={{lost,busy,away},{}}
+local listed=table.concat(Evacuees.expel(town,'town',false),'\n')
+assert(applications==0,'preview must not send anyone')
+assert(listed:find('WOULD_SEND pid=lost',1,true) and listed:find('why=NO_HOME',1,true),listed)
+assert(listed:find('SKIP ACTIVE_SERVICE pid=busy',1,true) and not listed:find('pid=away',1,true),listed)
+local sent=table.concat(Evacuees.expel(town,'town',true),'\n')
+assert(applications==1 and sent:find('SENT pid=lost',1,true),sent)
+assert(retreating(lost) and not retreating(busy) and not retreating(away))
+assert(sent:find('summary town=town mode=SEND to_send=1 sent=1 already_outside=0 failed=0 skipped_active=1',1,true),sent)
+print('Police evacuation native plan, safety, loaded/unloaded retreat, reload, scope and expel OK')

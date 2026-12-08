@@ -4,7 +4,7 @@
 local Log = require('Diagnostics')
 local layoutsOK, Layouts = pcall(require, 'Layouts')
 if not layoutsOK then Layouts = {} end
-local API = {version = '1.0-beta.8.24-test2'}
+local API = {version = '1.0-beta.8.24-test3'}
 local state = {
     started = false, core = 'not started', coreError = nil,
     tracked = {}, order = {},
@@ -183,6 +183,8 @@ API.help = call('help',function()
   'Priority: 3 protection/medicine/robotics; 2 finish an existing carry; 1 role work/posts',
   'Talk to the police chief: choose a confirmed casualty, confirm replacement for 10000 cats; night patrol squad 20000 cats',
   'KS.evacPlan() - READ-ONLY preview of "leave town": which squads would leave and why others are skipped',
+  'KS.leaveTown() - preview leaving the town where your selected character stands; KS.leaveTown(true) - start it (same as the chief dialogue)',
+  'KS.expel() - list KenshiShop NPC still standing in that town; KS.expel(true) - send them away (buildings untouched)',
   'KS.status()    - module/core status',
   'KS.scan()      - one-shot read-only scan of PLAYER-owned shops',
   'KS.list()      - detected shops',
@@ -583,6 +585,21 @@ API.evacPlan = call('evacPlan',function()
  local services=rawget(_G,'KenshiShopPoliceServices')
  if not services or type(services.evacuationPreview)~='function' then return 'EVAC_PREVIEW_UNAVAILABLE: police services not started' end
  return join(services.evacuationPreview())..'\nFull lines: KenshiLua Log Viewer (NPC_CHIEF_EVAC_PREVIEW).'
+end)
+local function services(method)
+ local s=rawget(_G,'KenshiShopPoliceServices')
+ if not s or type(s[method])~='function' then return nil end
+ return s
+end
+API.leaveTown = call('leaveTown',function(confirm)
+ local s=services('leaveTown')
+ if not s then return 'LEAVE_TOWN_UNAVAILABLE: police services not started' end
+ return join(s.leaveTown(confirm==true))
+end)
+API.expel = call('expel',function(confirm)
+ local s=services('expel')
+ if not s then return 'EXPEL_UNAVAILABLE: police services not started' end
+ return join(s.expel(confirm==true))
 end)
 API.npcReport = call('npcReport',function()
  local Registry=require('Core.Registry')

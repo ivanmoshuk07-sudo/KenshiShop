@@ -376,4 +376,61 @@ function M.step(ctx,squads,progress,now)
  return pending==0,waiting
 end
 
+-- KS.expel(): re-send KenshiShop service squads that still stand inside a
+-- player town, with the same native retreat as the departure. Buildings and
+-- service records are not touched. Squads still serving an active shop are
+-- skipped; a full departure for them is KS.leaveTown(). confirm=false only
+-- lists what would happen.
+function M.expel(town,townID,confirm)
+ local lines={}
+ local function add(text)lines[#lines+1]=text end
+ local w=getGameWorld()
+ if not retreatData(w) then return {'EXPEL_UNAVAILABLE NATIVE_RETREAT_PACKAGE_UNAVAILABLE'} end
+ local groups,complete,why=Roster.platoons()
+ if not complete then return {'EXPEL_UNAVAILABLE '..tostring(why)} end
+ local counts={send=0,sent=0,outside=0,failed=0,skipped=0}
+ for list,group in ipairs(groups)do
+  for _,p in ipairs(group)do
+   local sid=template(p)
+   local cfg=Config.templates[sid]
+   if list==1 and cfg and factionID(p)==Config.faction then
+    local id=pid(p)
+    local ms=Transport.members(w,p,nil)
+    local inside=false
+    for _,m in ipairs(type(ms)=='table' and ms or {})do
+     if Live.call(m.char,'isDead')==false and not outside(town,m.char) then inside=true;break end
+    end
+    if inside then
+     local h=home(p)
+     local key=Origin.handleID(h)
+     local building=key and Live.call(h,'getBuilding')
+     local reason
+     if Store.retiredPlatoon(id) then reason='DEPARTED_BEFORE'
+     elseif not key then reason='NO_HOME'
+     elseif Store.retiredBuilding(key) then reason='HOME_RETIRED'
+     elseif Live.call(Live.call(building,'getFaction'),'isThePlayer')==true then reason='HOME_PLAYER_OWNED' end
+     local head='pid='..tostring(id)..' role='..cfg.shop..'/'..cfg.role..' home='..tostring(key)
+     if not reason then
+      counts.skipped=counts.skipped+1
+      add('SKIP ACTIVE_SERVICE '..head..' (full departure: KS.leaveTown)')
+     elseif not confirm then
+      counts.send=counts.send+1
+      add('WOULD_SEND '..head..' why='..reason)
+     else
+      counts.send=counts.send+1
+      local done,result=leave(w,town,p,{template=sid,building=key},{},false)
+      if done then counts.outside=counts.outside+1;add('ALREADY_OUTSIDE '..head)
+      elseif result=='EVACUATION_SQUAD_EN_ROUTE' then counts.sent=counts.sent+1;add('SENT '..head)
+      else counts.failed=counts.failed+1;add('FAILED '..head..' reason='..tostring(result))end
+     end
+    end
+   end
+  end
+ end
+ add('summary town='..tostring(townID)..' mode='..(confirm and 'SEND' or 'PREVIEW')
+  ..' to_send='..counts.send..' sent='..counts.sent..' already_outside='..counts.outside
+  ..' failed='..counts.failed..' skipped_active='..counts.skipped)
+ return lines
+end
+
 return M
