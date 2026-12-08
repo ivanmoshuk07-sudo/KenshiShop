@@ -134,6 +134,18 @@ tower.residentSquadTemplate={stringID=chiefSID}
 objects.squad=nil
 assert(Property.apply(ctx,plan.buildings,plan.property,squads))
 assert(tower.residentSquad:isNull() and tower.residentSquadTemplate==nil)
+-- A KenshiShop squad resident here but planned for another shop, and a
+-- resident handle whose platoon no longer exists, are both released.
+objects.mars={getPlatoonStringID=function()return 'mars'end,getFaction=function()return npc end,
+ squadTemplate={stringID='11802-KenshiShop.mod'}}
+local squadsMars={squad=squads.squad,mars={building='crematorium',template='11802-KenshiShop.mod',handle='mars'}}
+tower.residentSquad=hand('mars');tower.residentSquadTemplate={stringID=chiefSID}
+assert(Property.apply(ctx,plan.buildings,plan.property,squadsMars))
+assert(tower.residentSquad:isNull() and tower.residentSquadTemplate==nil)
+objects.mars=nil
+tower.residentSquad=hand('destroyed-platoon');tower.residentSquadTemplate={stringID=chiefSID}
+assert(Property.apply(ctx,plan.buildings,plan.property,squads))
+assert(tower.residentSquad:isNull() and tower.residentSquadTemplate==nil)
 tower.owner=npc
 tower.residentSquad=hand('visitor')
 objects.visitor={getFaction=function()return foreign end}
