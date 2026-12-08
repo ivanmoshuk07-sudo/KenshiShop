@@ -171,7 +171,8 @@ def mesh_materials(data):
 def audit_assets(mods):
     files = {p.relative_to(ROOT).as_posix().lower(): p
              for p in (ROOT / 'KenshiShop/character').rglob('*') if p.is_file()}
-    require(len(files) == 88, f'expected 88 character resources, found {len(files)}')
+    # 1.1.1: race assets come from the game (Kenshi/data/character); only the cat Mars ships its own.
+    require(len(files) == 4, f'expected 4 character resources (Mars), found {len(files)}')
     used = set()
     for mod in mods:
         for record in mod['records']:
@@ -196,7 +197,16 @@ def audit_assets(mods):
                     f'mesh does not link to {relative}')
             used.add(relative)
     require(used == files.keys(), f'unreferenced character resources: {sorted(files.keys() - used)}')
-    print('PASS all 88 character resources resolve, including OGRE mesh and skeleton references')
+    attach = b'.\\data\\ragdoll\\attachments-weapons.phs'
+    races = [r for mod in mods for r in mod['records']
+             if r.get('typecode') == 7 and r['name'].startswith(b'KS NoSever: ')]
+    blank = [r['name'].decode() for r in races
+             if dict(r['filename']).get(b'attachment points', b'') == b'']
+    require(not blank, f'races without weapon attachment points: {blank}')
+    require(any(dict(r['filename']).get(b'attachment points') == attach for r in races),
+            'vanilla weapon attachment points missing')
+    print(f'PASS all {len(files)} character resources resolve, including OGRE mesh and skeleton references; '
+          f'{len(races)} races have weapon attachment points')
 
 
 def audit_archive(path):
