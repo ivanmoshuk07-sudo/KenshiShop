@@ -8,17 +8,23 @@ local Home=require('Core.NPC.HomeAssignment')
 local Service=require('Core.NPC.ServiceTown')
 local Origin=require('Core.NPC.OriginTown')
 local Activate=require('Core.NPC.NativeActivation')
+local PostDuty=require('Core.NPC.PostDuty')
+local BAR_LABEL='KS Patrol hang out in a bar'
 local M={}
 function M.isWorkingPackage(cfg,name)
  local _,label=M.package(cfg)
  if not label then return false end
  if name==label then return true end
- if cfg.towerPosts then
-  if name=='KS Day patrol and tower rest' or name=='KSB2 Town patrol' or name=='KSB3 Hired night patrol' then return true end
+ if cfg.towerPosts or (cfg.role=='patrol' and cfg.serviceHired and not cfg.patrolNight) then
+  if name=='KSB2 Indoor guards' or name=='KS Day patrol and tower rest' or name=='KSB2 Town patrol' or name=='KSB3 Hired night patrol' then return true end
  end
  if cfg.role=='patrol' then
-  if cfg.patrolNight then return name=='KS Night patrol and tavern rest' end
-  if name=='KS Day patrol and tavern rest' then return true end
+  if name==BAR_LABEL or name=='KS Day patrol and recovery' or name=='KS Night patrol and recovery' then return true end
+  if cfg.patrolNight then return name=='KSB3 Hired night patrol' or name=='KS Night patrol and tavern rest' end
+  if name=='KSB2 Town patrol' or name=='KS Day patrol and tavern rest' then return true end
+  for _,version in ipairs({'KS90','KS87','KS86','KS85','KS84','KS83','KS82'})do
+   if name==version..' Town patrol' then return true end
+  end
  end
  if cfg.role=='undertaker' and (name=='KS Undertaker duty' or name=='KS Undertaker service') then return true end
  if cfg.role=='cat' and (name=='KS Mars bar and town' or name=='KS Mars passive bar and town'
@@ -29,7 +35,7 @@ function M.isWorkingPackage(cfg,name)
  end
  return name==({trader=(cfg.shop=='bar' or cfg.shop=='robotics') and 'KS Native Trader 24h' or 'KS Native Trader 06-23',guard='KS Native Indoor guards',chief='KS Native Police chief',patrol='KS Native Town patrol'})[cfg.role]
 end
-function M.package(cfg)
+function M.package(cfg,now)
  if cfg.role=='trader' then
   if cfg.shop=='bar' or cfg.shop=='robotics' then return '10000-KenshiShop.mod','KSB2 Trader 24h' end
   return '10001-KenshiShop.mod','KSB2 Trader 06-23'
@@ -39,8 +45,11 @@ function M.package(cfg)
  elseif cfg.role=='dog' then return '11703-KenshiShop.mod','KS Bim chief and town'
  elseif cfg.role=='cat' then return '12000-KenshiShop.mod','KS Mars town patrol'
  elseif cfg.role=='patrol' then
-  if cfg.patrolNight then return '11001-KenshiShop.mod','KSB3 Hired night patrol' end
-  return '10004-KenshiShop.mod','KSB2 Town patrol'
+  if type(now)=='number' and PostDuty.day(now)==(cfg.patrolNight==true) then
+   return '12106-KenshiShop.mod',BAR_LABEL
+  end
+  if cfg.patrolNight then return '12101-KenshiShop.mod','KS Night patrol and recovery' end
+  return '12100-KenshiShop.mod','KS Day patrol and recovery'
  end
 end
 local function say(s,event,why)
@@ -79,7 +88,7 @@ function M.ensurePassive(c)
  return Live.call(c,'getStandingOrder',passive)==true
 end
 function M.ensure(s,ms)
- local id,label=M.package(s.cfg)
+ local id,label=M.package(s.cfg,s.now)
  if not id then return false end
  local ap=Live.call(s.platoon,'getActivePlatoon')
  local lead=ap and Live.call(ap,'getSquadLeader')
@@ -95,6 +104,18 @@ function M.ensure(s,ms)
  end
  local bb=Live.call(lead,'getBlackboard')
  local current=bb and Live.call(bb,'getCurrentAIPackageName')
+ -- Switch only between our own shift packages. Retry interrupted handoffs
+ -- without re-initializing characters or counting a shift as mission drift.
+ if s.cfg.role=='patrol' then
+  if r.targetLabel~=label then r.tries=0;r.retryAt=nil;r.targetLabel=label end
+  if r.retryAt then
+   if s.now<r.retryAt then return false end
+   r.retryAt=nil;r.tries=0;r.missionDrifts=0;r.activation=nil;r.driftLimit=nil
+  end
+  if r.installed and current~=label and M.isWorkingPackage(s.cfg,current) then
+   r.installed=false;r.activation=nil;r.missionDrifts=0;r.driftLimit=nil
+  end
+ end
  if r.rosterDirty and (M.isWorkingPackage(s.cfg,current) or current=='KS Medic Robotics Rescue') then
   r.installed=false;r.homeDone=false;r.done=false;r.tries=0;r.rosterDirty=nil
  end
@@ -105,8 +126,12 @@ function M.ensure(s,ms)
   return false -- do not replace a later native contract/emergency package
  end
  r.done=false
- if r.tries>=3 then return false end
+ if r.tries>=3 then
+  if s.cfg.role=='patrol' and s.now then r.retryAt=s.now+10 end
+  return false
+ end
  if r.installed and (r.missionDrifts or 0)>=3 then
+  if s.cfg.role=='patrol' and s.now then r.retryAt=s.now+10 end
   if not r.driftLimit then say(s,'FAIL','MISSION_REBIND_LIMIT max=3');r.driftLimit=true end
   return false
  end
@@ -186,14 +211,14 @@ function M.ensure(s,ms)
    end
   end
  end
- if s.cfg.role~='undertaker' and not s.cfg.pet then
+ if s.cfg.role~='undertaker' and s.cfg.role~='patrol' and not s.cfg.pet then
   local nodeOK,nodeWhy=Nodes.ensure(s,s.building)
   if not nodeOK then
    if r.nodeWhy~=nodeWhy then say(s,'WAIT_NODES',nodeWhy);r.nodeWhy=nodeWhy end
    return false
   end
  end
- if Live.call(bb,'getCurrentAIPackageName')~=label then
+ if Live.call(bb,'getCurrentAIPackageName')~=label or (s.cfg.role=='patrol' and not r.installedLabel) then
   -- AI-only migration preserves approved stock, including saved care packages.
   local yes,err=pcall(bb.replaceAIPackage,bb,data)
   if not yes then return fail(s,r,'ASSIGN_FAILED '..tostring(err)) end
@@ -213,11 +238,12 @@ function M.ensure(s,ms)
  end
  local awake,err=Activate.ensure(r,ms)
  if not awake then return fail(s,r,'NATIVE_ACTIVATION '..tostring(err)) end
- r.done=true;r.installed=true
+ if s.cfg.role=='patrol' then r.tries=0 end
+ r.done=true;r.installed=true;r.installedLabel=label
  local priorities=s.cfg.role=='undertaker' and 'urgent=3 furnace_job=native'
   or (s.cfg.role=='cat' and 'passive=true')
   or (s.cfg.role=='dog' and 'urgent=3 work=2')
-  or 'urgent=3 rescue=2 work=1'
+  or 'urgent=3 work=1'
  say(s,'READY','package='..id..' label='..label..' service='..tostring(Origin.id(s.building:getTown()))..' '..priorities..' gameplay=UNVERIFIED')
  return true
 end

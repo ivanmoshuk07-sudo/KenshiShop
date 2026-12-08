@@ -30,6 +30,7 @@ jobs:
           lua Development/tests/native87.lua KenshiShop/scripts
           lua Development/tests/native88.lua KenshiShop/scripts
           lua Development/tests/post89.lua KenshiShop/scripts
+          lua Development/tests/patrol_rest.lua KenshiShop/scripts
           lua Development/tests/care90.lua KenshiShop/scripts
           lua Development/tests/relations_rescue.lua KenshiShop/scripts
           lua Development/tests/limbs91.lua KenshiShop/scripts
@@ -42,6 +43,7 @@ jobs:
           lua Development/tests/police_services.lua KenshiShop/scripts
           lua Development/tests/police_evacuees.lua KenshiShop/scripts
           lua Development/tests/police_property.lua KenshiShop/scripts
+          lua Development/tests/bar_furniture.lua KenshiShop/scripts
           lua Development/tests/crematorium.lua KenshiShop/scripts
       - name: Validate crematorium and preserved gameplay records
         run: python Development/tests/data_beta8_3.py

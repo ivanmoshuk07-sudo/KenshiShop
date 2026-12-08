@@ -235,7 +235,7 @@ test('hired patrol configuration restores its own ID and shift from the paid rec
  local b=fixture();local p=squad('paid','11000-KenshiShop.mod',b)
  Store.get().patrols.paid={base=6,number=2}
  local cfg=Roster.config(p)
- assert(not cfg.patrolNight and cfg.serviceHired and cfg.existingID=='paid' and cfg.towerPosts and cfg.role=='guard')
+ assert(not cfg.patrolNight and cfg.serviceHired and cfg.existingID=='paid' and not cfg.towerPosts and cfg.role=='patrol')
  Store.get().patrols.paid.number=1;cfg=Roster.config(p)
  assert(cfg.patrolNight and not cfg.towerPosts and cfg.streetSlotBase==6)
  p.squadTemplate.stringID='311-KenshiShop.mod';cfg=Roster.config(p)

@@ -415,7 +415,7 @@ function M.new(cfg)
    -- version stopped monitoring four stores and lost unfinished delivery.
    s.previousClock=now;s.nextCheck=0;s.phase=cfg.serviceHired and 'WAIT_ACTIVE' or 'WAIT_SAVED'
    s.saved=true;s.platoon=nil;s.orders={};s.baseline=nil;s.work=nil;s.catalog=nil;s.duty=nil;s.nextSupplyCheck=nil;s.supplyResetAt=nil;s.supplyFailures=nil
-   s.teleDue=nil;s.approach=nil;s.approachRetried=nil;s.approachChecks=nil
+   s.teleDue=nil;s.approach=nil;s.approachRetried=nil;s.approachChecks=nil;s.patrolRest=nil
    emit(s,'CLOCK_RESET_RECOVER','game_clock_decreased; read_only_saved_squad_lookup; no_new_spawn','clock_reset_recover_'..s.frames)
    return
   end
@@ -646,11 +646,11 @@ function M.new(cfg)
     -- Load callbacks may reuse the same building handle while old monitors exist.
     -- Reset stale native pointers; wait for read-only saved-squad resolution.
     s.handle=b:getHandle();s.platoon=nil;s.saved=true;s.phase='WAIT_SAVED'
-    s.nextCheck=0;s.previousClock=nil;s.orders={};s.baseline=nil;s.work=nil;s.catalog=nil;s.duty=nil;s.nextSupplyCheck=nil;s.supplyResetAt=nil;s.supplyFailures=nil
+    s.nextCheck=0;s.previousClock=nil;s.patrolRest=nil;s.orders={};s.baseline=nil;s.work=nil;s.catalog=nil;s.duty=nil;s.nextSupplyCheck=nil;s.supplyResetAt=nil;s.supplyFailures=nil
     return true,'LOAD_REFRESH_SAVED_LOOKUP; no_respawn'
    end
    s.handle=b:getHandle();s.phase='WAIT_SAVED';s.nextCheck=0
-   s.platoon=nil;s.saved=true;s.previousClock=nil;s.orders={};s.work=nil;s.catalog=nil;s.duty=nil;s.nextSupplyCheck=nil;s.supplyResetAt=nil;s.supplyFailures=nil
+   s.platoon=nil;s.saved=true;s.previousClock=nil;s.patrolRest=nil;s.orders={};s.work=nil;s.catalog=nil;s.duty=nil;s.nextSupplyCheck=nil;s.supplyResetAt=nil;s.supplyFailures=nil
    return attach(s),'SESSION_REATTACHED'
   end
   local ok,p,reason=pcall(Existing.find,b,cfg)

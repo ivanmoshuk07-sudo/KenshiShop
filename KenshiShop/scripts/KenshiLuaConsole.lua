@@ -4,7 +4,7 @@
 local Log = require('Diagnostics')
 local layoutsOK, Layouts = pcall(require, 'Layouts')
 if not layoutsOK then Layouts = {} end
-local API = {version = '1.0-beta.8.17'}
+local API = {version = '1.0-beta.8.23'}
 local state = {
     started = false, core = 'not started', coreError = nil,
     tracked = {}, order = {},
@@ -454,7 +454,8 @@ API.barSplitRepair = call('barSplitRepair',function(n)
  local b,err=resolve(n)
  if not b then return err end
  if shopID(b)~='100-KenshiShop.mod' then return 'NOT_BAR' end
- local success,detail=require('Core.Bar.Building.FurnitureRestore').apply(b,'MANUAL_ONCE')
+ local success,detail,status=require('Core.Bar.Building.FurnitureRestore').apply(b,'MANUAL_ONCE')
+ if status then return 'BAR_SPLIT_MANUAL '..detail end
  return 'BAR_SPLIT_MANUAL '..(success and 'PASS ' or 'FAILED ')..tostring(detail)
 end)
 API.shopFurnitureAudit = call('shopFurnitureAudit',function(n)

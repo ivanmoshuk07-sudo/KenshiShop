@@ -6,6 +6,7 @@ local Posts=require('Core.NPC.PostData')
 local Live=require('Core.NPC.LiveState')
 local Log=require('Diagnostics')
 local Transform=require('Transform')
+local PatrolRest=require('Core.NPC.PatrolRest')
 local M={}
 local tracePosts=false
 function M.setTrace(enabled)
@@ -61,13 +62,19 @@ end
 function M.tick(s,ms)
  if not s.work or not s.work.done or not s.building or type(s.now)~='number' then return end
  local role=s.cfg.role
- if role=='patrol' and s.cfg.shop~='police' then return end
  local day=M.day(s.now)
+ if role=='patrol' then
+  if s.cfg.shop=='police' then
+   local onDuty=day
+   if s.cfg.patrolNight then onDuty=not day end
+   PatrolRest.tick(s,ms,onDuty)
+  end
+  return
+ end
  local towerPosts=s.cfg.towerPosts
  local rotate=role=='guard' and not towerPosts
- local patrolActive=role=='patrol' and ((s.cfg.patrolNight and not day) or (not s.cfg.patrolNight and day))
  if role=='trader' and (s.cfg.shop=='bar' or s.cfg.shop=='robotics') then return end
- local state=s.postDuty or {members={},floorByMember={},patrolSlots={}};s.postDuty=state
+ local state=s.postDuty or {members={},floorByMember={}};s.postDuty=state
  local roster=rosterKey(ms)
  local rollback=state.lastNow and s.now<state.lastNow
  local awake=not state.nextWake or s.now>=state.nextWake or state.roster~=roster or rollback
@@ -100,7 +107,7 @@ function M.tick(s,ms)
  local present={};for _,m in ipairs(ms)do present[m.key]=true end
  for key in pairs(state.members)do
   if not present[key]then
-   state.members[key]=nil;state.floorByMember[key]=nil;state.patrolSlots[key]=nil
+   state.members[key]=nil;state.floorByMember[key]=nil
   end
  end
  Nodes.prune(s,ms)
@@ -122,10 +129,6 @@ function M.tick(s,ms)
  table.sort(ordered,function(a,b)return a.key<b.key end)
  for rank,m in ipairs(ordered)do
   local r=state.members[m.key] or {member=m.key,index=0,tries=0};state.members[m.key]=r
-  if role=='patrol' and state.patrolSlots[m.key]==nil then
-   local used={};for _,slot in pairs(state.patrolSlots)do used[slot]=true end
-   for slot=1,3 do if not used[slot] then state.patrolSlots[m.key]=slot;break end end
-  end
   if tracePosts then observe(s,r,m.char) else r.observeAt=nil end
   if role=='guard' and state.floorByMember[m.key]==nil then
    -- Native names persist in the save, so a surviving second-floor guard
@@ -140,21 +143,17 @@ function M.tick(s,ms)
   if due and r.tries<3 then
    local safe,why=Jobs.safe(m.char)
    if not safe then report(s,r,'DEFER',why)
-   elseif (role=='trader' and day) or patrolActive then
+   elseif role=='trader' and day then
     local ok,err=Jobs.clear(m.char)
     if ok then
      if r.node then Nodes.claim(s,nil,false,m)end
      r.node=nil;r.mode=mode;r.tries=0
-     if role=='patrol' then
-      report(s,r,s.cfg.patrolNight and 'NATIVE_PATROL_NIGHT' or 'NATIVE_PATROL_DAY',
-       'leader=36 followers=141 hours='..(s.cfg.patrolNight and '23_06' or '06_23'))
-     else report(s,r,'NATIVE_SHOPKEEPER','task=20')end
+     report(s,r,'NATIVE_SHOPKEEPER','task=20')
     else report(s,r,'DEFER',err)end
    else
     local list=M.candidates(s.cfg.shop,role,floor,towerPosts)
     local nextIndex=r.index%math.max(1,#list)+1
     local outside=role=='chief' and day
-    if role=='patrol' then outside=(s.cfg.streetSlotBase or 0)+(state.patrolSlots[m.key] or 0) end
     local index
     for offset=0,#list-1 do
      local candidate=(nextIndex+offset-1)%#list+1

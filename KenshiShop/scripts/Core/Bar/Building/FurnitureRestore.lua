@@ -9,6 +9,7 @@ local MAX_ATTEMPTS=3
 local MAX_FACTION_SQUADS=300
 local FRAMES={25,95,185}
 local TARGET='400-KenshiShop.mod'
+local PHASES={'NPC','PLAYER'}
 local function safe(obj,method,...)
  if not obj then return nil end
  local ok,fn=pcall(function()return obj[method] end)
@@ -57,18 +58,22 @@ local function findAP(faction,kind)
  end
  return nil,kind..'_ACTIVE_PLATOON_UNAVAILABLE'
 end
-local function verify(parent,items,plan,playerID)
- local wrong,unknown=0,0
- for i=1,#plan.owners do
-  local b=items[i]
-  if not b or safe(b,'isValid')~=true then unknown=unknown+1
-  else
-   local expected=plan.owners[i]=='PLAYER' and playerID or TARGET
-   local isPlayer=plan.owners[i]=='PLAYER'
-   if ownerID(b)~=expected or safe(b,'isThePlayer')~=isPlayer then wrong=wrong+1 end
+local function hasOwner(item,side,playerID)
+ local isPlayer=side=='PLAYER'
+ return ownerID(item)==(isPlayer and playerID or TARGET) and safe(item,'isThePlayer')==isPlayer
+end
+local function inspect(items,plan,playerID)
+ local pending={NPC={},PLAYER={}}
+ local missing={}
+ for index,side in ipairs(plan.owners) do
+  local item=items[index]
+  if safe(item,'isValid')~=true then
+   missing[#missing+1]=index
+  elseif not hasOwner(item,side,playerID) then
+   table.insert(pending[side],index)
   end
  end
- return wrong,unknown
+ return pending,missing
 end
 function M.apply(parent,source)
  if id(parent)~='100-KenshiShop.mod' then return false,'NOT_BAR' end
@@ -85,74 +90,56 @@ function M.apply(parent,source)
  if not player or not npc or factionID(npc)~=TARGET then return false,'OWNER_FACTIONS_UNAVAILABLE' end
  local playerID=factionID(player)
  if playerID==TARGET or playerID=='UNKNOWN' then return false,'INVALID_PLAYER_FACTION' end
- -- Read-only scan supplies a full, uniquely matched layout; no writes otherwise.
  local _,report,items,plan=Audit.auditBar(parent)
- if not items or not plan or #plan.owners~=101 then return false,'MATCH_NOT_READY '..tostring(report) end
- for i=1,101 do
-  if not items[i] or safe(items[i],'isValid')~=true then return false,'MATCH_INCOMPLETE index='..i end
- end
- local beforeWrong,beforeMissing=verify(parent,items,plan,playerID)
- if beforeMissing~=0 then return false,'MATCH_INVALID_ITEMS '..beforeMissing end
- if beforeWrong==0 then
-  Log.console('BAR_SPLIT_RESTORE building='..k..' source='..tostring(source)
-   ..' already_correct=101 player='..plan.player..' npc='..plan.npc..' shared='..plan.sharedTotal)
-  return true,'ALL_CORRECT'
- end
- local npcAP,npcWhy=findAP(npc,'NPC')
- local playerAP,playerWhy=findAP(player,'PLAYER')
- -- Do not risk partial mutations if either destination lacks a valid ActivePlatoon.
- local needPlayer,needNPC=false,false
- for i=1,101 do
-  local desired=plan.owners[i]
-  local goal=desired=='PLAYER' and playerID or TARGET
-  if ownerID(items[i])~=goal or safe(items[i],'isThePlayer')~=(desired=='PLAYER') then
-   if desired=='PLAYER' then needPlayer=true else needNPC=true end
+ if not items or not plan then return false,'MATCH_NOT_READY '..tostring(report) end
+ local pending,missing=inspect(items,plan,playerID)
+ local factions={NPC=npc,PLAYER=player}
+ local squads={}
+ -- Resolve both required destinations before changing ownership.
+ for _,side in ipairs(PHASES) do
+  if #pending[side]>0 then
+   local ap,why=findAP(factions[side],side)
+   if not ap then return false,side..'_AP_NOT_READY '..tostring(why) end
+   squads[side]=ap
   end
  end
- if needNPC and not npcAP then return false,'NPC_AP_NOT_READY '..tostring(npcWhy) end
- if needPlayer and not playerAP then return false,'PLAYER_AP_NOT_READY '..tostring(playerWhy) end
- local fixed,failed=0,0
  -- Change NPC items FIRST; restore seating allocated to player LAST.
- -- Never change seating already at its approved owner.
- for _,phase in ipairs({'NPC','PLAYER'}) do
-  for i=1,101 do
-   if plan.owners[i]==phase then
-    local b=items[i]
-    local desired=phase=='PLAYER' and playerID or TARGET
-    if ownerID(b)~=desired or safe(b,'isThePlayer')~=(phase=='PLAYER') then
-     local f=phase=='PLAYER' and player or npc
-     local ap=phase=='PLAYER' and playerAP or npcAP
-     local old=ownerID(b)
-     local ok,err=pcall(b.setFaction,b,f,ap)
-     local new=ownerID(b)
-     local isPlayer=safe(b,'isThePlayer')
-     if not ok or new~=desired or isPlayer~=(phase=='PLAYER') then
-      failed=failed+1
-      Log.error('BAR_SPLIT_ITEM_FAIL building='..k..' index='..i..' target='..phase
-       ..' before='..old..' actual='..new..' native_ok='..tostring(ok)..' err='..tostring(err))
-      return false,'NATIVE_ITEM_FAILED index='..i..' fixed='..fixed
-     end
-     fixed=fixed+1
-     safe(b,'notifyChange')
-     Log.info('BAR_SPLIT_ITEM_OK building='..k..' index='..i..' from='..old..' to='..desired)
-     -- Never permit child setter to change owner of the parent shop.
-     if ownerID(parent)~=TARGET or safe(parent,'isThePlayer')~=false then
-      Log.error('BAR_SPLIT_PARENT_CHANGED building='..k..' index='..i)
-      return false,'PARENT_CASCADE_DETECTED index='..i
-     end
+ local fixed=0
+ for _,side in ipairs(PHASES) do
+  for _,index in ipairs(pending[side]) do
+   local b=items[index]
+   if safe(b,'isValid')==true and not hasOwner(b,side,playerID) then
+    local old=ownerID(b)
+    local ok,err=pcall(b.setFaction,b,factions[side],squads[side])
+    if not ok or not hasOwner(b,side,playerID) then
+     Log.error('BAR_SPLIT_ITEM_FAIL building='..k..' index='..index..' target='..side
+      ..' before='..old..' actual='..ownerID(b)..' native_ok='..tostring(ok)..' err='..tostring(err))
+     return false,'NATIVE_ITEM_FAILED index='..index..' fixed='..fixed
+    end
+    fixed=fixed+1
+    safe(b,'notifyChange')
+    Log.info('BAR_SPLIT_ITEM_OK building='..k..' index='..index..' from='..old..' to='..ownerID(b))
+    if ownerID(parent)~=TARGET or safe(parent,'isThePlayer')~=false then
+     Log.error('BAR_SPLIT_PARENT_CHANGED building='..k..' index='..index)
+     return false,'PARENT_CASCADE_DETECTED index='..index
     end
    end
   end
  end
  if fixed>0 then safe(parent,'notifyChange') end
- local remaining,missing=verify(parent,items,plan,playerID)
- local detail='source='..tostring(source)..' fixed='..fixed..' remaining='..remaining
-  ..' missing='..missing..' shared='..plan.sharedTotal
+ if #pending.NPC+#pending.PLAYER>0 then pending,missing=inspect(items,plan,playerID) end
+ local remaining=#pending.NPC+#pending.PLAYER
+ local matched=#plan.owners-#missing
+ local status='INCOMPLETE'
+ if matched>0 and remaining==0 then status=#missing==0 and 'PASS' or 'PARTIAL' end
+ local detail='status='..status..' source='..tostring(source)..' matched='..matched..'/'..#plan.owners
+  ..' fixed='..fixed..' remaining='..remaining..' missing='..#missing..' shared='..plan.sharedTotal
   ..' shared_player='..plan.sharedPlayer..' shared_npc='..plan.sharedNPC
   ..' total_player='..plan.player..' total_npc='..plan.npc
-  ..' npc_ap='..tostring(npcWhy)..' player_ap='..tostring(playerWhy)
+ if #missing>0 then detail=detail..' missing_indices='..table.concat(missing,',') end
  Log.console('BAR_SPLIT_RESTORE building='..k..' '..detail)
- return remaining==0 and missing==0,detail
+ if status=='PASS' and fixed==0 then return true,'ALL_CORRECT' end
+ return status=='PASS',detail,status
 end
 function M.request(parent,source)
  if id(parent)~='100-KenshiShop.mod' then return false,'NOT_BAR' end
@@ -175,18 +162,21 @@ function M.request(parent,source)
   if s.frames<FRAMES[s.attempts+1] then return end
   s.attempts=s.attempts+1
   local b=safe(s.handle,'getBuilding')
-  local applied,passed,detail
+  local applied,passed,detail,status
   if not b or safe(b,'isValid')~=true then
    applied=false;detail='BUILDING_NOT_READY'
   else
-   applied,passed,detail=pcall(M.apply,b,s.source..'_TRY_'..s.attempts)
+   applied,passed,detail,status=pcall(M.apply,b,s.source..'_TRY_'..s.attempts)
   end
-  local success=applied and passed
+  local complete=applied and passed
+  local success=complete or status=='PARTIAL'
   local outcome=applied and tostring(detail) or tostring(passed or detail)
   Log.console('BAR_SPLIT_ATTEMPT building='..k..' attempt='..s.attempts..'/'..MAX_ATTEMPTS
-    ..' success='..tostring(success)..' '..outcome)
-  if success or s.attempts>=MAX_ATTEMPTS then
-   if not success then Log.error('BAR_SPLIT_RESTORE_STOP building='..k..' failed_after_3 reason='..outcome) end
+    ..' success='..tostring(success)..' complete='..tostring(complete)..' '..outcome)
+  if complete or s.attempts>=MAX_ATTEMPTS then
+   if not success then
+    Log.error('BAR_SPLIT_RESTORE_STOP building='..k..' failed_after_3 reason='..outcome)
+   end
    if s.hook then Events.off(s.hook);s.hook=nil end
    states[k]=nil
   end

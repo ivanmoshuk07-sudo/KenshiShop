@@ -86,7 +86,7 @@ def literal_requires(source):
 def audit_lua():
     scripts = ROOT / 'KenshiShop/scripts'
     files = set(scripts.rglob('*.lua'))
-    require(len(files) == 127, f'expected 127 Lua modules, found {len(files)}')
+    require(len(files) == 128, f'expected 128 Lua modules, found {len(files)}')
     seen, todo = set(), [scripts / 'init/main.lua']
     while todo:
         path = todo.pop()
@@ -103,14 +103,14 @@ def audit_lua():
     require(seen == files, 'unreachable Lua modules: ' + ', '.join(
         str(p.relative_to(scripts)) for p in sorted(files - seen)))
     for name in ['Core.lua', 'KenshiLuaConsole.lua']:
-        require("'1.0-beta.8.17'" in (scripts / name).read_text(encoding='utf-8'),
-                f'{name} does not identify beta.8.17')
-    print('PASS all 127 Lua modules reachable from init.main; literal requires resolve; beta version matches')
+        require("'1.0-beta.8.23'" in (scripts / name).read_text(encoding='utf-8'),
+                f'{name} does not identify beta.8.23')
+    print('PASS all 128 Lua modules reachable from init.main; literal requires resolve; beta version matches')
 
 
 def audit_mods():
     mods = []
-    for name, count in [('KenshiShop', 325), ('KenshiShop_LegendaryCompat', 73)]:
+    for name, count in [('KenshiShop', 332), ('KenshiShop_LegendaryCompat', 73)]:
         path = ROOT / name / (name + '.mod')
         mod = km.ler(path)
         require(km.serializar(mod) == path.read_bytes(), f'{name}: binary roundtrip differs')

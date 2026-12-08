@@ -10,7 +10,6 @@ local Evacuation=require('Core.Police.Services.Evacuation')
 local PropertyReturn=require('Core.Police.Services.PropertyReturn')
 local Controller=require('Core.NPC.Controller')
 local Transport=require('Core.NPC.Transport')
-local Nodes=require('Core.NPC.NativeNodes')
 local Posts=require('Core.NPC.PostDuty')
 local Work=require('Core.NPC.RoleAI')
 local Native=require('Core.NPC.NativeBridge')
@@ -28,6 +27,7 @@ local started,hooksReady,hooksInstalled,loadedSeen=false,false,false,false
 local frames,nextScan,epoch,sequence=0,0,0,0
 local indexed,recoverOrders,recoverPatrols,recoveryQueue=false,{},{},{}
 local pausedRecovery={}
+local nextPatrolCensus,pendingTowers={},{}
 local RECOVER_MINUTES=10
 local RECOVERY_CHECKS=6
 local MAX_HIRES=2
@@ -171,6 +171,10 @@ local function syncHireReceipt(pid,row)
  local order=Store.get().orders[row.order]
  if not order or order.kind~=hireKind(row.template) or type(order.metadata)~='table'
   or order.metadata.building~=row.building or order.metadata.town~=row.town then return nil end
+ local number=order.metadata.number
+ if order.kind=='hire' and (number==1 or number==2) then
+  row.number=number;row.base=number*3
+ end
  local oldPID=order.pid
  order.pid=pid;row.pid=pid
  if oldPID and oldPID~=pid then recoverPatrols[oldPID]=nil end
@@ -295,6 +299,10 @@ local function restoreTowerResident(building,preferred,paid,discovered)
   local row=currentID and Store.get().patrols[currentID]
   if not row then
    for _,candidate in ipairs(discovered or {})do if candidate.pid==currentID then row=candidate;break end end
+  end
+  if not row and nativeTemplate(current)==Config.dog and sid(building)==Config.tower
+   and Live.call(field(Live.call(current,'getOwnerships'),'_homeBuilding'),'toString')==id(building) then
+   row={building=id(building),town=id(Live.call(building,'getTown'))}
   end
   if not isHired(current) or nativeFaction(current)~=Config.faction
    or not row or row.building~=id(building) or row.town~=id(Live.call(building,'getTown')) then
@@ -452,23 +460,20 @@ function M.hiredDuty(s,ms)
   end
   return
  end
- if not s.postDuty then return end
  if not order or order.status~='pending' then return end
- local mode=s.cfg.towerPosts and 'FLOOR_0' or (Posts.day(s.now) and 'DAY' or 'NIGHT')
+ local day=Posts.day(s.now)
+ local mode=day and 'DAY' or 'NIGHT'
+ local onDuty=day~=(s.cfg.patrolNight==true)
+ if not s.patrolRest or s.patrolRest.onDuty~=onDuty then return end
  local count=0
  for _,m in ipairs(ms)do
-  if Live.call(m.char,'isDead')~=true then
-   local member=s.postDuty.members[m.key]
-   if not member or member.mode~=mode then return end
-   if s.cfg.towerPosts and (not member.node or member.node.outside~=false or member.node.floor~=0) then return end
-   count=count+1
-  end
+  if Live.call(m.char,'isDead')~=true then count=count+1 end
  end
  if count==0 then return end
  order.status='complete'
  report('HIRED_DUTY_READY','order='..order.id..' pid='..s.pid..' members='..count..' shift='..mode)
- if s.cfg.towerPosts then notify('Второй отряд получил посты внутри башни.')
- else notify('Патруль получил задачи. Днём — посты у башни, ночью — обход города.') end
+ if not s.cfg.patrolNight then notify('Дневной патруль прибыл. Обход города с 06:00 до 23:00.')
+ else notify('Ночной патруль приступил к службе. Днём раненые ищут кровать, остальные отдыхают в баре.') end
 end
 local function pendingUnknown(town)
  for _,order in pairs(Store.get().orders)do
@@ -508,39 +513,71 @@ end
 local function prepareNativePatrols(ctx)
  local state=Store.get()
  local count,highest,seen=0,0,{}
+ local slots,receipts={},{}
  for _,order in pairs(state.orders)do
   local meta=order.metadata
   if order.kind=='hire' and meta and meta.town==ctx.town
    and order.status~='cancelled' and order.status~='refunded' then
    count=count+1
    highest=math.max(highest,tonumber(meta.number) or 0)
-   if order.pid then seen[order.pid]=true end
+   if meta.number then slots[meta.number]=true end
+   if order.pid then seen[order.pid]=true;receipts[order.pid]=order end
   end
  end
  for pid,row in pairs(state.patrols)do
   if row.town==ctx.town and hireKind(row.template)=='hire' then
-   highest=math.max(highest,tonumber(row.number) or 0)
+   local number=row.number or (row.template==Config.hiredGuard and 2 or 1)
+   slots[number]=true
+   highest=math.max(highest,number)
    if not seen[pid] then count=count+1;seen[pid]=true end
   end
  end
  ctx.nativePatrols={}
  highest=math.max(count,highest)
- if ctx.openNewLedger or Store.legacyOrdersArchived() then
-  local existing,why=Roster.hiredInTown(ctx.town)
-  if not existing then return false,why end
-  for _,row in ipairs(existing)do
-   local prior=state.patrols[row.pid]
-   if prior then
-    if prior.building~=row.building or prior.town~=row.town then return false,'HIRED_NATIVE_HOME_CHANGED' end
-   elseif not seen[row.pid] then
-    highest=highest+1
-    row.number=highest;row.base=highest*3
-    ctx.nativePatrols[#ctx.nativePatrols+1]=row
+ local existing,why=Roster.hiredInTown(ctx.town,nil,ctx.censusTower)
+ if not existing then return false,why end
+ for _,row in ipairs(existing)do
+  local prior=state.patrols[row.pid]
+  if prior then
+   if prior.building~=row.building or prior.town~=row.town then return false,'HIRED_NATIVE_HOME_CHANGED' end
+  else
+   local receipt=receipts[row.pid]
+   local meta=receipt and receipt.metadata
+   if meta and (meta.building~=row.building or (meta.template and meta.template~=row.template)) then
+    return false,'HIRED_NATIVE_RECEIPT_MISMATCH'
    end
+   local number=(meta and meta.number) or (row.template==Config.hiredGuard and 2 or 1)
+   if not receipt and slots[number] then return false,'HIRED_NATIVE_SLOT_AMBIGUOUS' end
+   slots[number]=true;highest=math.max(highest,number)
+   row.order=receipt and receipt.id
+   row.number=number;row.base=number*3
+   ctx.nativePatrols[#ctx.nativePatrols+1]=row
   end
  end
  ctx.nextPatrolNumber=highest+1
  return true
+end
+local function rememberNativePatrols(ctx)
+ for _,row in ipairs(ctx.nativePatrols or {})do
+  Store.get().patrols[row.pid]=row
+  recoverPatrols[row.pid]=true
+ end
+end
+-- A save may contain live paid patrols even when its chief registry is empty.
+-- Reconcile from the tower monitor, including squads registered after load.
+local function checkTowerPatrols(s)
+ if not Store.ready() or not s.building then return end
+ local now=s.now or Live.clock()
+ if now<(nextPatrolCensus[s.key] or 0) then return end
+ nextPatrolCensus[s.key]=now+RECOVER_MINUTES
+ local town=id(Live.call(s.building,'getTown'))
+ if not town or Store.evacuation(town) then return end
+ if pendingUnknown(town) then return end
+ local ctx={town=town,censusTower=s.key}
+ if prepareNativePatrols(ctx) then
+  rememberNativePatrols(ctx)
+  nextPatrolCensus[s.key]=now+60
+ end
 end
 function M.hireOffer(chief,player)
  local ctx,why=context(chief,player)
@@ -597,10 +634,7 @@ local function openOrderLedger(ctx)
   hooksReady=hooksInstalled
   report('NEW_ORDERS_STARTED','town='..ctx.town)
  end
- for _,row in ipairs(ctx.nativePatrols or {})do
-  Store.get().patrols[row.pid]=row
-  recoverPatrols[row.pid]=true
- end
+ rememberNativePatrols(ctx)
  return true
 end
 local function replace(ctx,selectedID)
@@ -661,27 +695,6 @@ local function hire(ctx,nonce,kind)
   notify(kind=='cat' and 'Марс пока не может добраться до бара. Деньги не списаны.'
    or 'Отряд пока нельзя направить к башне. Деньги не списаны.',kind)
   return
- end
- if not pet then
-  local state={cfg=cfg,key=ctx.key,building=ctx.building}
-  local indices=Posts.candidates('police',cfg.role,0,cfg.towerPosts)
-  local verified=0
-  if cfg.towerPosts then
-   for _,index in ipairs(indices)do
-    if Nodes.available(state,index,false) and Nodes.target(state,ctx.building,{},index,false) then verified=verified+1 end
-    if verified==cfg.count then break end
-   end
-  elseif indices[1] then
-   for slot=1,cfg.count do
-    if Nodes.target(state,ctx.building,{},indices[1],base+slot) then verified=verified+1 end
-   end
-  end
-  if verified~=cfg.count then
-   report('HIRED_POST_PREFLIGHT','slot='..number..' verified='..verified)
-   notify(cfg.towerPosts and 'Внутри башни пока нет трёх доступных постов. Деньги не списаны.'
-    or 'У башни пока нет трёх доступных дневных постов. Деньги не списаны.')
-   return
-  end
  end
  local regular,reason=restoreTowerResident(ctx.building,nil,false,ctx.nativePatrols)
  local residentPID=Live.call(regular,'getPlatoonStringID')
@@ -806,6 +819,7 @@ local function process(request)
 end
 function M.observe(s,ms)
  if Store.retiredBuilding(s.key) then return end
+ if s.cfg.role=='chief' or (s.cfg.role=='patrol' and not s.cfg.serviceHired) then checkTowerPatrols(s) end
  -- The chief can report current native observations while past payments are
  -- quarantined. Confirmed current deaths may be visible as read-only rows.
  local bartender=s.cfg.shop=='bar' and s.cfg.role=='trader'
@@ -835,7 +849,8 @@ local function recover(task)
    local ok,why=finishHired(order,p,b)
    if not ok then reportHireWait(pid,why) end
   else
-   if not isHired(p) or not hireHome(p,b) then return end
+   if nativeTemplate(p)~=row.template or nativeFaction(p)~=Config.faction or not isHired(p)
+    or id(b)~=row.building or id(Live.call(b,'getTown'))~=row.town or not hireHome(p,b) then return end
    local regular,why=restoreTowerResident(b,nil,true)
    if not regular then reportHireWait(pid,why);return end
    local cfg=hiredConfig(pid,row)
@@ -939,12 +954,18 @@ local function recoveryStep(task)
  end
 end
 function M.tick()
- local restoring=Store.ready() and (not indexed or next(recoverOrders) or next(recoverPatrols))
+ local restoring=Store.ready() and (not indexed or next(recoverOrders) or next(recoverPatrols) or next(pendingTowers))
  local leaving=hooksInstalled and next(Store.get().evacuations)
  if #queue==0 and not restoring and not leaving then return end
  if not Live.readyWorld() then return end
  frames=frames+1
  indexWork()
+ if Store.ready() and next(pendingTowers) and (frames==1 or frames%60==0) then
+  local key=next(pendingTowers)
+  pendingTowers[key]=nil
+  local b=Roster.building(key)
+  if b and sid(b)==Config.tower and not Store.retiredBuilding(key) then checkTowerPatrols({building=b,key=key}) end
+ end
  local processed=false
  if #queue>0 then
   processed=true
@@ -968,10 +989,11 @@ function M.resetSession()
  for _,driver in pairs(drivers)do pcall(driver.resetSession)end
  queue={};drivers={};attached={};dialogueStatus={};hireWait={};frames=0;nextScan=0;epoch=epoch+1;sequence=0;loadedSeen=false
  indexed=false;recoverOrders={};recoverPatrols={};recoveryQueue={};pausedRecovery={}
- chiefs={}
+ chiefs={};nextPatrolCensus={};pendingTowers={}
  Evacuation.reset();Roster.reset();Dialogue.resetSession();Store.reset()
 end
-function M.buildingLoaded(key)
+function M.buildingLoaded(key,shop)
+ if key and shop=='police' then pendingTowers[key]=true;nextPatrolCensus[key]=nil end
  -- An unloaded or still-settling district gets a fresh bounded retry budget
  -- at the next native load, or when the player asks about hiring at its tower.
  local paused=pausedRecovery[key]

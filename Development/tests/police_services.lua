@@ -239,7 +239,8 @@ local function exerciseDuty()
      or {mode=clock%1440>=360 and clock%1440<1380 and 'DAY' or 'NIGHT'}
    end
    Services.hiredDuty({pid=pid,key=b:getHandle():toString(),now=clock,cfg=cfg,
-    work={done=true},postDuty={members=members}},p.members)
+    work={done=true},postDuty=cfg.towerPosts and {members=members} or nil,
+    patrolRest=not cfg.towerPosts and {onDuty=(clock%1440>=360 and clock%1440<1380)~=(cfg.patrolNight==true)} or nil},p.members)
   end
  end
 end
@@ -497,11 +498,56 @@ test('two extra squads cost once each, keep distinct duties and close further hi
  assert(bank==60000 and spawns==2 and adopts==2)
  assert(Store.get().patrols.hired1.base==3 and Store.get().patrols.hired2.base==6)
  assert(native.hired1.squadTemplate.stringID==Config.hired and monitorConfigs.hired1.patrolNight)
- assert(native.hired2.squadTemplate.stringID==Config.hiredGuard and monitorConfigs.hired2.towerPosts)
+ assert(native.hired2.squadTemplate.stringID==Config.hiredGuard and (monitorConfigs.hired2.role=="patrol" and not monitorConfigs.hired2.patrolNight))
  local slot,why=Services.hireOffer(chief,player);assert(slot==nil and why=='HIRE_LIMIT')
  click('hire');assert(bank==60000 and spawns==2)
  assert(tower.residentSquad:getPlatoon()==original,'factory-created hired patrol must not replace the tower resident')
  recover();recover();assert(adopts==2,'observation must not repeatedly reset hired AI')
+end)
+test('an existing night patrol and unregistered tower dog allow only the day hire',function()
+ fixture()
+ priorPatrols={{pid='old-night',building='tower',town='city',template=Config.hired}}
+ native['old-night']=squad('old-night',Config.hired,tower)
+ native.dog=squad('dog',Config.dog,tower)
+ tower:setResidentSquad(native.dog)
+ assert(Services.hireOffer(chief,player)==2)
+ click('hire')
+ assert(bank==80000 and spawns==1 and tower.residentSquad:getPlatoon()==original)
+ assert(Store.get().patrols['old-night'].number==1 and Store.get().patrols.hired1.number==2)
+ assert(Services.hireOffer(chief,player)==nil)
+end)
+test('tower load recovers both existing patrols by template without hiring or opening dialogue',function()
+ fixture()
+ priorPatrols={{pid='day',building='tower',town='city',template=Config.hiredGuard},
+  {pid='night',building='tower',town='city',template=Config.hired}}
+ for _,row in ipairs(priorPatrols)do native[row.pid]=squad(row.pid,row.template,tower,{member(row.pid)}) end
+ Services.buildingLoaded('tower','police');recover();recover()
+ assert(monitors.night and monitors.day)
+ assert(Store.get().patrols.night.number==1 and Store.get().patrols.day.number==2)
+ assert(monitorConfigs.night.patrolNight and not monitorConfigs.day.patrolNight)
+ reload();recover();recover()
+ assert(monitorConfigs.night.existingID=='night' and monitorConfigs.day.existingID=='day')
+ assert(spawns==0 and bank==100000 and Store.get().seq==0 and adopts==4)
+end)
+test('load restores a stale shift number from the paid receipt for this platoon',function()
+ fixture();click('hire');click('hire')
+ Store.get().patrols.hired1.number=2;Store.get().patrols.hired2.number=1
+ reload();recover();recover()
+ assert(monitorConfigs.hired1.patrolNight and not monitorConfigs.hired2.patrolNight)
+ assert(Store.get().patrols.hired1.base==3 and Store.get().patrols.hired2.base==6)
+ assert(spawns==2 and bank==60000)
+end)
+test('a missing registry row retains the original paid slot for legacy templates',function()
+ fixture();click('hire');click('hire')
+ local row=Store.get().patrols.hired2
+ native.hired2.squadTemplate.stringID=Config.hired
+ local order=Store.get().orders[row.order];order.metadata.template=Config.hired
+ Store.get().patrols.hired2=nil
+ priorPatrols={{pid='hired2',building='tower',town='city',template=Config.hired}}
+ reload();Services.buildingLoaded('tower','police');recover();recover()
+ local restored=Store.get().patrols.hired2
+ assert(restored.number==2 and restored.order==order.id and not monitorConfigs.hired2.patrolNight)
+ assert(spawns==2 and bank==60000)
 end)
 test('stale simultaneous quotes cannot purchase a different squad',function()
  fixture()
@@ -530,7 +576,7 @@ test('missing exterior spawn or funds do not charge or allocate',function()
  fixture();blockSpawn=true;click('hire');assert(bank==100000 and spawns==0)
  blockSpawn=false;bank=19999;click('hire');assert(bank==19999 and spawns==0)
  bank=100000;blockSpawn=true;click('hire');assert(bank==100000 and spawns==0)
- blockSpawn=false;postsReady=false;click('hire');assert(bank==100000 and spawns==0)
+ blockSpawn=false;postsReady=false;click('hire');assert(bank==80000 and spawns==1)
 end)
 test('hired checkout waits for observed native duty before closing the paid order',function()
  fixture();dutyReady=false;click('hire')
@@ -556,7 +602,7 @@ test('three legacy paid squads reattach when the last hire displaced the tower r
  local save=data();emit('PlayerInterface::serialise',{},save);emit('PlayerInterface::loadFromSerialise',{},save)
  local before=adopts;recover()
  assert(tower.residentSquad:getPlatoon()==original and adopts==before+3 and bank==40000 and spawns==3)
- assert(monitorConfigs.hired2.towerPosts and monitorConfigs.hired2.template==Config.hired)
+ assert((monitorConfigs.hired2.role=="patrol" and not monitorConfigs.hired2.patrolNight) and monitorConfigs.hired2.template==Config.hired)
  click('hire');assert(bank==40000 and spawns==3)
  assert(Store.get().orders['3'].status=='pending')
  dutyReady=true;exerciseDuty();assert(Store.get().orders['3'].status=='complete' and bank==40000 and spawns==3)
