@@ -426,6 +426,26 @@ function M.evacuationCorrupt()return diagnostic.departureError~=nil end
 function M.evacuation(town)return departure.evacuations[town]end
 function M.retiredBuilding(key)return departure.buildings[key]==true end
 function M.retiredPlatoon(pid)return departure.squads[pid]==true end
+function M.hasRetiredPlatoons()return departureReady and next(departure.squads)~=nil end
+-- KS.expel(): a re-sent straggler joins the departed set, so the despawn
+-- watcher removes it once it stands outside the town.
+function M.retirePlatoon(pid)
+ if not departureReady then return false,'STORE_DEPARTURE_NOT_READY'end
+ if type(pid)~='string' or pid=='' then return false,'STORE_PLATOON_ID_INVALID'end
+ departure.squads[pid]=true
+ return true
+end
+-- After the watcher removed every member, the identity is released so a later
+-- squad that reuses the same platoon string ID is never treated as departed.
+-- A pid still named by a running departure plan stays retired.
+function M.releasePlatoon(pid)
+ if not departureReady or departure.squads[pid]~=true then return false end
+ for _,plan in pairs(departure.evacuations)do
+  if type(plan)=='table' and type(plan.squads)=='table' and plan.squads[pid]~=nil then return false end
+ end
+ departure.squads[pid]=nil
+ return true
+end
 function M.beginEvacuation(town,plan)
  if not departureReady then return false,'STORE_DEPARTURE_NOT_READY'end
  if departure.evacuations[town] then return false,'STORE_DEPARTURE_ALREADY_STARTED'end

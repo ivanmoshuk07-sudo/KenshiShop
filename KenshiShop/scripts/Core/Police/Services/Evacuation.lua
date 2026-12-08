@@ -52,6 +52,9 @@ function M.tick(now,report,notify,stopServices)
    local ok,done,why=pcall(step)
    if ok and done then
     attempts[townID]=nil
+    if retry.progress.leftBehind then
+     report('EVACUATION_LEFT_BEHIND','town='..townID..' squads='..retry.progress.leftBehind)
+    end
     report('EVACUATION_COMPLETE','town='..townID)
     notify('Сотрудники покинули город. Здания и мебель переданы игроку, записи города очищены.')
    else

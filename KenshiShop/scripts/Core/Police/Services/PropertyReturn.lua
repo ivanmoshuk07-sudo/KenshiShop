@@ -220,15 +220,23 @@ end
 local function clearResident(b,k,squads,residentHandles)
  local h=field(b,'residentSquad')
  local p=call(h,'getPlatoon')
- local row=squads and squads[call(p,'getPlatoonStringID')]
+ local pid=call(p,'getPlatoonStringID')
+ local row=squads and squads[pid]
  local handleID=id(h)
  if p then
   local faction=ownerID(call(p,'getFaction'))
   if not faction then return false end
   if faction~=Config.faction then return true end
-  if not row or row.building~=k or field(field(p,'squadTemplate'),'stringID')~=row.template then return false end
+  -- Any KenshiShop squad is released with the departing town, also one the
+  -- game had made resident of another shop (seen in game: bar 3107 resident
+  -- KS Town Merchants_15, Mars, instead of its trader).
+  if not row or row.building~=k or field(field(p,'squadTemplate'),'stringID')~=row.template then
+   Log.console('NPC_CHIEF_RESIDENT_RELEASED building='..k..' resident='..tostring(pid)..' case=KENSHISHOP_OTHER_SHOP')
+  end
  elseif handleID and residentHandles[handleID]~=k then
-  return false
+  -- The resident platoon no longer exists (removed after leaving, or stale
+  -- after a reload): the handle points at nothing, clearing it is safe.
+  Log.console('NPC_CHIEF_RESIDENT_RELEASED building='..k..' resident_handle='..handleID..' case=PLATOON_GONE')
  end
  if handleID then
   -- KenshiLua's setResidentSquad requires a non-null Platoon*. Use a

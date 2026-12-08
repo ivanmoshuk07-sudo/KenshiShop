@@ -8,11 +8,13 @@ local Origin=require('Core.NPC.OriginTown')
 local Transport=require('Core.NPC.Transport')
 local Activate=require('Core.NPC.NativeActivation')
 local Posts=require('Core.NPC.PostJobs')
+local Despawn=require('Core.Police.Services.Despawn')
 
 local M={}
 local RETREAT='11303-KenshiShop.mod'
 local CHECK_MINUTES=5
 local MISSING_MINUTES=10
+local REMAINING_MINUTES=120
 
 local function dataID(data)return Origin.field(data,'stringID')end
 local function factionID(p)return dataID(Live.call(Live.call(p,'getFaction'),'getData'))end
@@ -21,6 +23,23 @@ local function home(p)return Origin.field(Live.call(p,'getOwnerships'),'_homeBui
 local function pid(p)return Live.call(p,'getPlatoonStringID')end
 local function retreatData(world)
  return Live.call(Origin.field(world,'gamedata'),'getData',RETREAT,72)
+end
+
+-- Platoon.isDead is not used: in game it was true for squads whose members
+-- were alive and working (engineering trader at its post, Joe, Mars), so
+-- those squads were skipped and stayed in town. A squad is dead only when it
+-- is loaded and every member is dead; an unloaded squad counts as alive.
+local function allDead(ms)
+ if type(ms)~='table' or #ms==0 then return false end
+ for _,m in ipairs(ms)do
+  if Live.call(m.char,'isDead')~=true then return false end
+ end
+ return true
+end
+local function membersDead(w,p)
+ if not Live.call(p,'getActivePlatoon') then return false end
+ local ms=Transport.members(w,p,nil)
+ return allDead(ms)
 end
 
 local function serviceTown(ctx)
@@ -34,6 +53,7 @@ function M.plan(ctx,buildings)
  if not retreatData(getGameWorld()) then return nil,'NATIVE_RETREAT_PACKAGE_UNAVAILABLE' end
  local groups,complete,why=Roster.platoons()
  if not complete then return nil,why end
+ local w=getGameWorld()
  local squads,known={},{}
  local saved=Store.get()
  for _,row in pairs(saved.roster)do
@@ -51,11 +71,11 @@ function M.plan(ctx,buildings)
     if factionID(p)~=Config.faction or type(id)~='string' or id=='' then
      return nil,'EVACUATION_PLATOON_UNVERIFIED'
     end
-    if Origin.field(p,'isDead')~=true and not Origin.npc(Origin.field(Live.call(p,'getOwnerships'),'_homeTown')) then
+    if not membersDead(w,p) and not Origin.npc(Origin.field(Live.call(p,'getOwnerships'),'_homeTown')) then
      return nil,'EVACUATION_NATIVE_HOMETOWN_UNAVAILABLE '..id
     end
     squads[id]={building=key,template=sid,handle=Origin.id(p)}
-   elseif Config.templates[sid] and factionID(p)==Config.faction and Origin.field(p,'isDead')~=true then
+   elseif Config.templates[sid] and factionID(p)==Config.faction and not membersDead(w,p) then
     local nativeTown=Origin.id(Origin.field(Live.call(p,'getBlackboard'),'targetTown'))
     if nativeTown==ctx.town or (known[id] and not key) then
      return nil,'EVACUATION_SERVICE_HOME_LOADING '..tostring(id)
@@ -69,6 +89,85 @@ function M.plan(ctx,buildings)
   return nil,'EVACUATION_CHIEF_PLATOON_UNVERIFIED'
  end
  return squads
+end
+
+-- READ-ONLY diagnostic for KS.evacPlan(). Mirrors the selection rules of
+-- M.plan for every KenshiShop-faction platoon and reports why each squad is
+-- included, skipped or blocking. It never writes engine state.
+function M.inspect(ctx,buildings)
+ local lines={}
+ local function add(text)lines[#lines+1]=text end
+ buildings=buildings or {}
+ local w=getGameWorld()
+ add('town='..tostring(ctx.town)..' anchor='..tostring(ctx.key)
+  ..' service_town='..tostring(serviceTown(ctx)~=nil)..' retreat_package='..tostring(retreatData(w)~=nil))
+ local list={}
+ for k in pairs(buildings)do list[#list+1]=k end
+ table.sort(list)
+ add('scope_buildings='..#list..' '..table.concat(list,','))
+ local groups,complete,why=Roster.platoons()
+ add('roster_complete='..tostring(complete)..' reason='..tostring(why or 'NONE'))
+ local saved=Store.get()
+ local known={}
+ for _,row in pairs(saved.roster or {})do
+  if row.town==ctx.town and row.pid and buildings[row.building] and not row.dead then known[row.pid]='roster' end
+ end
+ for pidKey,row in pairs(saved.patrols or {})do
+  if row.town==ctx.town and buildings[row.building] then known[pidKey]='patrol' end
+ end
+ local counts={INCLUDE=0,SKIP=0,BLOCK=0,OTHER=0}
+ for index,group in ipairs(groups or {})do
+  for _,p in ipairs(group)do
+   local id=pid(p)
+   local sid=template(p)
+   local cfg=Config.templates[sid]
+   local key=Origin.handleID(home(p))
+   local faction=factionID(p)
+   local flagDead=Origin.field(p,'isDead')==true
+   local dead=membersDead(w,p)
+   local own=Live.call(p,'getOwnerships')
+   local homeTown=Origin.field(own,'_homeTown')
+   local nativeTown=Origin.id(Origin.field(Live.call(p,'getBlackboard'),'targetTown'))
+   local memberHomes,memberNote={},'unloaded'
+   if index==1 then
+    local ms,err=Transport.members(w,p,cfg and cfg.count or 1)
+    if ms then
+     memberNote=tostring(#ms)
+     local seen={}
+     for _,m in ipairs(ms)do
+      local mh=Origin.handleID(Origin.field(Live.call(m.char,'getOwnerships'),'_homeBuilding')) or 'nil'
+      if not seen[mh] then seen[mh]=true;memberHomes[#memberHomes+1]=mh..(buildings[mh] and '(scope)' or '') end
+     end
+    else memberNote='ERR:'..tostring(err) end
+   end
+   local decision
+   if buildings[key] and cfg then
+    if faction~=Config.faction or type(id)~='string' or id=='' then decision='BLOCK EVACUATION_PLATOON_UNVERIFIED'
+    elseif not dead and not Origin.npc(homeTown) then decision='BLOCK EVACUATION_NATIVE_HOMETOWN_UNAVAILABLE'
+    else decision='INCLUDE' end
+   elseif cfg and faction==Config.faction and not dead then
+    if nativeTown==ctx.town or (known[id] and not key) then decision='BLOCK EVACUATION_SERVICE_HOME_LOADING'
+    elseif not key then decision='SKIP HOME_BUILDING_NULL'
+    else decision='SKIP HOME_OUTSIDE_SCOPE' end
+   elseif not cfg then decision='OTHER TEMPLATE_NOT_KENSHISHOP_SERVICE'
+   else decision='OTHER DEAD_OR_FOREIGN' end
+   local head=decision:match('^%u+')
+   counts[head]=(counts[head] or 0)+1
+   add(decision..' pid='..tostring(id)..' list='..(index==1 and 'active' or 'unloaded')
+    ..' template='..tostring(sid)..' role='..tostring(cfg and (cfg.shop..'/'..cfg.role) or 'nil')
+    ..' faction='..tostring(faction)..' dead='..tostring(dead)..' platoon_flag_dead='..tostring(flagDead)
+    ..' home='..tostring(key)..' home_in_scope='..tostring(buildings[key]==true)
+    ..' home_town='..tostring(Origin.id(homeTown))..' home_town_npc='..tostring(Origin.npc(homeTown))
+    ..' target_town='..tostring(nativeTown)..' known='..tostring(known[id] or 'no')
+    ..' members='..memberNote..' member_homes='..(#memberHomes>0 and table.concat(memberHomes,',') or '-'))
+  end
+ end
+ local squads,planWhy=M.plan(ctx,buildings)
+ local planned=0
+ for _ in pairs(squads or {})do planned=planned+1 end
+ add('summary include='..counts.INCLUDE..' skip='..counts.SKIP..' block='..counts.BLOCK..' other='..counts.OTHER
+  ..' plan_result='..(squads and ('OK squads='..planned) or ('FAIL '..tostring(planWhy))))
+ return lines
 end
 
 local function members(w,p,cfg)
@@ -85,10 +184,32 @@ local function members(w,p,cfg)
  return list
 end
 
+-- Body-state reads (isDown, isUnconcious, isCrippled) are not used here: on
+-- KenshiShop's custom races they reported Mars as down while he stood and
+-- worked, which held the whole departure. The native retreat order is safe
+-- for a member who really is down; he leaves when he can walk. Being carried,
+-- combat, fleeing and carrying a person still wait.
+local function blocking(c)
+ local carried=Live.call(c,'isBeingCarried')
+ if carried==nil then return true,'UNKNOWN_isBeingCarried' end
+ if carried then return true,'isBeingCarried' end
+ local combat=Live.call(c,'isInCombatMode',true,true)
+ if combat==nil then return true,'UNKNOWN_COMBAT' end
+ if combat then return true,'COMBAT' end
+ local fleeing=Live.call(c,'isFleeing')
+ if fleeing==nil then return true,'UNKNOWN_FLEEING' end
+ if fleeing then return true,'FLEEING' end
+ local load=Live.call(c,'getCarryingObject')
+ local empty=load and Live.call(load,'isNull')
+ if empty==nil then return true,'UNKNOWN_CARRYING' end
+ if not empty then return true,'CARRYING_PERSON' end
+ return false
+end
+
 local function canDetach(ms)
  for _,m in ipairs(ms or {})do
   if Live.call(m.char,'isDead')~=true then
-   local halted,why=Live.halted(m.char)
+   local halted,why=blocking(m.char)
    if halted then return false,why end
    local orders=Live.call(m.char,'getOrdersReciever')
    if type(Live.call(orders,'hasOrders'))~='boolean' then return false,'EVACUATION_MEMBER_ORDERS_UNAVAILABLE' end
@@ -127,7 +248,7 @@ local function leave(w,town,p,row,state,unloaded)
  if not h or (building and building~=row.building) then return false,'EVACUATION_SERVICE_HOME_CHANGED' end
  local ms,why=members(w,p,cfg)
  if why or (not ms and not unloaded) then return false,why or 'EVACUATION_PLATOON_LOADING' end
- local dead=Origin.field(p,'isDead')==true
+ local dead=allDead(ms)
  local bb=Live.call(p,'getBlackboard')
  local package=Live.call(bb,'getCurrentPackage')
  local origin=Origin.field(own,'_homeTown')
@@ -229,21 +350,127 @@ function M.step(ctx,squads,progress,now)
  end
  local world=getGameWorld()
  local waiting,pending=nil,0
+ local reasons={}
  for id,row in pairs(squads)do
   local state=progress.squads[id] or {};progress.squads[id]=state
   local target=targets[id]
-  if target then
+  if target and Despawn.touched(id) then
+   -- The watcher removes members once they are outside; wait only for the
+   -- ones still inside the town. The size-checked roster no longer applies.
+   state.missingAt=nil
+   local inside=false
+   local ms=not target.unloaded and Transport.members(world,target.platoon,nil)
+   for _,m in ipairs(type(ms)=='table' and ms or {})do
+    if Live.call(m.char,'isDead')~=true and not outside(town,m.char) then inside=true;break end
+   end
+   if inside then pending=pending+1;reasons[#reasons+1]=tostring(id)..':EVACUATION_SQUAD_EN_ROUTE' end
+  elseif target then
    state.missingAt=nil
    local done,reason=leave(world,town,target.platoon,row,state,target.unloaded)
-   if not done then pending=pending+1;waiting=reason end
+   if not done then pending=pending+1;reasons[#reasons+1]=tostring(id)..':'..tostring(reason) end
+  elseif Despawn.touched(id) then
+   -- Removed by the watcher: gone for good, not a transient load gap.
+   state.missingAt=nil
   else
    -- A transient empty roster at game load is not an evacuation result.
    if not state.missingAt or state.missingAt>now then state.missingAt=now end
-   if now-state.missingAt<MISSING_MINUTES then pending=pending+1;waiting='EVACUATION_NATIVE_ROSTER_SETTLING' end
+   if now-state.missingAt<MISSING_MINUTES then pending=pending+1;reasons[#reasons+1]=tostring(id)..':EVACUATION_NATIVE_ROSTER_SETTLING' end
+  end
+ end
+ -- Name every waiting squad, so the log shows who holds the departure.
+ if #reasons>0 then table.sort(reasons);waiting=table.concat(reasons,' | ') end
+ if pending==0 then
+  -- Final census: a living KenshiShop service NPC outside the plan that still
+  -- stands inside the town blocks completion. After REMAINING_MINUTES the
+  -- departure completes anyway and names the squads, so it can never stall.
+  local remaining={}
+  for list,group in ipairs(groups)do
+   for _,p in ipairs(group)do
+    local id=pid(p)
+    if list==1 and not squads[id] and Config.templates[template(p)] and factionID(p)==Config.faction then
+     local ms=Transport.members(world,p,nil)
+     for _,m in ipairs(type(ms)=='table' and ms or {})do
+      if Live.call(m.char,'isDead')==false and not outside(town,m.char) then
+       remaining[#remaining+1]=tostring(id);break
+      end
+     end
+    end
+   end
+  end
+  if #remaining>0 then
+   table.sort(remaining)
+   progress.remainingSince=progress.remainingSince or now
+   local names=table.concat(remaining,',')
+   if now-progress.remainingSince<REMAINING_MINUTES then
+    progress.wait='EVACUATION_SQUAD_REMAINS '..names
+    return false,progress.wait
+   end
+   progress.leftBehind=names
   end
  end
  progress.wait=waiting
  return pending==0,waiting
+end
+
+-- KS.expel(): re-send KenshiShop service squads that still stand inside a
+-- player town, with the same native retreat as the departure. Buildings and
+-- service records are not touched. Squads still serving an active shop are
+-- skipped; a full departure for them is KS.leaveTown(). confirm=false only
+-- lists what would happen.
+function M.expel(town,townID,confirm)
+ local lines={}
+ local function add(text)lines[#lines+1]=text end
+ local w=getGameWorld()
+ if not retreatData(w) then return {'EXPEL_UNAVAILABLE NATIVE_RETREAT_PACKAGE_UNAVAILABLE'} end
+ local groups,complete,why=Roster.platoons()
+ if not complete then return {'EXPEL_UNAVAILABLE '..tostring(why)} end
+ local counts={send=0,sent=0,outside=0,failed=0,skipped=0}
+ for list,group in ipairs(groups)do
+  for _,p in ipairs(group)do
+   local sid=template(p)
+   local cfg=Config.templates[sid]
+   if list==1 and cfg and factionID(p)==Config.faction then
+    local id=pid(p)
+    local ms=Transport.members(w,p,nil)
+    local inside=false
+    for _,m in ipairs(type(ms)=='table' and ms or {})do
+     if Live.call(m.char,'isDead')==false and not outside(town,m.char) then inside=true;break end
+    end
+    if inside then
+     local h=home(p)
+     local key=Origin.handleID(h)
+     local building=key and Live.call(h,'getBuilding')
+     local reason
+     if Store.retiredPlatoon(id) then reason='DEPARTED_BEFORE'
+     elseif not key then reason='NO_HOME'
+     elseif Store.retiredBuilding(key) then reason='HOME_RETIRED'
+     elseif Live.call(Live.call(building,'getFaction'),'isThePlayer')==true then reason='HOME_PLAYER_OWNED' end
+     local head='pid='..tostring(id)..' role='..cfg.shop..'/'..cfg.role..' home='..tostring(key)
+     if not reason then
+      counts.skipped=counts.skipped+1
+      add('SKIP ACTIVE_SERVICE '..head..' (full departure: KS.leaveTown)')
+     elseif not confirm then
+      counts.send=counts.send+1
+      add('WOULD_SEND '..head..' why='..reason)
+     else
+      counts.send=counts.send+1
+      local done,result=leave(w,town,p,{template=sid,building=key},{},false)
+      local sent=done or result=='EVACUATION_SQUAD_EN_ROUTE'
+      local retired,retireWhy=true,nil
+      if sent and not Store.retiredPlatoon(id) then retired,retireWhy=Store.retirePlatoon(id) end
+      local tail=sent and not retired and (' (not marked as departed: '..tostring(retireWhy)..'; it will walk home)') or ''
+      if done then counts.outside=counts.outside+1;add('ALREADY_OUTSIDE '..head..tail)
+      elseif sent then counts.sent=counts.sent+1;add('SENT '..head..tail)
+      else counts.failed=counts.failed+1;add('FAILED '..head..' reason='..tostring(result))end
+     end
+    end
+   end
+  end
+ end
+ add('summary town='..tostring(townID)..' mode='..(confirm and 'SEND' or 'PREVIEW')
+  ..' to_send='..counts.send..' sent='..counts.sent..' already_outside='..counts.outside
+  ..' failed='..counts.failed..' skipped_active='..counts.skipped)
+ return lines
 end
 
 return M
