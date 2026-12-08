@@ -6,12 +6,15 @@ local Ownership=require('Core.Ownership.Registry')
 local Retirement=require('Core.Ownership.Retirement')
 local Factions=require('Core.FactionRelations')
 local Care=require('Core.NPC.NativeCare')
-local M={version='1.1.1'}
+local M={version='1.1.2-perf1'}
 local started=false
 local npcLoadedLogged={}
 function M.start()
  if started then return end
  started=true
+ -- 1.1.2 measurement build: one PERF summary per game hour in the KenshiLua log.
+ local perfOK,perfStatus=pcall(function()return require('Core.Perf').start()end)
+ if not perfOK or perfStatus~=true then Log.error('PERF_START '..tostring(perfStatus))end
  local serviceOK,serviceStatus=pcall(function()return require('Core.Police.Services').start()end)
  if not serviceOK or serviceStatus~=true then Log.error('NPC_CHIEF_SERVICE_START '..tostring(serviceStatus))end
  Events.on('Building::_NV_notifyConstructionComplete',function(building)

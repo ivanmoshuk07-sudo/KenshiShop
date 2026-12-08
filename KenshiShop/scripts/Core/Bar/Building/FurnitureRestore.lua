@@ -152,7 +152,7 @@ function M.request(parent,source)
  if old and old.hook then return true,'ALREADY_SCHEDULED' end
  local s={key=k,handle=h,source=tostring(source or 'UNKNOWN'),attempts=0,frames=0}
  states[k]=s
- local ok,hook=pcall(Events.on,'MyGUI::Gui::eventFrameStart',function()
+ local ok,hook=pcall(require('Core.Perf').on,'BarFurnitureRestore',function()
   if Retirement.retired(k) then M.retire(k);return end
   s.frames=s.frames+1
   if s.attempts>=MAX_ATTEMPTS or s.frames>FRAMES[MAX_ATTEMPTS]+3 then

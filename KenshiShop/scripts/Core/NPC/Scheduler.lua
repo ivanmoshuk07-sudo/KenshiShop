@@ -85,7 +85,7 @@ function M.new(shop,roles)
   local s={key=key,handle=h,started=time,next=1,stage='WAIT_FIRST_SQUAD',events={},frames=0,retries={}}
   states[key]=s
   emit(s,'SCHEDULED','squads='..#roles..' first_after=1_game_minute step=5_game_minutes (second_at_6)')
-  local installed,id=pcall(Events.on,'MyGUI::Gui::eventFrameStart',function()
+  local installed,id=pcall(require('Core.Perf').on,'Scheduler',function()
    local good,err=pcall(tick,s)
    if not good then emit(s,'SCHEDULE_ERROR',tostring(err));s.stage='FAILED_TIMER';unhook(s) end
   end)

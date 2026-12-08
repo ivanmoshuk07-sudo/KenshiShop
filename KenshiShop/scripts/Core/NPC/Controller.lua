@@ -2,6 +2,7 @@
 local Log=require('Diagnostics')
 local T=require('Core.NPC.Transport')
 local Live=require('Core.NPC.LiveState')
+local Perf=require('Core.Perf')
 local Existing=require('Core.NPC.ExistingSquads')
 local Appearance=require('Core.NPC.Appearance')
 local SupplyQueue=require('Core.NPC.SupplyQueue')
@@ -450,7 +451,7 @@ function M.new(cfg)
    return
   end
   if s.phase=='BLOCKED_AMBIGUOUS' then s.nextCheck=now+AUDIT_MINUTES;return end
-  local ms,ap,err=squadMembers(s)
+  local ms,ap,err=Perf.call('ctrl.members',squadMembers,s)
   if not ms then
    s.nextCheck=now+AUDIT_MINUTES
    emit(s,'MONITOR_PAUSED',tostring(err),'pause_'..tostring(err))
@@ -458,10 +459,10 @@ function M.new(cfg)
   end
   -- Register before delivery/work safety gates, including unconscious or
   -- carrying NPCs. Native lifetime/race hooks remove stale registrations.
-  NoSever.tick(s,ms)
+  Perf.call('ctrl.NoSever',NoSever.tick,s,ms)
   local services=rawget(_G,'KenshiShopPoliceServices')
   if type(services)=='table' and type(services.observe)=='function' then
-   local ok,why=pcall(services.observe,s,ms)
+   local ok,why=pcall(Perf.call,'ctrl.observe',services.observe,s,ms)
    if not ok then emit(s,'SERVICE_OBSERVER_FAILED',tostring(why),'service_observer_failed')end
   end
   local keys={};for _,m in ipairs(ms)do keys[#keys+1]=m.key end;table.sort(keys)
@@ -477,15 +478,15 @@ function M.new(cfg)
    end
   end
   if s.phase=='DELIVERED' then
-   supplyAudit(s,ms,now)
-   local residentOK=Residence.ensure(s,b)
-   if residentOK then Work.ensure(s,ms);Catalog.ensure(s,ms)end
+   Perf.call('ctrl.supply',supplyAudit,s,ms,now)
+   local residentOK=Perf.call('ctrl.Residence',Residence.ensure,s,b)
+   if residentOK then Perf.call('ctrl.Work',Work.ensure,s,ms);Perf.call('ctrl.Catalog',Catalog.ensure,s,ms)end
    if cfg.role=='trader' then
-    pcall(function()require('Core.Ownership.Registry').monitorResident(cfg.shop,b,now)end)
+    pcall(Perf.call,'ctrl.ownerMonitor',function()require('Core.Ownership.Registry').monitorResident(cfg.shop,b,now)end)
    end
    if residentOK then
-    Duty.tick(s,ms,b)
-    if cfg.serviceHired and services and services.hiredDuty then services.hiredDuty(s,ms)end
+    Perf.call('ctrl.Duty',Duty.tick,s,ms,b)
+    if cfg.serviceHired and services and services.hiredDuty then Perf.call('ctrl.hiredDuty',services.hiredDuty,s,ms)end
    end
    s.nextCheck=now+1
    return
@@ -544,7 +545,7 @@ function M.new(cfg)
  local function attach(s,delayFrames)
   if s.hook then return true end
   local id,why=MonitorQueue.add(function()
-   local good,reason=pcall(tick,s)
+   local good,reason=pcall(Perf.call,'monitor.'..cfg.shop..'.'..cfg.role,tick,s)
    if cfg.serviceHired then s.platoon=nil;s.building=nil end
    if not good then
     Log.error('NPC_MONITOR_EXCEPTION shop='..cfg.shop..' '..tostring(reason))
