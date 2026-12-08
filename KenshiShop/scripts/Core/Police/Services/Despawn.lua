@@ -8,6 +8,9 @@
 -- character is resolved again right before destroy, as KenshiCoop's
 -- REPLICATION_PITFALLS (#15) requires. A fully removed platoon identity is
 -- released, so a later squad reusing the same string ID is never touched.
+-- A member still inside the town STUCK_MINUTES after its squad was first seen
+-- there (path blocked, e.g. Mars standing where Kenshi logs "Edge path
+-- impossible") is removed where it stands.
 local Config=require('Core.Police.Services.Config')
 local Store=require('Core.Police.Services.Store')
 local Roster=require('Core.Police.Services.Roster')
@@ -18,8 +21,10 @@ local Log=require('Diagnostics')
 
 local M={}
 local CHECK_FRAMES=120
+local STUCK_MINUTES=60
 local REASON='KenshiShop: left town'
 local frames,touched,disabled=0,{},nil
+local insideSince={}
 
 local function report(text)Log.console('KS_DESPAWN '..text)end
 local function dataID(d)return Origin.field(d,'stringID')end
@@ -46,6 +51,8 @@ function M.scan()
  if not w then return 0 end
  local groups,complete=Roster.platoons()
  if not complete then return 0 end
+ local okClock,now=pcall(Live.clock)
+ if not okClock then now=nil end
  local victims,present={},{}
  for list,group in ipairs(groups)do
   for _,p in ipairs(group)do
@@ -60,8 +67,19 @@ function M.scan()
      if busy then
       present[id].skip='ACTIVE_HOME '..tostring(home)
      else
+      local inside={}
       for _,m in ipairs(type(ms)=='table' and ms or {})do
-       if not insidePlayerTown(m.char) then victims[#victims+1]={pid=id,key=m.key,hand=Live.call(m.char,'getHandle')} end
+       if not insidePlayerTown(m.char) then victims[#victims+1]={pid=id,key=m.key,hand=Live.call(m.char,'getHandle'),why='OUTSIDE'}
+       else inside[#inside+1]=m end
+      end
+      if #inside==0 then insideSince[id]=nil
+      elseif now then
+       if not insideSince[id] or insideSince[id]>now then insideSince[id]=now end
+       if now-insideSince[id]>=STUCK_MINUTES then
+        for _,m in ipairs(inside)do
+         victims[#victims+1]={pid=id,key=m.key,hand=Live.call(m.char,'getHandle'),why='STUCK'}
+        end
+       end
       end
      end
     else
@@ -80,7 +98,7 @@ function M.scan()
     removed=removed+1;touched[v.pid]=true
     local row=present[v.pid]
     if row and row.members>0 then row.members=row.members-1 end
-    report('pid='..v.pid..' member='..v.key..' result=DESTROYED')
+    report('pid='..v.pid..' member='..v.key..' result=DESTROYED why='..v.why)
    else
     report('pid='..v.pid..' member='..v.key..' result=DESTROY_FAILED '..tostring(result))
     if not ok then
@@ -95,6 +113,7 @@ function M.scan()
  for id in pairs(touched)do
   local row=present[id]
   if (not row or row.members==0) and Store.releasePlatoon(id) then
+   insideSince[id]=nil
    report('pid='..id..' result=RELEASED (no members left)')
   end
  end
@@ -114,7 +133,7 @@ function M.status()
 end
 
 function M.reset()
- frames=0;touched={};disabled=nil
+ frames=0;touched={};disabled=nil;insideSince={}
 end
 
 return M

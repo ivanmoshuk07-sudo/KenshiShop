@@ -22,7 +22,9 @@ end}
 local playerTown={getFaction=function()return {isThePlayer=function()return true end}end}
 local npcTown={getFaction=function()return {isThePlayer=function()return false end}end}
 local destroyed,throw={},nil
+local hours=100
 local world={initialized=true,gameResetting=false,
+ getTimeStamp_inGameHours=function()return {getTotalHours=function()return hours end}end,
  destroy=function(_,c,justUnloaded,reason)
   if throw then error(throw) end
   assert(justUnloaded==false and reason=='KenshiShop: left town')
@@ -69,6 +71,16 @@ pass()
 assert(#destroyed==2,'nothing more to do; busy, serving and unloaded squads untouched')
 assert(retired.busy and retired.far)
 
+-- A member that cannot leave (blocked path) is removed in place after 60
+-- game minutes inside; a moving squad is not.
+local stuckCat=char('m1',playerTown)
+local mars=squad('mars',nil,{stuckCat})
+retired.mars=true;groups={{mars},{}}
+pass();assert(#destroyed==2,'just started: waits')
+hours=hours+0.5;pass();assert(#destroyed==2,'30 game minutes: still waits')
+hours=hours+0.6;pass()
+assert(destroyed[3]=='m1' and released[#released]=='mars','stuck member removed after 60 game minutes and released')
+assert(table.concat(require('Diagnostics').history(10),'\n'):find('member=m1 result=DESTROYED why=STUCK',1,true))
 -- A binding failure stops the watcher instead of repeating every pass.
 throw='bad overload'
 local lost=squad('lost',nil,{char('l1',nil)})
@@ -76,7 +88,7 @@ retired.lost=true;groups={{lost},{}}
 pass()
 assert(not Despawn.touched('lost') and Despawn.status():find('DISABLED',1,true))
 throw=nil;pass()
-assert(#destroyed==2,'disabled until reset')
+assert(#destroyed==3,'disabled until reset')
 Despawn.reset();pass()
-assert(destroyed[3]=='l1' and Despawn.status():find('watcher=ON',1,true))
-print('Departed NPC watcher: outside-only removal, handle re-resolve, active-home guard, release and disable OK')
+assert(destroyed[4]=='l1' and Despawn.status():find('watcher=ON',1,true))
+print('Departed NPC watcher: outside-only removal, stuck timeout, handle re-resolve, active-home guard, release and disable OK')
