@@ -203,6 +203,9 @@ def audit_assets(mods):
     blank = [r['name'].decode() for r in races
              if dict(r['filename']).get(b'attachment points', b'') == b'']
     require(not blank, f'races without weapon attachment points: {blank}')
+    stale = [r['name'].decode() for r in races for key, value in r['filename']
+             if key.startswith(b'part map') and value.lower().endswith(b'mask_default.dds')]
+    require(not stale, f'races reference missing .dds part maps: {stale}')
     require(any(dict(r['filename']).get(b'attachment points') == attach for r in races),
             'vanilla weapon attachment points missing')
     print(f'PASS all {len(files)} character resources resolve, including OGRE mesh and skeleton references; '
