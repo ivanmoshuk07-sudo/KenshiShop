@@ -42,6 +42,7 @@ jobs:
           lua Development/tests/police_recruit.lua KenshiShop/scripts
           lua Development/tests/police_services.lua KenshiShop/scripts
           lua Development/tests/police_evacuees.lua KenshiShop/scripts
+          lua Development/tests/police_despawn.lua KenshiShop/scripts
           lua Development/tests/police_property.lua KenshiShop/scripts
           lua Development/tests/bar_furniture.lua KenshiShop/scripts
           lua Development/tests/crematorium.lua KenshiShop/scripts

@@ -8,6 +8,7 @@ local Dialogue=require('Core.Police.Services.Dialogue')
 local Recruit=require('Core.Police.Services.Recruit')
 local Evacuation=require('Core.Police.Services.Evacuation')
 local PropertyReturn=require('Core.Police.Services.PropertyReturn')
+local Despawn=require('Core.Police.Services.Despawn')
 local Controller=require('Core.NPC.Controller')
 local Transport=require('Core.NPC.Transport')
 local Posts=require('Core.NPC.PostDuty')
@@ -157,6 +158,13 @@ function M.leaveTown(confirm)
  return {'LEAVE_TOWN_QUEUED town='..townID..': the chief message confirms the start; progress is in the log (NPC_CHIEF_EVACUATION_*)'}
 end
 
+-- TEST KS.despawnChief(): list departed chiefs; true queues them for removal
+-- once unloaded (Core.Police.Services.Despawn).
+function M.despawnChief(confirm)
+ local ok,lines=pcall(Despawn.chief,confirm==true)
+ if not ok then return {'DESPAWN_ERROR '..tostring(lines)} end
+ return lines
+end
 -- KS.expel(): list stragglers; KS.expel(true): send them away.
 function M.expel(confirm)
  local Evacuees=require('Core.Police.Services.Evacuees')
@@ -1086,7 +1094,7 @@ function M.resetSession()
  queue={};drivers={};attached={};dialogueStatus={};hireWait={};frames=0;nextScan=0;epoch=epoch+1;sequence=0;loadedSeen=false
  indexed=false;recoverOrders={};recoverPatrols={};recoveryQueue={};pausedRecovery={}
  chiefs={};nextPatrolCensus={};pendingTowers={}
- Evacuation.reset();Roster.reset();Dialogue.resetSession();Store.reset()
+ Evacuation.reset();Roster.reset();Dialogue.resetSession();Store.reset();Despawn.reset()
 end
 function M.buildingLoaded(key,shop)
  if key and shop=='police' then pendingTowers[key]=true;nextPatrolCensus[key]=nil end
