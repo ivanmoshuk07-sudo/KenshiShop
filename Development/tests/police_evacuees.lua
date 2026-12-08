@@ -53,7 +53,8 @@ local first,firstMembers=squad('first','bar',true)
 first.squadTemplate.stringID='310-KenshiShop.mod'
 ctx.chief=firstMembers[1].char
 ctx.chief.getPlatoon=function()return {me=first}end
-local other=squad('other','different-town',true)
+local other,otherMembers=squad('other','different-town',true)
+for _,m in ipairs(otherMembers)do m.char.position=200 end -- serves another town
 local unloaded=squad('unloaded','bar',false)
 local groups={{first,other},{unloaded}}
 local world={gamedata={getData=function(_,id,kind)
@@ -109,4 +110,36 @@ local reloading={}
 assert(not Evacuees.step(ctx,plan,reloading,20))
 assert(not Evacuees.step(ctx,plan,reloading,25))
 assert(Evacuees.step(ctx,plan,reloading,30))
+-- Platoon.isDead=true while members live (seen in game): still sent away.
+-- A loaded squad whose members are all dead is released without a package.
+applications=0
+local chief2,chief2Members=squad('chief2','bar',true)
+chief2.squadTemplate.stringID='310-KenshiShop.mod'
+local ctx2={town='town',townObject=town,key='bar',chief=chief2Members[1].char}
+ctx2.chief.getPlatoon=function()return {me=chief2}end
+local ghost,ghostMembers=squad('ghost','bar',true)
+ghost.isDead=true
+local corpse,corpseMembers=squad('corpse','bar',true)
+for _,m in ipairs(corpseMembers)do m.char.isDead=function()return true end end
+groups={{chief2,ghost,corpse},{}}
+local plan2=assert(Evacuees.plan(ctx2,{bar=true}))
+assert(plan2.chief2 and plan2.ghost and plan2.corpse)
+local preview2=table.concat(Evacuees.inspect(ctx2,{bar=true}),'\n')
+assert(preview2:find('INCLUDE pid=ghost',1,true) and preview2:find('dead=false platoon_flag_dead=true',1,true),preview2)
+assert(preview2:find('INCLUDE pid=corpse',1,true) and preview2:find('dead=true platoon_flag_dead=false',1,true),preview2)
+local p2={}
+assert(not Evacuees.step(ctx2,plan2,p2,0))
+assert(applications==2,'chief2 and the flagged squad receive the retreat package, the dead squad does not')
+local function retreating(p)local pkg=p:getBlackboard():getCurrentPackage();return pkg.packageData~=nil end
+assert(retreating(chief2) and retreating(ghost) and not retreating(corpse))
+assert(corpse:getOwnerships()._homeBuilding:isNull() and ghost:getOwnerships()._homeBuilding:isNull())
+for _,ms in ipairs({chief2Members,ghostMembers})do for _,m in ipairs(ms)do m.char.position=150 end end
+-- A living service squad outside the plan, still inside town, blocks completion
+-- for REMAINING_MINUTES, then the departure completes and names it.
+local stray=squad('stray','elsewhere',true)
+groups={{chief2,ghost,corpse,stray},{}}
+local done,why=Evacuees.step(ctx2,plan2,p2,5)
+assert(not done and why=='EVACUATION_SQUAD_REMAINS stray',why)
+assert(not Evacuees.step(ctx2,plan2,p2,60))
+assert(Evacuees.step(ctx2,plan2,p2,125) and p2.leftBehind=='stray')
 print('Police evacuation native plan, safety, loaded/unloaded retreat, reload and scope OK')
