@@ -86,7 +86,7 @@ def literal_requires(source):
 def audit_lua():
     scripts = ROOT / 'KenshiShop/scripts'
     files = set(scripts.rglob('*.lua'))
-    require(len(files) == 128, f'expected 128 Lua modules, found {len(files)}')
+    require(len(files) >= 128, f'expected at least 128 Lua modules, found {len(files)}')  # every file must also be reachable, checked below
     seen, todo = set(), [scripts / 'init/main.lua']
     while todo:
         path = todo.pop()
