@@ -183,10 +183,32 @@ local function members(w,p,cfg)
  return list
 end
 
+-- Body-state reads (isDown, isUnconcious, isCrippled) are not used here: on
+-- KenshiShop's custom races they reported Mars as down while he stood and
+-- worked, which held the whole departure. The native retreat order is safe
+-- for a member who really is down; he leaves when he can walk. Being carried,
+-- combat, fleeing and carrying a person still wait.
+local function blocking(c)
+ local carried=Live.call(c,'isBeingCarried')
+ if carried==nil then return true,'UNKNOWN_isBeingCarried' end
+ if carried then return true,'isBeingCarried' end
+ local combat=Live.call(c,'isInCombatMode',true,true)
+ if combat==nil then return true,'UNKNOWN_COMBAT' end
+ if combat then return true,'COMBAT' end
+ local fleeing=Live.call(c,'isFleeing')
+ if fleeing==nil then return true,'UNKNOWN_FLEEING' end
+ if fleeing then return true,'FLEEING' end
+ local load=Live.call(c,'getCarryingObject')
+ local empty=load and Live.call(load,'isNull')
+ if empty==nil then return true,'UNKNOWN_CARRYING' end
+ if not empty then return true,'CARRYING_PERSON' end
+ return false
+end
+
 local function canDetach(ms)
  for _,m in ipairs(ms or {})do
   if Live.call(m.char,'isDead')~=true then
-   local halted,why=Live.halted(m.char)
+   local halted,why=blocking(m.char)
    if halted then return false,why end
    local orders=Live.call(m.char,'getOrdersReciever')
    if type(Live.call(orders,'hasOrders'))~='boolean' then return false,'EVACUATION_MEMBER_ORDERS_UNAVAILABLE' end

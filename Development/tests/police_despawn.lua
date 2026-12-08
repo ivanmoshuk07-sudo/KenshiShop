@@ -56,6 +56,11 @@ groups={{serving},{gone}}
 frames(60)
 assert(#destroyed==1 and destroyed[1]=='gone' and not watching())
 assert(#groups[2]==0 and groups[1][1]==serving,'only the departed chief is removed')
+do
+ local history=table.concat(require('Diagnostics').history(30),'\n')
+ assert(history:find('pid=gone check=LOADED',1,true) and history:find('pid=gone check=UNLOADED',1,true))
+ assert(history:find('pid=gone ABOUT_TO_DESTROY',1,true) and history:find('pid=gone result=DESTROYED_VERIFIED',1,true),history)
+end
 local after=table.concat(Despawn.chief(false),'\n')
 assert(not after:find('pid=gone',1,true) and after:find('NO_DEPARTED_CHIEF',1,true),after)
 

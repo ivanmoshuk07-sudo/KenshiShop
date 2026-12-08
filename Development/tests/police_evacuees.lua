@@ -42,6 +42,9 @@ local function squad(id,home,loaded)
   local c={position=10,getPosition=p.getPosition,getOwnerships=function()return memberOwn end,
    getFaction=p.getFaction,getStateBroadcast=function()return broadcast end,
    isDead=function()return false end,isPlayerCharacter=function()return false end,
+   isBeingCarried=function()return false end,isInCombatMode=function(self)return self.halted==true end,
+   isFleeing=function()return false end,getCarryingObject=function()return {isNull=function()return true end}end,
+   isDown=function()return true end,isUnconcious=function()return true end,isCrippled=function()return true end,
    getOrdersReciever=function()return orders end}
   ms[i]={key=id..i,char=c}
  end

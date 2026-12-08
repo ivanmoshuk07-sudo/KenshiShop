@@ -15,6 +15,7 @@ local M={}
 local CHIEF='310-KenshiShop.mod'
 local CHECK_FRAMES=60
 local pending,hook,frames={},nil,0
+local lastState={}
 
 local function report(text)Log.console('KS_DESPAWN '..text)end
 local function dataID(d)return Origin.field(d,'stringID')end
@@ -45,7 +46,8 @@ local function describe(id,row)
  local package=dataID(Origin.field(Live.call(bb,'getCurrentPackage'),'packageData'))
  return 'pid='..id..' state='..(row.list==1 and 'LOADED' or 'UNLOADED')
   ..' departed='..tostring(row.retired)..' home='..tostring(Origin.handleID(Origin.field(Live.call(p,'getOwnerships'),'_homeBuilding')))
-  ..' target_town='..tostring(Origin.id(Origin.field(bb,'targetTown')))..' package='..tostring(package)
+  ..' target_town='..tostring(Origin.id(Origin.field(bb,'targetTown')))
+  ..' target_name='..tostring(Live.call(Origin.field(bb,'targetTown'),'getName'))..' package='..tostring(package)
   ..' queued='..tostring(pending[id]==true)
 end
 
@@ -60,9 +62,15 @@ local function destroy(id)
  local row=found[id]
  if not row then pending[id]=nil;return true,'ALREADY_GONE' end
  if not row.retired then pending[id]=nil;return false,'NOT_DEPARTED' end
- if row.list~=2 or Live.call(row.platoon,'getActivePlatoon') then return false,'WAITING_UNLOAD' end
+ local state=(row.list~=2 or Live.call(row.platoon,'getActivePlatoon')) and 'LOADED' or 'UNLOADED'
+ if lastState[id]~=state then
+  lastState[id]=state
+  report('pid='..id..' check='..state..(state=='LOADED' and ' (move every player character far away)' or ''))
+ end
+ if state=='LOADED' then return false,'WAITING_UNLOAD' end
  local f=faction()
  if not f then return false,'FACTION_UNAVAILABLE' end
+ report('pid='..id..' ABOUT_TO_DESTROY via Faction:destroyPlatoon')
  local p=row.platoon
  row.platoon=nil
  local ok,err=pcall(function()f:destroyPlatoon(p)end)
@@ -121,7 +129,7 @@ function M.chief(confirm)
  if eligible==0 then add('NO_DEPARTED_CHIEF: leave a town first (dialogue or KS.leaveTown(true))') end
  if confirm and eligible>0 then
   if watch() then
-   add('WATCHING: walk far away so the chief squad unloads; result: KS_DESPAWN pid=... result=DESTROYED_VERIFIED')
+   add('WATCHING: move ALL player characters far away so the chief squad unloads; result: KS_DESPAWN pid=... result=DESTROYED_VERIFIED')
    -- An already unloaded squad is handled on the next check.
   else
    for id in pairs(pending)do pending[id]=nil end
@@ -135,7 +143,7 @@ end
 
 function M.reset()
  stopWatching()
- pending={};frames=0
+ pending={};frames=0;lastState={}
 end
 
 return M
