@@ -579,6 +579,11 @@ API.npcResume = call('npcResume', function(n)
  local shop=require('Core.Registry').byBuilding(b)
  return shop and ('NPC_RESUME '..shop.name..': '..shop.npcResume(b)) or 'NO_SHOP_MODULE'
 end)
+API.evacPlan = call('evacPlan',function()
+ local services=rawget(_G,'KenshiShopPoliceServices')
+ if not services or type(services.evacuationPreview)~='function' then return 'EVAC_PREVIEW_UNAVAILABLE: police services not started' end
+ return join(services.evacuationPreview())..'\nFull lines: KenshiLua Log Viewer (NPC_CHIEF_EVAC_PREVIEW).'
+end)
 API.npcReport = call('npcReport',function()
  local Registry=require('Core.Registry')
  local lines={'NPC_REPORT '..API.version,'Read-only live buildings. Saved NPCs are re-attached without respawning.'}
