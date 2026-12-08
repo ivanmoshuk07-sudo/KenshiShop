@@ -1,8 +1,10 @@
--- KenshiShop 1.1.2 measurement build: CPU cost of the mod's frame work.
--- Each wrapped callback is timed with os.clock (already used by TownAudit and
--- Ownership.Manager). Once per game hour (60 game minutes) one PERF summary
--- plus one line per label is written to the KenshiLua log. Errors still
--- propagate exactly as before; a failed call is simply not recorded.
+-- KenshiShop PERF: CPU cost of the mod's frame work (added in 1.1.2).
+-- OFF by default; KS.perf() in the KenshiLua console turns it on. While on,
+-- each wrapped callback is timed with os.clock (already used by TownAudit and
+-- Ownership.Manager) and once per game hour (60 game minutes) one PERF summary
+-- plus one line per label is written to the KenshiLua log. While off, wrapped
+-- callbacks run directly. Errors propagate exactly as before; a failed call is
+-- simply not recorded.
 local Log=require('Diagnostics')
 local M={}
 local WINDOW_MINUTES=60
@@ -10,6 +12,7 @@ local CHECK_FRAMES=30
 local stats,order={},{}
 local frames,frameAcc,worstFrame,over1,over5=0,0,0,0,0
 local windowClock,windowMinute,hook=nil,nil,nil
+local enabled=false
 
 local function clock()
  local ok,v=pcall(os.clock)
@@ -31,11 +34,15 @@ local function finish(label,t0,...)
 end
 -- Time one call: Perf.call('label',fn,args...) returns fn's results.
 function M.call(label,fn,...)
+ if not enabled then return fn(...) end
  return finish(label,clock(),fn(...))
 end
 -- Return a timed copy of fn for Events.on and queues.
 function M.wrap(label,fn)
- return function(...)return finish(label,clock(),fn(...))end
+ return function(...)
+  if not enabled then return fn(...) end
+  return finish(label,clock(),fn(...))
+ end
 end
 -- Drop-in for Events.on('MyGUI::Gui::eventFrameStart',fn) with timing.
 function M.on(label,fn)
@@ -106,14 +113,22 @@ local function resolution()
  end
  return nil
 end
+function M.enabled()return enabled end
 function M.start()
  if hook then return true end
  M.reset()
  local ok,id=pcall(Events.on,'MyGUI::Gui::eventFrameStart',tick)
  if not ok or not id then Log.error('PERF_HOOK_UNAVAILABLE '..tostring(id));return false end
- hook=id
+ hook=id;enabled=true
  local step=resolution()
  Log.console('PERF_START window_game_minutes='..WINDOW_MINUTES..' timer_step_ms='..(step and fmt(step) or 'unknown'))
+ return true
+end
+function M.stop()
+ if not hook then return true end
+ M.flush('stopped')
+ pcall(Events.off,hook);hook=nil;enabled=false
+ Log.console('PERF_STOP')
  return true
 end
 return M

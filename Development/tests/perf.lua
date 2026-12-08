@@ -18,6 +18,14 @@ local function perfLines()
  return out
 end
 
+test('off by default: wrapped calls run directly and record nothing',function()
+ assert(Perf.enabled()==false and #hooks==0)
+ local f=Perf.wrap('frame.idle',function(x)return x*2,'ok' end)
+ local a,b=f(21);assert(a==42 and b=='ok')
+ assert(Perf.call('ctrl.idle',function()return 7 end)==7)
+ assert(not table.concat(Perf.lines('t'),'\n'):find('idle'))
+end)
+
 test('start installs one frame hook and repeated start is a no-op',function()
  assert(Perf.start()==true and #hooks==1 and hooks[1].event=='MyGUI::Gui::eventFrameStart')
  assert(Perf.start()==true and #hooks==1)
@@ -87,6 +95,17 @@ test('main menu: the game clock is never read before the world is ready',functio
  assert(clockReads==0 and #perfLines()==0)
  ready=true;minute=1000;frames(30);assert(clockReads==1)
  minute=1060;frames(30);assert(perfLines()[1]:find('reason=game_hour'))
+end)
+
+test('stop writes the last window, removes the hook and turns timing off',function()
+ logged={}
+ local offs=0;local off=Events.off;Events.off=function(id)offs=offs+1 end
+ Perf.call('ctrl.last',function()end)
+ assert(Perf.stop()==true and Perf.enabled()==false and offs==1)
+ assert(perfLines()[1]:find('reason=stopped'))
+ Perf.call('ctrl.after',function()end)
+ assert(not table.concat(Perf.lines('t'),'\n'):find('ctrl.after'))
+ Events.off=off
 end)
 
 print('Perf measurement tests passed: '..count)

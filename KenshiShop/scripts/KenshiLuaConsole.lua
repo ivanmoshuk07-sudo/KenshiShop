@@ -4,7 +4,7 @@
 local Log = require('Diagnostics')
 local layoutsOK, Layouts = pcall(require, 'Layouts')
 if not layoutsOK then Layouts = {} end
-local API = {version = '1.1.2-perf3'}
+local API = {version = '1.1.2'}
 local state = {
     started = false, core = 'not started', coreError = nil,
     tracked = {}, order = {},
@@ -185,7 +185,7 @@ API.help = call('help',function()
   'KS.evacPlan() - READ-ONLY preview of "leave town": which squads would leave and why others are skipped',
   'KS.leaveTown() - preview leaving the town where your selected character stands; KS.leaveTown(true) - start it (same as the chief dialogue)',
   'KS.expel() - list KenshiShop NPC still standing in that town; KS.expel(true) - send them away (buildings untouched)',
-  'KS.perf() - 1.1.2 measurement: current PERF window (CPU ms per mod check); KS.perf(true) - write it to the log and start a new window',
+  'KS.perf() - turn on CPU measurement (off by default), then show the current window; KS.perf(true) - write it to the log; KS.perf(false) - off',
   'KS.status()    - module/core status',
   'KS.scan()      - one-shot read-only scan of PLAYER-owned shops',
   'KS.list()      - detected shops',
@@ -743,9 +743,14 @@ end)
 API.recoveryCancel = call('recoveryCancel',function()
  return require('Core.Engineering.NPC.RecoveryTest').cancel()
 end)
-API.perf = call('perf',function(reset)
+API.perf = call('perf',function(mode)
  local Perf=require('Core.Perf')
- if reset==true then Perf.flush('console');return 'PERF window written to the log and reset' end
+ if mode==false then Perf.stop();return 'PERF off (last window written to the log)' end
+ if not Perf.enabled() then
+  if Perf.start() then return 'PERF on: one summary per game hour in KenshiLua.log; KS.perf() shows the current window, KS.perf(false) turns it off' end
+  return 'PERF could not start (see KS.logs())'
+ end
+ if mode==true then Perf.flush('console');return 'PERF window written to the log and reset' end
  return join(Perf.lines('console_preview'))
 end)
 API.logs = call('logs', function(n)
