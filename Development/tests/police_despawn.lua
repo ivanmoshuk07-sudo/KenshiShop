@@ -1,82 +1,82 @@
--- TEST despawn of departed chief squads: preview, unload wait, engine destroy and census.
+-- Departed-NPC watcher: removes members of departed squads outside player towns
+-- with GameWorld:destroy, re-resolving each handle, and releases empty identities.
 package.path=assert(arg[1])..'/?.lua;'..arg[1]..'/?/init.lua;'..package.path
-local function hand(id)
- return {toString=function(self)return self.id end,isNull=function(self)return self.id==nil end,id=id}
-end
-local retired={}
+local retired,retiredBuildings,released={},{},{}
 package.loaded['Core.Police.Services.Store']={
  evacuationReady=function()return true end,
- retiredPlatoon=function(id)return retired[id]==true end}
+ hasRetiredPlatoons=function()return next(retired)~=nil end,
+ retiredPlatoon=function(id)return retired[id]==true end,
+ retiredBuilding=function(k)return retiredBuildings[k]==true end,
+ releasePlatoon=function(id)if retired[id] then retired[id]=nil;released[#released+1]=id;return true end return false end}
 local groups={{},{}}
 package.loaded['Core.Police.Services.Roster']={platoons=function()
  local copy={{},{}}
  for i=1,2 do for _,p in ipairs(groups[i])do copy[i][#copy[i]+1]=p end end
  return copy,true
 end}
-local destroyed,removes={},true
-local faction={destroyPlatoon=function(_,p)
- destroyed[#destroyed+1]=p.id
- if removes then
-  for i=1,2 do for k=#groups[i],1,-1 do if groups[i][k]==p then table.remove(groups[i],k)end end end
- end
+package.loaded['Core.NPC.Transport']={members=function(_,p)
+ local out={}
+ for _,c in ipairs(p.chars)do if not c.gone then out[#out+1]={key=c.key,char=c}end end
+ return out
 end}
-function getGameWorld()
- return {factionMgr={getFactionByStringID=function(_,id)assert(id=='400-KenshiShop.mod');return faction end}}
+local playerTown={getFaction=function()return {isThePlayer=function()return true end}end}
+local npcTown={getFaction=function()return {isThePlayer=function()return false end}end}
+local destroyed,throw={},nil
+local world={initialized=true,gameResetting=false,
+ destroy=function(_,c,justUnloaded,reason)
+  if throw then error(throw) end
+  assert(justUnloaded==false and reason=='KenshiShop: left town')
+  assert(not c.gone,'a removed character must never be destroyed twice')
+  c.gone=true;destroyed[#destroyed+1]=c.key;return true
+ end}
+function getGameWorld()return world end
+local function hand(id)return {toString=function(self)return self.id end,isNull=function(self)return self.id==nil end,id=id}end
+local function char(key,town)
+ local c={key=key,town=town}
+ c.getHandle=function()return {toString=function()return key end,isNull=function()return false end,
+  getCharacter=function()if not c.gone then return c end end}end
+ c.getCurrentTownLocation=function(self)return self.town end
+ return c
 end
-local handlers,nextToken={},0
-Events={on=function(name,fn)assert(name=='MyGUI::Gui::eventFrameStart');nextToken=nextToken+1;handlers[nextToken]=fn;return nextToken end,
- off=function(t)handlers[t]=nil end}
-local function frames(n)for _=1,n do for _,fn in pairs(handlers)do fn()end end end
-local function watching()return next(handlers)~=nil end
-local function chief(id,loaded)
- local bb={targetTown={getHandle=function()return hand('origin')end},
-  getCurrentPackage=function()return {packageData={stringID='11303-KenshiShop.mod'}}end}
- return {id=id,squadTemplate={stringID='310-KenshiShop.mod'},getPlatoonStringID=function(self)return self.id end,
-  getBlackboard=function()return bb end,getOwnerships=function()return {_homeBuilding=hand(nil)}end,
-  getActivePlatoon=function(self)return self.loaded and {} or nil end,loaded=loaded}
+local function squad(id,home,members)
+ return {id=id,chars=members,squadTemplate={stringID='7800-KenshiShop.mod'},
+  getPlatoonStringID=function(self)return self.id end,
+  getFaction=function()return {getData=function()return {stringID='400-KenshiShop.mod'}end}end,
+  getOwnerships=function()return {_homeBuilding=hand(home)}end}
 end
 local Despawn=require('Core.Police.Services.Despawn')
+local function pass()for _=1,120 do Despawn.tick()end end
 
-local gone=chief('gone',true)
-local serving=chief('serving',true)
-groups={{gone,serving},{}}
-retired.gone=true
-local preview=table.concat(Despawn.chief(false),'\n')
-assert(preview:find('DEPARTED pid=gone state=LOADED departed=true',1,true),preview)
-assert(preview:find('ACTIVE_CHIEF_SKIPPED pid=serving',1,true),preview)
-assert(not watching() and #destroyed==0,'preview must not queue or destroy')
+-- A departed squad: one member still inside the player town, one outside.
+local inside,out=char('a1',playerTown),char('a2',nil)
+local gone=squad('gone',nil,{inside,out})
+-- The same string ID reused by an active squad homed in a working building.
+local busy=squad('busy','shop',{char('b1',nil)})
+-- A squad that never left town is never touched, even outside.
+local serving=squad('serving',nil,{char('s1',nil)})
+local far=squad('far',nil,{char('f1',nil)})
+retired.gone=true;retired.busy=true;retired.far=true
+groups={{gone,busy,serving},{far}}
+pass()
+assert(#destroyed==1 and destroyed[1]=='a2','only the departed member outside the town is removed')
+assert(Despawn.touched('gone') and not Despawn.touched('busy') and not Despawn.touched('serving'))
+assert(#released==0,'a squad with a member left is not released')
+inside.town=npcTown -- walked out past the borders, near an NPC town
+pass()
+assert(#destroyed==2 and destroyed[2]=='a1')
+assert(released[1]=='gone' and not retired.gone,'an emptied identity is released')
+pass()
+assert(#destroyed==2,'nothing more to do; busy, serving and unloaded squads untouched')
+assert(retired.busy and retired.far)
 
-local queued=table.concat(Despawn.chief(true),'\n')
-assert(queued:find('QUEUED pid=gone',1,true) and queued:find('WATCHING',1,true) and watching(),queued)
-frames(180)
-assert(#destroyed==0,'a loaded squad is never destroyed')
--- The player walks away: the engine moves the squad to the unloaded list.
-gone.loaded=false
-groups={{serving},{gone}}
-frames(60)
-assert(#destroyed==1 and destroyed[1]=='gone' and not watching())
-assert(#groups[2]==0 and groups[1][1]==serving,'only the departed chief is removed')
-do
- local history=table.concat(require('Diagnostics').history(30),'\n')
- assert(history:find('pid=gone check=LOADED',1,true) and history:find('pid=gone check=UNLOADED',1,true))
- assert(history:find('pid=gone ABOUT_TO_DESTROY',1,true) and history:find('pid=gone result=DESTROYED_VERIFIED',1,true),history)
-end
-local after=table.concat(Despawn.chief(false),'\n')
-assert(not after:find('pid=gone',1,true) and after:find('NO_DEPARTED_CHIEF',1,true),after)
-
--- An engine call that leaves the squad in place is reported, not hidden.
-removes=false
-local stuck=chief('stuck',false)
-groups={{serving},{stuck}}
-retired.stuck=true
-Despawn.chief(true)
-frames(60)
-assert(destroyed[#destroyed]=='stuck' and not watching())
-local Log=require('Diagnostics')
-assert(table.concat(Log.history(10),'\n'):find('pid=stuck result=STILL_PRESENT_AFTER_DESTROY state=UNLOADED',1,true))
-
--- A reset drops the session queue and the watcher.
-retired.again=true;groups={{chief('again',true)},{}}
-Despawn.chief(true);assert(watching())
-Despawn.reset();assert(not watching())
-print('Departed chief despawn: preview, unload wait, engine destroy, census verification and reset OK')
+-- A binding failure stops the watcher instead of repeating every pass.
+throw='bad overload'
+local lost=squad('lost',nil,{char('l1',nil)})
+retired.lost=true;groups={{lost},{}}
+pass()
+assert(not Despawn.touched('lost') and Despawn.status():find('DISABLED',1,true))
+throw=nil;pass()
+assert(#destroyed==2,'disabled until reset')
+Despawn.reset();pass()
+assert(destroyed[3]=='l1' and Despawn.status():find('watcher=ON',1,true))
+print('Departed NPC watcher: outside-only removal, handle re-resolve, active-home guard, release and disable OK')

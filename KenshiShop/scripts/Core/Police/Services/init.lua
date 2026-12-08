@@ -158,13 +158,6 @@ function M.leaveTown(confirm)
  return {'LEAVE_TOWN_QUEUED town='..townID..': the chief message confirms the start; progress is in the log (NPC_CHIEF_EVACUATION_*)'}
 end
 
--- TEST KS.despawnChief(): list departed chiefs; true queues them for removal
--- once unloaded (Core.Police.Services.Despawn).
-function M.despawnChief(confirm)
- local ok,lines=pcall(Despawn.chief,confirm==true)
- if not ok then return {'DESPAWN_ERROR '..tostring(lines)} end
- return lines
-end
 -- KS.expel(): list stragglers; KS.expel(true): send them away.
 function M.expel(confirm)
  local Evacuees=require('Core.Police.Services.Evacuees')
@@ -1058,6 +1051,8 @@ local function recoveryStep(task)
  end
 end
 function M.tick()
+ -- Removes departed NPC outside player towns; cheap unless squads departed.
+ Despawn.tick()
  local restoring=Store.ready() and (not indexed or next(recoverOrders) or next(recoverPatrols) or next(pendingTowers))
  local leaving=hooksInstalled and next(Store.get().evacuations)
  if #queue==0 and not restoring and not leaving then return end

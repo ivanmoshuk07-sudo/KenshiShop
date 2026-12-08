@@ -73,6 +73,8 @@ package.loaded['Core.NPC.Transport']={
 package.loaded['Core.NPC.NativeActivation']={ensure=function(_,ms)
  activations=activations+#ms;return true
 end}
+local touchedIds={}
+package.loaded['Core.Police.Services.Despawn']={touched=function(id)return touchedIds[id]==true end}
 local Evacuees=require('Core.Police.Services.Evacuees')
 assert(not Evacuees.plan({town='town',townObject=town,key='bar'},{bar=true}))
 local plan=assert(Evacuees.plan(ctx,{bar=true}))
@@ -146,6 +148,23 @@ local done,why=Evacuees.step(ctx2,plan2,p2,5)
 assert(not done and why=='EVACUATION_SQUAD_REMAINS stray',why)
 assert(not Evacuees.step(ctx2,plan2,p2,60))
 assert(Evacuees.step(ctx2,plan2,p2,125) and p2.leftBehind=='stray')
+-- Members removed by the despawn watcher: wait only for members still inside,
+-- and a squad the watcher emptied counts as gone at once (no settle delay).
+do
+ local walker,walkerMembers=squad('walker','bar',true)
+ local vanished=squad('vanished','bar',true)
+ groups={{walker},{}}
+ local plan3={walker={building='bar',template='7800-KenshiShop.mod'},vanished={building='bar',template='7800-KenshiShop.mod'}}
+ touchedIds.walker=true;touchedIds.vanished=true
+ applications=0
+ walkerMembers[1].char.position=150;walkerMembers[2].char.position=10
+ local done,why=Evacuees.step(ctx2,plan3,{},200)
+ assert(not done and why=='walker:EVACUATION_SQUAD_EN_ROUTE',why)
+ assert(applications==0,'a squad the watcher is removing gets no new package')
+ walkerMembers[2].char.position=150
+ assert(Evacuees.step(ctx2,plan3,{},300),'everyone left or removed: departure completes without waiting for vanished')
+ touchedIds={}
+end
 -- KS.expel(): a homeless straggler inside town is sent with the same retreat;
 -- a squad still serving an active shop is skipped; squads outside are ignored.
 applications=0
@@ -154,6 +173,8 @@ local busy=squad('busy','shop',true)
 local away,awayMembers=squad('away',nil,true)
 for _,m in ipairs(awayMembers)do m.char.position=300 end
 groups={{lost,busy,away},{}}
+local Store=require('Core.Police.Services.Store')
+assert(Store.load({sdata={}})~=nil and Store.evacuationReady())
 local listed=table.concat(Evacuees.expel(town,'town',false),'\n')
 assert(applications==0,'preview must not send anyone')
 assert(listed:find('WOULD_SEND pid=lost',1,true) and listed:find('why=NO_HOME',1,true),listed)
@@ -161,5 +182,6 @@ assert(listed:find('SKIP ACTIVE_SERVICE pid=busy',1,true) and not listed:find('p
 local sent=table.concat(Evacuees.expel(town,'town',true),'\n')
 assert(applications==1 and sent:find('SENT pid=lost',1,true),sent)
 assert(retreating(lost) and not retreating(busy) and not retreating(away))
+assert(Store.retiredPlatoon('lost') and not Store.retiredPlatoon('busy'),'a sent straggler joins the departed set for the despawn watcher')
 assert(sent:find('summary town=town mode=SEND to_send=1 sent=1 already_outside=0 failed=0 skipped_active=1',1,true),sent)
 print('Police evacuation native plan, safety, loaded/unloaded retreat, reload, scope and expel OK')

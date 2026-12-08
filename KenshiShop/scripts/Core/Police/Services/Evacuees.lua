@@ -8,6 +8,7 @@ local Origin=require('Core.NPC.OriginTown')
 local Transport=require('Core.NPC.Transport')
 local Activate=require('Core.NPC.NativeActivation')
 local Posts=require('Core.NPC.PostJobs')
+local Despawn=require('Core.Police.Services.Despawn')
 
 local M={}
 local RETREAT='11303-KenshiShop.mod'
@@ -353,10 +354,23 @@ function M.step(ctx,squads,progress,now)
  for id,row in pairs(squads)do
   local state=progress.squads[id] or {};progress.squads[id]=state
   local target=targets[id]
-  if target then
+  if target and Despawn.touched(id) then
+   -- The watcher removes members once they are outside; wait only for the
+   -- ones still inside the town. The size-checked roster no longer applies.
+   state.missingAt=nil
+   local inside=false
+   local ms=not target.unloaded and Transport.members(world,target.platoon,nil)
+   for _,m in ipairs(type(ms)=='table' and ms or {})do
+    if Live.call(m.char,'isDead')~=true and not outside(town,m.char) then inside=true;break end
+   end
+   if inside then pending=pending+1;reasons[#reasons+1]=tostring(id)..':EVACUATION_SQUAD_EN_ROUTE' end
+  elseif target then
    state.missingAt=nil
    local done,reason=leave(world,town,target.platoon,row,state,target.unloaded)
    if not done then pending=pending+1;reasons[#reasons+1]=tostring(id)..':'..tostring(reason) end
+  elseif Despawn.touched(id) then
+   -- Removed by the watcher: gone for good, not a transient load gap.
+   state.missingAt=nil
   else
    -- A transient empty roster at game load is not an evacuation result.
    if not state.missingAt or state.missingAt>now then state.missingAt=now end
@@ -441,8 +455,12 @@ function M.expel(town,townID,confirm)
      else
       counts.send=counts.send+1
       local done,result=leave(w,town,p,{template=sid,building=key},{},false)
-      if done then counts.outside=counts.outside+1;add('ALREADY_OUTSIDE '..head)
-      elseif result=='EVACUATION_SQUAD_EN_ROUTE' then counts.sent=counts.sent+1;add('SENT '..head)
+      local sent=done or result=='EVACUATION_SQUAD_EN_ROUTE'
+      local retired,retireWhy=true,nil
+      if sent and not Store.retiredPlatoon(id) then retired,retireWhy=Store.retirePlatoon(id) end
+      local tail=sent and not retired and (' (not marked as departed: '..tostring(retireWhy)..'; it will walk home)') or ''
+      if done then counts.outside=counts.outside+1;add('ALREADY_OUTSIDE '..head..tail)
+      elseif sent then counts.sent=counts.sent+1;add('SENT '..head..tail)
       else counts.failed=counts.failed+1;add('FAILED '..head..' reason='..tostring(result))end
      end
     end
