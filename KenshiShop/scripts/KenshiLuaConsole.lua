@@ -4,7 +4,7 @@
 local Log = require('Diagnostics')
 local layoutsOK, Layouts = pcall(require, 'Layouts')
 if not layoutsOK then Layouts = {} end
-local API = {version = '1.1.3-test2'}
+local API = {version = '1.1.3-test3'}
 local state = {
     started = false, core = 'not started', coreError = nil,
     tracked = {}, order = {},
@@ -13,7 +13,7 @@ local state = {
 }
 local MAX_SCAN = 2500
 local EXPECTED = {
-    ['100-KenshiShop.mod']=101,
+    ['100-KenshiShop.mod']=98, -- 1.1.3: two walls and a bed removed
     ['101-KenshiShop.mod']=44,
     ['102-KenshiShop.mod']=61,
     ['103-KenshiShop.mod']=68,

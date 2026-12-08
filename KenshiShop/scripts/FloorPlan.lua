@@ -14,7 +14,7 @@ local SOURCE_MINIMA = {
     ['105-KenshiShop.mod'] = { inside=3.9144, outside=33.9626 },
 }
 local EXPECTED = {
-    ['100-KenshiShop.mod'] = 101,
+    ['100-KenshiShop.mod'] = 98, -- 1.1.3: two walls and a bed removed
     ['101-KenshiShop.mod'] = 44,
     ['102-KenshiShop.mod'] = 61,
     ['103-KenshiShop.mod'] = 68,

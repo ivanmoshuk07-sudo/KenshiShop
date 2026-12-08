@@ -69,22 +69,23 @@ for i,item in ipairs(layout.objects) do
  children[i]=building('item'..i,item.id,Transform.world(origin,rotation,1,item),parent)
  if item.outside then children[i].owner=player end
 end
--- #6/#7 are the partitions from the log. Drop a player bench as the third
--- fixture, so recomputing the split from only surviving seats would fail.
-for _,i in ipairs({6,7,37})do children[i].valid=false end
+-- 1.1.3: the layout keeps two metal partitions (#6/#7). Drop them and a
+-- player bench as the third fixture, so recomputing the split from only
+-- surviving seats would fail.
+for _,i in ipairs({6,7,35})do children[i].valid=false end
 local otherBar={getHandle=function()return {toString=function()return 'otherBar' end}end}
 local foreign=building('foreign',layout.objects[6].id,children[6]:getPosition(),otherBar)
 foreign.owner=player
 local _,report,items,plan=Audit.auditBar(bar)
-contains(report,'matched=98');contains(report,'wrong=21')
-contains(report,'6:52211-Newwworld.mod (Interior Wall: Metal), 7:52211-Newwworld.mod (Interior Wall: Metal), 37:3461-otto.mod (Bench)')
-assert(not items[6] and not items[7] and not items[37] and items[38]==children[38])
-assert(plan.sharedPlayer==19 and plan.sharedNPC==18)
+contains(report,'matched=95');contains(report,'wrong=20')
+contains(report,'6:52211-Newwworld.mod (Interior Wall: Metal), 7:52211-Newwworld.mod (Interior Wall: Metal), 35:3461-otto.mod (Bench)')
+assert(not items[6] and not items[7] and not items[35] and items[36]==children[36])
+assert(plan.sharedPlayer==18 and plan.sharedNPC==18)
 
 assert(Restore.request(bar,'LOAD'))
 advance(25)
 contains(log[#log],'success=true complete=false')
-contains(log[#log],'status=PARTIAL');contains(log[#log],'matched=98/101 fixed=21 remaining=0 missing=3')
+contains(log[#log],'status=PARTIAL');contains(log[#log],'matched=95/98 fixed=20 remaining=0 missing=3')
 local function verifyOwners()
  local writes=0
  for i,b in ipairs(children) do
@@ -94,39 +95,39 @@ local function verifyOwners()
  assert(bar.owner==npc and foreign.owner==player and foreign.writes==0)
  return writes
 end
-assert(verifyOwners()==21)
+assert(verifyOwners()==20)
 console.ownerScan()
 contains(console.barSplitRepair(1),'status=PARTIAL')
-assert(verifyOwners()==21)
-children[37].valid=true
+assert(verifyOwners()==20)
+children[35].valid=true
 advance(70)
-contains(log[#log],'matched=99/101 fixed=1 remaining=0 missing=2')
-assert(verifyOwners()==22)
+contains(log[#log],'matched=96/98 fixed=1 remaining=0 missing=2')
+assert(verifyOwners()==21)
 advance(90)
-contains(log[#log],'matched=99/101 fixed=0 remaining=0 missing=2')
-assert(not frame and #errors==0 and verifyOwners()==22)
+contains(log[#log],'matched=96/98 fixed=0 remaining=0 missing=2')
+assert(not frame and #errors==0 and verifyOwners()==21)
 
 for _,i in ipairs({6,7})do children[i].valid=true;children[i].owner=player end
 contains(console.barSplitRepair(1),'status=PASS')
-assert(verifyOwners()==24)
+assert(verifyOwners()==23)
 local complete,reason=Restore.apply(bar,'REPEAT')
-assert(complete and reason=='ALL_CORRECT' and verifyOwners()==24)
+assert(complete and reason=='ALL_CORRECT' and verifyOwners()==23)
 
 -- A duplicate at the same position has no unique identity. Neither one moves.
-local twin=building('twin',layout.objects[16].id,children[16]:getPosition(),bar)
-children[16].owner=npc
+local twin=building('twin',layout.objects[14].id,children[14]:getPosition(),bar)
+children[14].owner=npc
 local _,partial,partialStatus=Restore.apply(bar,'AMBIGUOUS')
-assert(partialStatus=='PARTIAL');contains(partial,'missing_indices=16')
-assert(twin.writes==0 and children[16].owner==npc)
+assert(partialStatus=='PARTIAL');contains(partial,'missing_indices=14')
+assert(twin.writes==0 and children[14].owner==npc)
 twin.valid=false
 -- A surviving bench close to a missing slot still belongs to its own layout slot.
-local p=layout.objects[18].p
-layout.objects[16].p={p[1]+1,p[2],p[3]}
-children[16].valid=false
+local p=layout.objects[16].p
+layout.objects[14].p={p[1]+1,p[2],p[3]}
+children[14].valid=false
 local _,_,nearby=Audit.auditBar(bar)
-assert(not nearby[16] and nearby[18]==children[18])
+assert(not nearby[14] and nearby[16]==children[16])
 for _,b in ipairs(children)do b.valid=false end
 complete,reason=Restore.apply(bar,'EMPTY')
-assert(not complete);contains(reason,'matched=0/101 fixed=0')
+assert(not complete);contains(reason,'matched=0/98 fixed=0')
 assert(foreign.writes==0 and bar.writes==0)
 print('PASS partial bar furniture, full missing list, stable split, retries, manual repair and unique matches')
