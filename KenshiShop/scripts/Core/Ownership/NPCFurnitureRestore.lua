@@ -119,7 +119,7 @@ function M.request(parent,source)
  if old and old.hook then return true,'ALREADY_SCHEDULED' end
  local s={key=k,handle=handle,shop=shop,source=source or 'UNKNOWN',frame=0,attempts=0}
  states[k]=s
- local ok,hook=pcall(Events.on,'MyGUI::Gui::eventFrameStart',function()
+ local ok,hook=pcall(require('Core.Perf').on,'NPCFurnitureRestore',function()
   if Retirement.retired(k) then M.retire(k);return end
   s.frame=s.frame+1
   if s.attempts>=MAX_ATTEMPTS or s.frame>FRAMES[MAX_ATTEMPTS]+3 then

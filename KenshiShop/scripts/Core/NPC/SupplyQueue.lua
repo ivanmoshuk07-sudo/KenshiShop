@@ -77,7 +77,7 @@ function M.tick()
 end
 local function attach()
  if hook then return true end
- local ok,id=pcall(Events.on,'MyGUI::Gui::eventFrameStart',function()
+ local ok,id=pcall(require('Core.Perf').on,'SupplyQueue',function()
   local good,why=pcall(M.tick)
   if not good then
    M.reset();Log.error('NPC_SUPPLY_QUEUE_FAILED '..tostring(why))

@@ -526,7 +526,7 @@ function M.new(cfg,report)
   if reason=='CONSTRUCTION' then townSnap(s,b,'CONSTRUCTION_CALLBACK','read_only=true') end
   emit(s,'TRANSFER_TRIGGER','origin='..reason..' owner_now='..factionID(try(b.getFaction,b))
    ..' playerOwned='..tostring(try(b.isThePlayer,b))..' cpu_clock='..tostring(s.startedCPU), 'trigger')
-  local ok,id=pcall(Events.on,'MyGUI::Gui::eventFrameStart',function()
+  local ok,id=pcall(require('Core.Perf').on,'OwnershipManager',function()
    local success,err=pcall(tick,s)
    if not success then
     s.stage='ERROR';emit(s,'AUDIT_EXCEPTION','reason='..tostring(err),'exception');stop(s)

@@ -148,7 +148,7 @@ end
 function M.onLoad()
  M.reset()
  remaining=MAX_WAIT_FRAMES
- local ok,token=pcall(Events.on,'MyGUI::Gui::eventFrameStart',tick)
+ local ok,token=pcall(require('Core.Perf').on,'FactionRelations',tick)
  if ok and token then frameHook=token
  else Log.error('KS_RELATIONS_FRAME_HOOK_UNAVAILABLE') end
 end

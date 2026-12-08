@@ -1052,7 +1052,7 @@ local function recoveryStep(task)
 end
 function M.tick()
  -- Removes departed NPC outside player towns; cheap unless squads departed.
- Despawn.tick()
+ require('Core.Perf').call('Services.Despawn',Despawn.tick)
  local restoring=Store.ready() and (not indexed or next(recoverOrders) or next(recoverPatrols) or next(pendingTowers))
  local leaving=hooksInstalled and next(Store.get().evacuations)
  if #queue==0 and not restoring and not leaving then return end
@@ -1127,7 +1127,7 @@ function M.start()
   end},
   {'Character::declareDead',function(c)if Store.evacuationReady() then local ok,why=pcall(Roster.death,c);if not ok then report('DEATH_ERROR',why)end end end},
   {'GameWorld::resetGame',M.resetSession},
-  {'MyGUI::Gui::eventFrameStart',M.tick},
+  {'MyGUI::Gui::eventFrameStart',require('Core.Perf').wrap('frame.Services',M.tick)},
  }
  hooksReady=true
  for _,entry in ipairs(required)do

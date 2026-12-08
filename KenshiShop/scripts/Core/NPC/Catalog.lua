@@ -4,6 +4,7 @@ local Live=require('Core.NPC.LiveState')
 local Log=require('Diagnostics')
 local M={}
 local prepared={}
+local REFRESH_MINUTES=60
 local function norm(s)return tostring(s or ''):lower():gsub('[%s%p_]','')end
 local function refs(gm,data,cat,kind)
  local n=Live.call(data,'getListSize',cat)
@@ -196,9 +197,14 @@ function M.ensure(s,ms)
  local r=s.catalog or {tries=0};s.catalog=r
  if r.done then
   -- Ordinary native refresh is time-gated by Kenshi; this never forces stock.
+  -- 1.1.2: the call itself costs 3-27 ms with a large stock (PERF, Engineering
+  -- 2000 items), so it runs at most once per game hour instead of every
+  -- minute. Restock still happens on the template's 'vendors refresh time'.
+  if r.nextRefresh and s.now and s.now<r.nextRefresh then return true end
   local ap=Live.call(s.platoon,'getActivePlatoon')
   if ap and r.profile and Live.safeToOrder(ms) then
    pcall(ap.refreshInventory,ap,false)
+   r.nextRefresh=(s.now or 0)+REFRESH_MINUTES
   end
   return true
  end

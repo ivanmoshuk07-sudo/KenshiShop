@@ -102,6 +102,14 @@ test('new and saved traders both respect native restock timing during handoff an
   assert(Catalog.ensure(s,{}));s.now=2;assert(Catalog.ensure(s,{}))
  end
  assert(ordinary==4)
+ -- 1.1.2: after handoff the ordinary refresh runs at most once per game hour.
+ local s={cfg=cfg,saved=true,now=1,work={done=true},platoon=p}
+ assert(Catalog.ensure(s,{}));s.now=2;assert(Catalog.ensure(s,{}))
+ assert(ordinary==6)
+ for minute=3,61 do s.now=minute;assert(Catalog.ensure(s,{}))end
+ assert(ordinary==6,'no refresh within the same game hour')
+ s.now=62;assert(Catalog.ensure(s,{}));assert(ordinary==7)
+ s.now=63;assert(Catalog.ensure(s,{}));assert(ordinary==7)
  Catalog.prepare=prepare
 end)
 print('Native integration boundary tests passed: '..passed)
