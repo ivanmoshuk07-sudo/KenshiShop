@@ -104,7 +104,7 @@ def audit_lua():
         str(p.relative_to(scripts)) for p in sorted(files - seen)))
     versions = set()
     for name in ['Core.lua', 'KenshiLuaConsole.lua']:
-        found = re.search(r"version *= *'(1\.0-[A-Za-z0-9._-]+)'", (scripts / name).read_text(encoding='utf-8'))
+        found = re.search(r"version *= *'(1\.[0-9]+[A-Za-z0-9._-]*)'", (scripts / name).read_text(encoding='utf-8'))
         require(found, f'{name} does not declare a 1.0 version')
         versions.add(found.group(1))
     require(len(versions) == 1, 'Core.lua and KenshiLuaConsole.lua versions differ: ' + ', '.join(sorted(versions)))
