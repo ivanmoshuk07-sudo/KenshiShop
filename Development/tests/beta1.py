@@ -102,10 +102,13 @@ def audit_lua():
             todo.append(matches[0])
     require(seen == files, 'unreachable Lua modules: ' + ', '.join(
         str(p.relative_to(scripts)) for p in sorted(files - seen)))
+    versions = set()
     for name in ['Core.lua', 'KenshiLuaConsole.lua']:
-        require("'1.0-beta.8.23'" in (scripts / name).read_text(encoding='utf-8'),
-                f'{name} does not identify beta.8.23')
-    print('PASS all 128 Lua modules reachable from init.main; literal requires resolve; beta version matches')
+        found = re.search(r"version *= *'(1\.0-[A-Za-z0-9._-]+)'", (scripts / name).read_text(encoding='utf-8'))
+        require(found, f'{name} does not declare a 1.0 version')
+        versions.add(found.group(1))
+    require(len(versions) == 1, 'Core.lua and KenshiLuaConsole.lua versions differ: ' + ', '.join(sorted(versions)))
+    print(f'PASS all {len(seen)} Lua modules reachable from init.main; literal requires resolve; version {versions.pop()} matches')
 
 
 def audit_mods():
