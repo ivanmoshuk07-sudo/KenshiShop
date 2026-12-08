@@ -430,13 +430,26 @@ function M.restoreBarResident(s)
  local restored,why=restoreTowerResident(b,order and order.metadata.residentPID,true)
  return restored~=nil,why
 end
+local function isPetTemplate(template)
+ for _,pet in pairs(Config.pets)do if pet.template==template then return true end end
+ return false
+end
 local function hireHome(p,building)
  local owns=Live.call(p,'getOwnerships')
  local handle=field(owns,'_homeBuilding')
- if Live.call(handle,'toString')==id(building) then return true end
+ -- 1.1.3: pets keep their home as a roaming squad so they never take the
+ -- building's single resident slot (Mars replaced the bartender on load).
+ local pet=isPetTemplate(nativeTemplate(p))
+ local kind=pet and ((SquadType and SquadType.SQ_ROAMING) or 2) or ((SquadType and SquadType.SQ_RESIDENT) or 1)
+ if Live.call(handle,'toString')==id(building) then
+  if pet and Live.call(p,'getSquadType')~=kind and nativeFaction(p)==Config.faction then
+   pcall(function()p:setSquadType(kind);owns:setHomeBuilding(building:getHandle(),kind)end)
+  end
+  return true
+ end
  if Live.call(handle,'isNull')~=true or nativeFaction(p)~=Config.faction then return false end
  local ok=pcall(function()
-  owns:setHomeBuilding(building:getHandle(),(SquadType and SquadType.SQ_RESIDENT) or 1)
+  owns:setHomeBuilding(building:getHandle(),kind)
  end)
  return ok and Live.call(field(owns,'_homeBuilding'),'toString')==id(building)
 end

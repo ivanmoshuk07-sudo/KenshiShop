@@ -2,6 +2,14 @@
 local Live=require('Core.NPC.LiveState')
 local M={}
 local function pid(p)return Live.call(p,'getPlatoonStringID')end
+-- 1.1.3: KenshiShop pets (Mars, Bim) must never hold a shop's resident slot.
+local PETS={['11802-KenshiShop.mod']=true,['11702-KenshiShop.mod']=true}
+local function ourPet(p)
+ local ok,template,faction=pcall(function()
+  return p.squadTemplate.stringID,p:getFaction():getData().stringID
+ end)
+ return ok and PETS[template]==true and faction=='400-KenshiShop.mod'
+end
 function M.bind(b,trader,guard)
  local function read()
   local ok,h=pcall(function()return b.residentSquad end)
@@ -11,7 +19,7 @@ function M.bind(b,trader,guard)
  if pid(read())==want then return true,'ALREADY_TRADER' end
  local before=read()
  -- A foreign resident is never overwritten through raw fields.
- local eligible=not before or (guard and pid(before)==pid(guard))
+ local eligible=not before or (guard and pid(before)==pid(guard)) or ourPet(before)
  if not eligible then return false,'UNEXPECTED_RESIDENT' end
  local owns=Live.call(trader,'getOwnerships')
  local ok,home=pcall(function()return owns._homeBuilding:toString()end)

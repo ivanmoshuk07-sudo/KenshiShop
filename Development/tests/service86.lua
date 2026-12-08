@@ -42,7 +42,8 @@ local busy=false
 local function ownership(initial)
  local o={_homeTown=initial,_homeBuilding=handle('building')}
  function o:setHomeTown(t,kind)
-  assert(kind==1);birthWrites=birthWrites+1
+  -- 1 = SQ_RESIDENT; 2 = SQ_ROAMING arrives only through setHomeBuilding for pets.
+  assert(kind==1 or kind==2);birthWrites=birthWrites+1
   -- Actual native guard: NPC faction may not take a player town as home.
   if t:getFaction():isThePlayer()==false then self._homeTown=t end
  end
@@ -73,7 +74,8 @@ local function fixture(initial)
  end
  ms={member('leader',owns),member('mate',memberOwn)}
  local ap={getSquadLeader=function()return ms[1].char end,getSquadSize=function()return #ms end}
- p={getFaction=function()return npc end,getOwnerships=function()return owns end,getSquadType=function()return 1 end,
+ p={getFaction=function()return npc end,getOwnerships=function()return owns end,squadType=1,
+ getSquadType=function(self)return self.squadType end,setSquadType=function(self,kind)self.squadType=kind end,
  getActivePlatoon=function()return ap end,myBaseHomeTownData={stringID='old-player-template'}}
  local b={getHandle=function()return handle('building')end,getTown=function()return service end,
  getFaction=function()return npc end,getPosition=function()return {x=0,y=0,z=0}end,isValid=function()return true end}
@@ -257,8 +259,11 @@ test('saved Mars switches once to passive town patrol and releases the old bar n
  assert(Work.isWorkingPackage(state.cfg,bb.name))
  assert(Work.ensure(state,ms) and Work.ensure(state,ms))
  assert(order==true and Work.isWorkingPackage(state.cfg,bb.name) and Service.verify(state,bb))
- assert(replacements==1 and wakes==2 and #receiver.goals[2]==0 and owns._homeTown==origin)
+ assert(replacements==1 and wakes==2 and #receiver.goals[2]==0 and owns._homeTown==origin,("r=%s w=%s g=%s t=%s"):format(replacements,wakes,#receiver.goals[2],tostring(owns._homeTown==origin)))
  assert(O.handleID(owns._homeBuilding)=='building')
+ -- 1.1.3: a saved Mars becomes a roaming squad; it no longer competes for
+ -- the bar's single resident slot.
+ assert(p.squadType==2,'Mars must be SQ_ROAMING, got '..tostring(p.squadType))
 end)
 test('saved Bim binds the chief before activating the new watch package',function()
  fixture(origin)
