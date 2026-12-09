@@ -29,6 +29,7 @@ import build_1_1_1 as race_assets
 import build_1_1_2 as restock
 import build_1_1_3_hire as bar_dialogue
 import build_1_1_3_cleanup as cleanup
+import build_1_1_3_night as night
 import copy
 
 
@@ -54,6 +55,7 @@ def main():
         # Historical checks below audit the state before the 1.1.3 cleanup.
         history = copy.deepcopy(expected)
         assert cleanup.apply(expected) == 6
+        assert night.apply(expected) == 25
         assert km.serializar(expected) == (ROOT / path).read_bytes()
         updated = km.ler(source.name)
 
