@@ -172,6 +172,42 @@ function M.expel(confirm)
  if not confirm then lines[#lines+1]='PREVIEW only. Send them: KS.expel(true)' end
  return lines
 end
+-- KS.purge(): every KenshiShop NPC squad in the world (active and unloaded).
+-- KS.purge(true) marks them departed and asks the despawn watcher to remove
+-- loaded members now (GameWorld::destroy, the 1.1.0 path); unloaded squads
+-- keep the saved departed flag and are removed once they load outside a
+-- player town. Buildings and furniture are untouched; nothing respawns.
+function M.purge(confirm)
+ if not Store.evacuationReady() then return {'PURGE_UNAVAILABLE: save state not ready; load the game first'} end
+ local groups,complete,why=Roster.platoons(true)
+ if not complete then return {'PURGE_CENSUS_INCOMPLETE '..tostring(why)} end
+ local lines,ids,seen,loaded,unloaded={},{},{},0,0
+ for list,group in ipairs(groups)do
+  for _,p in ipairs(group)do
+   local template=field(field(p,'squadTemplate'),'stringID')
+   local cfg=Config.templates[template]
+   local pid=Live.call(p,'getPlatoonStringID')
+   local factionID=field(Live.call(Live.call(p,'getFaction'),'getData'),'stringID')
+   if cfg and factionID==Config.faction and type(pid)=='string' and not seen[pid] then
+    seen[pid]=true;ids[#ids+1]=pid
+    if list==1 then loaded=loaded+1 else unloaded=unloaded+1 end
+    local home=Live.call(field(Live.call(p,'getOwnerships'),'_homeBuilding'),'toString')
+    lines[#lines+1]=('PURGE pid=%s shop=%s role=%s %s home=%s'):format(pid,tostring(cfg.shop),tostring(cfg.role),
+     list==1 and 'LOADED' or 'UNLOADED',tostring(home))
+   end
+  end
+ end
+ if confirm then
+  local marked=0
+  for _,pid in ipairs(ids)do if Store.retirePlatoon(pid)then marked=marked+1 end end
+  Despawn.purge(ids)
+  lines[#lines+1]=('PURGE_STARTED squads=%d marked=%d loaded=%d unloaded=%d: loaded NPC are removed within a few seconds; unloaded ones when their area loads'):format(#ids,marked,loaded,unloaded)
+ else
+  lines[#lines+1]=('PREVIEW squads=%d loaded=%d unloaded=%d. Remove them all: KS.purge(true)'):format(#ids,loaded,unloaded)
+ end
+ for _,line in ipairs(lines)do report('PURGE',line)end
+ return lines
+end
 function M.newLedgerOffered()
  return hooksInstalled and Store.canStartNewOrders()
 end

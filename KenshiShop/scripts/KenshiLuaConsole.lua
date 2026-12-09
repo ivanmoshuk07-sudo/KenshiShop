@@ -4,7 +4,7 @@
 local Log = require('Diagnostics')
 local layoutsOK, Layouts = pcall(require, 'Layouts')
 if not layoutsOK then Layouts = {} end
-local API = {version = '1.1.2'}
+local API = {version = '1.1.2-purge1'}
 local state = {
     started = false, core = 'not started', coreError = nil,
     tracked = {}, order = {},
@@ -186,6 +186,7 @@ API.help = call('help',function()
   'KS.leaveTown() - preview leaving the town where your selected character stands; KS.leaveTown(true) - start it (same as the chief dialogue)',
   'KS.expel() - list KenshiShop NPC still standing in that town; KS.expel(true) - send them away (buildings untouched)',
   'KS.perf() - turn on CPU measurement (off by default), then show the current window; KS.perf(true) - write it to the log; KS.perf(false) - off',
+  'KS.purge() - list EVERY KenshiShop NPC squad in the world; KS.purge(true) - remove them all (buildings untouched, nothing respawns)',
   'KS.status()    - module/core status',
   'KS.scan()      - one-shot read-only scan of PLAYER-owned shops',
   'KS.list()      - detected shops',
@@ -601,6 +602,11 @@ API.expel = call('expel',function(confirm)
  local s=services('expel')
  if not s then return 'EXPEL_UNAVAILABLE: police services not started' end
  return join(s.expel(confirm==true))
+end)
+API.purge = call('purge',function(confirm)
+ local s=services('purge')
+ if not s then return 'PURGE_UNAVAILABLE: police services not started' end
+ return join(s.purge(confirm==true))
 end)
 API.npcReport = call('npcReport',function()
  local Registry=require('Core.Registry')

@@ -91,4 +91,22 @@ throw=nil;pass()
 assert(#destroyed==3,'disabled until reset')
 Despawn.reset();pass()
 assert(destroyed[4]=='l1' and Despawn.status():find('watcher=ON',1,true))
-print('Departed NPC watcher: outside-only removal, stuck timeout, handle re-resolve, active-home guard, release and disable OK')
+-- KS.purge(true): purged squads go at once, even inside the player town and
+-- even when homed in a working shop; unpurged departed squads keep the rules.
+local barman=char('p1',playerTown)
+local bar=squad('bar',  'shop',{barman,char('p2',playerTown)})
+local waiting=squad('waiting',nil,{char('w1',playerTown)})
+retired.bar=true;retired.waiting=true;groups={{bar,waiting},{}}
+Despawn.purge({'bar'})
+local before=#destroyed
+pass()
+assert(#destroyed==before+2,'both purged members removed in place')
+assert(released[#released]=='bar' and not retired.bar,'purged identity released once empty')
+assert(retired.waiting and not Despawn.touched('waiting'),'a departed squad inside the town still waits')
+assert(table.concat(require('Diagnostics').history(20),'\n'):find('member=p1 result=DESTROYED why=PURGE',1,true))
+-- The purge mark does not survive a session reset (the saved departed flag does).
+local again=squad('again','shop',{char('g1',playerTown)})
+retired.again=true;groups={{again},{}}
+Despawn.purge({'again'});Despawn.reset();pass()
+assert(not Despawn.touched('again'),'after reset only the normal departed rules apply')
+print('Departed NPC watcher: outside-only removal, stuck timeout, handle re-resolve, active-home guard, release, disable and purge OK')

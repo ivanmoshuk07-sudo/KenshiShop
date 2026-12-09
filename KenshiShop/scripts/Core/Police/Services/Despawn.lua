@@ -25,6 +25,13 @@ local STUCK_MINUTES=60
 local REASON='KenshiShop: left town'
 local frames,touched,disabled=0,{},nil
 local insideSince={}
+-- KS.purge(true): every member of these platoons is removed wherever it
+-- stands, even in a player town or at a working shop (session only; the
+-- retired flag in the save covers squads that load later outside a town).
+local purge={}
+function M.purge(ids)
+ for _,id in ipairs(ids)do if type(id)=='string' then purge[id]=true end end
+end
 
 local function report(text)Log.console('KS_DESPAWN '..text)end
 local function dataID(d)return Origin.field(d,'stringID')end
@@ -64,7 +71,11 @@ function M.scan()
      local ms=Transport.members(w,p,nil)
      present[id].members=type(ms)=='table' and #ms or -1
      local busy,home=activeHome(p)
-     if busy then
+     if purge[id] then
+      for _,m in ipairs(type(ms)=='table' and ms or {})do
+       victims[#victims+1]={pid=id,key=m.key,hand=Live.call(m.char,'getHandle'),why='PURGE'}
+      end
+     elseif busy then
       present[id].skip='ACTIVE_HOME '..tostring(home)
      else
       local inside={}
@@ -113,7 +124,7 @@ function M.scan()
  for id in pairs(touched)do
   local row=present[id]
   if (not row or row.members==0) and Store.releasePlatoon(id) then
-   insideSince[id]=nil
+   insideSince[id]=nil;purge[id]=nil
    report('pid='..id..' result=RELEASED (no members left)')
   end
  end
@@ -133,7 +144,7 @@ function M.status()
 end
 
 function M.reset()
- frames=0;touched={};disabled=nil;insideSince={}
+ frames=0;touched={};disabled=nil;insideSince={};purge={}
 end
 
 return M
