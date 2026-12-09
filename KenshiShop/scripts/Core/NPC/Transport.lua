@@ -97,14 +97,11 @@ function M.preflight(building,config)
 end
 function M.spawn(p,building,config,beforeHome)
  MemberIndex.reset()
- local outsideOnly=config.pet or config.role=='undertaker' or config.towerPosts or (config.shop=='police' and config.role=='patrol')
+ local outsideOnly=config.role=='undertaker' or config.towerPosts or (config.shop=='police' and config.role=='patrol')
  local home=building
  if outsideOnly then home=nil end
  local target=building:getHandle()
  local kind=(SquadType and SquadType.SQ_RESIDENT) or 1
- -- 1.1.3: pets are not building residents. With SQ_RESIDENT the native home
- -- assignment made Mars the bar's resident squad instead of the bartender.
- if config.pet then kind=(SquadType and SquadType.SQ_ROAMING) or 2 end
  -- Native persistent squad, exact FCS leader/squad template. One squad per role.
  -- The 11th supplied parameter (AItarget) MUST be a real KenshiLua.hand.
  -- Alpha.21 passed nil there and every spawn failed with 'bad argument #12'.

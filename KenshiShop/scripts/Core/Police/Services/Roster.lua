@@ -118,93 +118,6 @@ function M.platoons(strict)
  if not w then return {},false,'WORLD_UNAVAILABLE' end
  return lists(w,strict)
 end
--- The factory is synchronous. A complete census of active and unloaded
--- platoons lets the caller compare identity sets around a null result.
-function M.catPlatoons()
- local grouped,complete,why=M.platoons(true)
- if not complete then return nil,why end
- local cats={}
- for _,list in ipairs(grouped)do
-  for _,p in ipairs(list)do
-   local template=dataID(field(p,'squadTemplate'))
-   if not template then return nil,'CAT_CENSUS_TEMPLATE_UNAVAILABLE' end
-   if template==Config.cat then
-    local pid=platoonID(p)
-    if not pid or factionID(p)~=Config.faction then return nil,'CAT_CENSUS_ID_UNAVAILABLE' end
-    cats[pid]=cats[pid] or p
-   end
-  end
- end
- return cats
-end
-function M.matchCat(order,cats)
- local meta=order.metadata
- local before=type(meta.spawnBefore)=='table' and meta.spawnBefore
- local candidate,sawNew
- for pid,p in pairs(cats)do
-  if not before or not before[pid] then
-   sawNew=true
-   if not Store.get().patrols[pid] and not Store.retiredPlatoon(pid) and field(p,'isDead')~=true then
-    local home=handleID(homeHandle(p))
-    local target=handleID(field(call(call(p,'getBlackboard'),'getCurrentPackage'),'missionTarget'))
-    local matching
-    if meta.spawnHandle then matching=id(p)==meta.spawnHandle and (not home or home==meta.building)
-    else matching=home==meta.building or (not home and target==meta.building) end
-    if matching then
-     if candidate then return nil,'CAT_ALLOCATION_AMBIGUOUS' end
-     candidate=p
-    end
-   end
-  end
- end
- if candidate then return candidate end
- if before and not sawNew then
-  for pid in pairs(before)do if not cats[pid] then return nil,'CAT_CENSUS_CHANGED' end end
-  return nil,'CAT_SPAWN_ABSENT'
- end
- return nil,'CAT_ALLOCATION_UNVERIFIED'
-end
-function M.hiredInTown(townID,petTemplate,buildingID)
- local grouped,complete,why=M.platoons()
- if not complete then return nil,why end
- local seen,patrols={},{}
- for _,list in ipairs(grouped)do
-  for _,p in ipairs(list)do
-   local template=dataID(field(p,'squadTemplate'))
-   if (petTemplate and template==petTemplate) or (not petTemplate and (template==Config.hired or template==Config.hiredGuard)) then
-    local pid=platoonID(p)
-    if not pid or factionID(p)~=Config.faction then return nil,'HIRED_NATIVE_ID_UNVERIFIED' end
-    if not seen[pid] and not Store.retiredPlatoon(pid) and field(p,'isDead')~=true then
-     seen[pid]=true
-     local house=homeHandle(p)
-     local key=handleID(house)
-     local building=call(house,'getBuilding')
-     local town=id(call(building,'getTown'))
-     local recorded=Store.get().patrols[pid]
-     if not town and (not buildingID or not key or key==buildingID)
-      and not (key and recorded and recorded.building==key) then
-      return nil,'HIRED_NATIVE_HOME_UNVERIFIED'
-     end
-     if town==townID and (not buildingID or key==buildingID) then
-      local expected=template==Config.cat and Config.bar or Config.tower
-      if not key or call(building,'isValid')~=true or id(building)~=key
-       or dataID(call(building,'getGameData'))~=expected or Store.retiredBuilding(key) then
-       return nil,'HIRED_NATIVE_TOWER_UNVERIFIED'
-      end
-      rememberBuilding(building,key)
-      patrols[#patrols+1]={pid=pid,building=key,town=townID,template=template}
-     end
-    end
-   end
-  end
- end
- table.sort(patrols,function(a,b)
-  local first,second=tonumber(a.pid:match('_(%d+)$')),tonumber(b.pid:match('_(%d+)$'))
-  if first~=second then return (first or math.huge)<(second or math.huge) end
-  return a.pid<b.pid
- end)
- return patrols
-end
 function M.findPlatoon(pid)
  pid=text(pid);if not pid then return nil,'PLATOON_ID_UNAVAILABLE' end
  local w=world();if not w then return nil,'WORLD_UNAVAILABLE' end
@@ -215,16 +128,7 @@ function M.findPlatoon(pid)
  return nil,complete and 'TRUE_NOT_FOUND' or reason
 end
 function M.config(p)
- local template=dataID(field(p,'squadTemplate'))
- local cfg=Config.copy(template)
- if cfg and cfg.serviceHired then
-  local pid=platoonID(p)
-  local saved=pid and Store.get().patrols[pid]
-  if not cfg.pet and saved and type(saved.number)=='number' then cfg=Config.forHire(saved.number,template) end
-  cfg.existingID=pid
-  if cfg.role=='patrol' and saved and type(saved.base)=='number' then cfg.streetSlotBase=saved.base end
- end
- return cfg
+ return Config.copy(dataID(field(p,'squadTemplate')))
 end
 local function guardSlot(name)
  if type(name)~='string' then return nil end

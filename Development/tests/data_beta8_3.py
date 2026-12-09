@@ -27,6 +27,8 @@ import build_beta8_20 as bar_rest
 import build_beta8_22 as day_hire
 import build_1_1_1 as race_assets
 import build_1_1_2 as restock
+import build_1_1_3 as no_pets
+import copy
 
 
 def main():
@@ -47,10 +49,14 @@ def main():
         day_hire.update(expected)
         race_assets.apply(expected)
         restock.apply(expected)
+        # The historical checks below audit the 1.1.2 state; 1.1.3 then removes
+        # the pets and the paid patrols (archived in Development/Archive).
+        history = copy.deepcopy(expected)
+        assert no_pets.apply(expected) == (32, 2)
         assert km.serializar(expected) == (ROOT / path).read_bytes()
         updated = km.ler(source.name)
 
-    current_mod = km.ler(ROOT / path)
+    current_mod = history
     current = {r['strid']: r for r in current_mod['records']}
     for number, key, priority in ((recovery.SIT, 275, 1), (recovery.WAKE, 257, 2), (recovery.BED, 258, 2)):
         fields = dict(current[sid(number)]['long'])

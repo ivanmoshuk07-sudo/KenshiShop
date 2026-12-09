@@ -17,17 +17,11 @@ function M.ensure(s,ms,bb)
  local origin,source=Origin.select(Live.call(p,'getFaction'),Live.call(b,'getPosition'),Origin.field(owns,'_homeTown'))
  if not origin then return false,source end
  local kind=(SquadType and SquadType.SQ_RESIDENT) or 1
- -- The NPC origin (home town) is always assigned as before.
- local originKind=kind
- -- 1.1.3: pets (Mars, Bim) are roaming squads with a home building. As
- -- residents they took the shop's single resident slot from the trader.
- if s.cfg.pet then kind=(SquadType and SquadType.SQ_ROAMING) or 2 end
- local migrate=false
  local ok,err=pcall(function()
   assert(owns,'PLATOON_OWNERSHIPS_UNAVAILABLE')
-  if p:getSquadType()~=kind then p:setSquadType(kind);migrate=s.cfg.pet==true end
+  if p:getSquadType()~=kind then p:setSquadType(kind)end
   assert(p:getSquadType()==kind,'RESIDENT_TYPE_NOT_APPLIED')
-  origin=Origin.assign(owns,origin,originKind)
+  origin=Origin.assign(owns,origin,kind)
   -- Older builds passed player_town_template as the native base town data.
   -- Match the real origin so native persistent-squad validation agrees.
   local data=assert(origin:getGameData(),'ORIGIN_DATA_UNAVAILABLE')
@@ -40,18 +34,14 @@ function M.ensure(s,ms,bb)
    state.homeBuilding=b:getHandle()
    assert(Origin.handleID(state.homeBuilding)==s.key,'MEMBER_STATE_HOME_NOT_APPLIED '..mate.key)
    local own=assert(c:getOwnerships(),'MEMBER_OWNERSHIPS_UNAVAILABLE '..mate.key)
-   if not seen[own]then seen[own]=Origin.id(Origin.assign(own,origin,originKind))end
-   if s.cfg.role~='cat' or migrate or Origin.handleID(own._homeBuilding)~=s.key then
-    own:setHomeBuilding(b:getHandle(),kind)
-   end
+   if not seen[own]then seen[own]=Origin.id(Origin.assign(own,origin,kind))end
+   own:setHomeBuilding(b:getHandle(),kind)
    -- Native setHomeBuilding also tries setHomeTown. Its player-status guard
    -- must preserve the existing NPC origin; do not bypass it.
    assert(Origin.handleID(own._homeBuilding)==s.key,'MEMBER_HOME_NOT_APPLIED '..mate.key)
    assert(Origin.id(own._homeTown)==seen[own],'MEMBER_ORIGIN_CHANGED '..mate.key)
   end
-  if s.cfg.role~='cat' or migrate or Origin.handleID(owns._homeBuilding)~=s.key then
-   owns:setHomeBuilding(b:getHandle(),kind)
-  end
+  owns:setHomeBuilding(b:getHandle(),kind)
   assert(Origin.handleID(owns._homeBuilding)==s.key,'HOME_BUILDING_NOT_APPLIED')
   assert(Origin.id(owns._homeTown)==Origin.id(origin),'PLATOON_ORIGIN_CHANGED')
   bb.targetTown=service -- compatibility context; not the mission resolver

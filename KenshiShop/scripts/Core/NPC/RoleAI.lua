@@ -27,9 +27,6 @@ function M.isWorkingPackage(cfg,name)
   end
  end
  if cfg.role=='undertaker' and (name=='KS Undertaker duty' or name=='KS Undertaker service') then return true end
- if cfg.role=='cat' and (name=='KS Mars bar and town' or name=='KS Mars passive bar and town'
-  or name=='KS Mars bar rounds' or name=='KS Mars bar and city patrol') then return true end
- if cfg.role=='dog' and name=='KS Bim town watch' then return true end
  for _,version in ipairs({'KSB2','KS90','KS87','KS86','KS85','KS84','KS83','KS82'})do
   if name==label:gsub('KSB2',version)then return true end
  end
@@ -42,8 +39,6 @@ function M.package(cfg,now)
  elseif cfg.role=='guard' then return '10002-KenshiShop.mod','KSB2 Indoor guards'
  elseif cfg.role=='chief' then return '10003-KenshiShop.mod','KSB2 Police chief'
  elseif cfg.role=='undertaker' then return '12001-KenshiShop.mod','KS Undertaker service and patrol'
- elseif cfg.role=='dog' then return '11703-KenshiShop.mod','KS Bim chief and town'
- elseif cfg.role=='cat' then return '12000-KenshiShop.mod','KS Mars town patrol'
  elseif cfg.role=='patrol' then
   if type(now)=='number' and PostDuty.day(now)==(cfg.patrolNight==true) then
    return '12106-KenshiShop.mod',BAR_LABEL
@@ -167,7 +162,7 @@ function M.ensure(s,ms)
  -- must not later overwrite the selected work package or its home context.
  for _,mate in ipairs(ms)do
   if not r.setup[mate.key] then
-   if s.cfg.role=='patrol' or s.cfg.role=='cat' then
+   if s.cfg.role=='patrol' then
     local _,post=Posts.find(mate.char)
     if Posts.ours(post) then
      local cleared,why=Posts.clear(mate.char)
@@ -200,18 +195,7 @@ function M.ensure(s,ms)
   end
   r.homeDone=true
  end
- if s.cfg.role=='cat' then
-  if not M.ensurePassive(lead) then return fail(s,r,'MARS_PASSIVE_UNAVAILABLE') end
-  local services=rawget(_G,'KenshiShopPoliceServices')
-  if services and services.restoreBarResident then
-   local ok,why=services.restoreBarResident(s)
-   if not ok then
-    if r.barWhy~=why then say(s,'WAIT_HOME',why);r.barWhy=why end
-    return false
-   end
-  end
- end
- if s.cfg.role~='undertaker' and s.cfg.role~='patrol' and not s.cfg.pet then
+ if s.cfg.role~='undertaker' and s.cfg.role~='patrol' then
   local nodeOK,nodeWhy=Nodes.ensure(s,s.building)
   if not nodeOK then
    if r.nodeWhy~=nodeWhy then say(s,'WAIT_NODES',nodeWhy);r.nodeWhy=nodeWhy end
@@ -232,17 +216,11 @@ function M.ensure(s,ms)
   if not cleaned then return fail(s,r,'OLD_REST_JOB '..tostring(err)) end
   r.restMigrated=true
  end
- if s.cfg.role=='dog' then
-  local services=rawget(_G,'KenshiShopPoliceServices')
-  if services and services.bindChief then services.bindChief(s,bb)end
- end
  local awake,err=Activate.ensure(r,ms)
  if not awake then return fail(s,r,'NATIVE_ACTIVATION '..tostring(err)) end
  if s.cfg.role=='patrol' then r.tries=0 end
  r.done=true;r.installed=true;r.installedLabel=label
  local priorities=s.cfg.role=='undertaker' and 'urgent=3 furnace_job=native'
-  or (s.cfg.role=='cat' and 'passive=true')
-  or (s.cfg.role=='dog' and 'urgent=3 work=2')
   or 'urgent=3 work=1'
  say(s,'READY','package='..id..' label='..label..' service='..tostring(Origin.id(s.building:getTown()))..' '..priorities..' gameplay=UNVERIFIED')
  return true

@@ -4,7 +4,7 @@
 local Log = require('Diagnostics')
 local layoutsOK, Layouts = pcall(require, 'Layouts')
 if not layoutsOK then Layouts = {} end
-local API = {version = '1.1.3-test8'}
+local API = {version = '1.1.3-test9'}
 local state = {
     started = false, core = 'not started', coreError = nil,
     tracked = {}, order = {},

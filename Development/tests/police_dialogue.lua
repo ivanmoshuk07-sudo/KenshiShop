@@ -18,7 +18,7 @@ local function character(key,data,faction,player)
  return c
 end
 local calls,chief,player,dialogue,nodes,choices,ready,losses
-local failText,failLock,failOpen,failList,storeUnavailable,cstringText,readOnly,newLedger,hireSlot,alreadyCat
+local failText,failLock,failOpen,failList,storeUnavailable,cstringText,readOnly,newLedger
 local function node(number)
  local texts={'placeholder'}
  local n={getStringID=function()return sid(number)end,setupChildren=function()end}
@@ -38,13 +38,9 @@ local function children(number,ids)
  nodes[number].children={conversationChoices=list}
 end
 local function tree()
- nodes={};for _,n in ipairs({11101,11102,11103,11105,11106,11107,11200,11220,11221,11222,11300,11301,11302,11400,11401,11402,11705,11706,11707,11708})do node(n)end
- children(11101,{11102});children(11102,{11103,11105,11107,11705,11106});children(11103,{11200})
+ nodes={};for _,n in ipairs({11101,11102,11103,11106,11107,11200,11220,11221,11222,11300,11301,11302})do node(n)end
+ children(11101,{11102});children(11102,{11103,11107,11106});children(11103,{11200})
  children(11107,{11300});children(11300,{11301,11302})
- children(11105,{11400});children(11400,{11401,11402})
- children(11705,{11706});children(11706,{11707,11708})
- for n=11805,11810 do node(n)end
- children(11805,{11806});children(11806,{11807});children(11807,{11808});children(11808,{11809,11810})
  local list={}
  for i=0,5 do
   for _,base in ipairs({11210,11230,11240,11250})do node(base+i)end
@@ -59,7 +55,7 @@ local function nativeDialogue(c)
  function d:getConversationTarget()return hand(self.target and 'player',self.target)end
  function d:getConversationList()return {conversationChoices=choices}end
  function d:addDialoguePackage(data)
-  local root=({['11100-KenshiShop.mod']=11101,['11804-KenshiShop.mod']=11805})[data.stringID]
+  local root=({['11100-KenshiShop.mod']=11101})[data.stringID]
   assert(root);calls.add=calls.add+1
   if ready then choices[1]=nodes[root]end
  end
@@ -86,8 +82,6 @@ end
 local function fixture()
  Dialogue.resetSession();logs={};requests={};calls={add=0,close=0,open=0};ready=true
  failText=false;failLock=false;failOpen=false;failList=false;storeUnavailable=false;cstringText=false;readOnly=false;newLedger=false
- hireSlot=1
- alreadyCat=false
  losses={{id='dead-a',label='Первый: охрана бара'},{id='dead-b',label='Второй: продавец оружия'},
   {id='dead-c',label='Третий: патрульный'}}
  tree();choices={}
@@ -95,7 +89,7 @@ local function fixture()
  player=character('player','player-template','204-gamedata.base',true)
  dialogue=nativeDialogue(chief)
  function getGameWorld()return {gamedata={getData=function(_,key,kind)
-  assert((key=='11100-KenshiShop.mod' or key=='11804-KenshiShop.mod') and kind==73);return {stringID=key}
+  assert(key=='11100-KenshiShop.mod' and kind==73);return {stringID=key}
  end}}end
 end
 Dialogue.start({listLosses=function(c,p)
@@ -104,17 +98,8 @@ Dialogue.start({listLosses=function(c,p)
  if failList then return nil,'STORE_NOT_READY'end
  if readOnly then return losses,'SERVICE_STORE_NOT_READY'end
  return losses
-end,newLedgerOffered=function()return newLedger end,hireOffer=function()
- return hireSlot,hireSlot==nil and 'HIRE_LIMIT' or nil,newLedger
-end,dogOffer=function()
- if hireSlot==nil then return nil,'BIM_ALREADY_HIRED' end
- return true,nil,newLedger
-end,catOffer=function(c,p)
- assert(c:getGameData().stringID=='7301-KenshiShop.mod' and p==player)
- if alreadyCat then return nil,'MARS_ALREADY_HIRED' end
- return true,nil,newLedger
-end,request=function(action,c,p,selected,fresh,slot)
- requests[#requests+1]={action=action,chief=c,player=p,id=selected,fresh=fresh,slot=slot};return true
+end,newLedgerOffered=function()return newLedger end,request=function(action,c,p,selected,fresh)
+ requests[#requests+1]={action=action,chief=c,player=p,id=selected,fresh=fresh};return true
 end})
 local function action(n,d)
  d=d or dialogue
@@ -136,34 +121,7 @@ end
 local count=0
 local function test(name,fn)fn();count=count+1;print('PASS '..name)end
 
-test('the bartender alone offers Mars, with free cancellation and one confirmation',function()
- fixture()
- local bartender=character('bartender','7301-KenshiShop.mod','400-KenshiShop.mod',false)
- dialogue=nativeDialogue(bartender)
- assert(Dialogue.attach(bartender))
- local function open()
-  dialogue.target=player;dialogue.ended=false;dialogue.currentLine=nodes[11806]
-  action(11806);action(11807);frame()
-  assert(dialogue.currentLine==nodes[11808])
- end
- open();assert(nodes[11808].texts[1]:find('100 кат',1,true))
- terminal(11810);assert(#requests==0)
- open();action(11809);action(11809)
- assert(#requests==1 and requests[1].action=='cat' and requests[1].chief==bartender)
- alreadyCat=true;open();action(11809)
- assert(#requests==1 and dialogue:isLocked(nodes[11809]))
- fixture();greet();action(11807);frame();action(11809);assert(#requests==0)
-end)
 
-test('Bim is a separate offer, with a free refusal and a single confirmation',function()
- fixture();assert(Dialogue.attach(chief));greet();action(11705);frame()
- assert(nodes[11706].texts[1]:find('100 кат',1,true) and #requests==0)
- terminal(11708);assert(#requests==0)
- greet();action(11705);frame();action(11707);action(11707)
- assert(#requests==1 and requests[1].action=='dog' and requests[1].slot==nil)
- hireSlot=nil;greet();action(11705);frame();action(11707)
- assert(#requests==1 and nodes[11706].texts[1]:find('уже',1,true))
-end)
 
 test('native menu attaches once and existing loaded menus are preserved',function()
  fixture();local original=chief.dialogue
@@ -297,37 +255,16 @@ test('native automatic child progression is accepted without reopening the same 
  action(11241);assert(#requests==1 and requests[1].id=='dead-b')
  assert(calls.close==0,'already linked FCS lines must advance without ending inside the native callback')
 end)
-test('patrol quotes never charge without an exact confirmed reply',function()
- fixture();assert(Dialogue.attach(chief));greet();action(11401)
- newLedger=true;for i=1,10 do action(11105)end;frame()
- assert(#requests==0 and dialogue.currentLine==nodes[11400])
- assert(nodes[11400].texts[1]:find('20 000',1,true) and nodes[11400].texts[1]:find('отдельно',1,true))
- terminal(11402);action(11401);assert(#requests==0)
- greet();action(11105);frame();action(11401);action(11401)
- assert(#requests==1 and requests[1].action=='hire' and requests[1].fresh and requests[1].id==nil and requests[1].slot==1)
- newLedger=false;greet();action(11105);frame();action(11401)
- assert(#requests==2 and not requests[2].fresh and not nodes[11400].texts[1]:find('отдельно',1,true))
- greet();action(11106);assert(#requests==2)
-end)
-test('second offer describes day patrol and night rest at the tower',function()
- fixture();assert(Dialogue.attach(chief));hireSlot=2
- greet();action(11105);frame()
- assert(nodes[11400].texts[1]:find('С 06:00 до 23:00 обходят город',1,true))
- action(11401);assert(#requests==1 and requests[1].slot==2)
- hireSlot=nil;greet();action(11105);frame()
- assert(dialogue:isLocked(nodes[11401]) and nodes[11400].texts[1]=='Оба дополнительных отряда уже наняты.')
- action(11401);assert(#requests==1)
-end)
 test('a replacement can acknowledge the separate ledger only on exact confirmation',function()
  fixture();newLedger=true;list();selected(1)
  assert(nodes[11230].texts[1]:find('отдельно',1,true) and #requests==0)
  action(11240);assert(#requests==1 and requests[1].id=='dead-a' and requests[1].fresh)
 end)
-test('nonchief speakers and nonplayer targets cannot select or hire',function()
+test('nonchief speakers and nonplayer targets cannot select or start the departure',function()
  fixture();greet();dialogue.target=character('npc','npc-template','400-KenshiShop.mod',false)
- action(11103);frame();action(11105);assert(#requests==0 and calls.open==0)
+ action(11103);frame();action(11107);frame();action(11301);assert(#requests==0 and calls.open==0)
  fixture();chief=character('guard','312-KenshiShop.mod','400-KenshiShop.mod',false)
- dialogue=nativeDialogue(chief);greet();action(11105);assert(#requests==0)
+ dialogue=nativeDialogue(chief);greet();action(11107);frame();action(11301);assert(#requests==0)
 end)
 test('an unavailable save ledger opens a native explanation with every purchase slot locked',function()
  fixture();storeUnavailable=true;list()
@@ -354,11 +291,9 @@ test('binary-safe saved names remain selectable through native C-string text set
 end)
 test('starting twice keeps the original dispatcher and API',function()
  fixture();local function unexpected()error('must keep original API')end
- Dialogue.start({request=unexpected,listLosses=unexpected,newLedgerOffered=unexpected,hireOffer=unexpected,
-  dogOffer=unexpected,catOffer=unexpected})
- -- 1.1.3-test6: plus one read-only workerThread trace handler.
- assert(#events['Dialogue::_doActions']==2 and #events['MyGUI::Gui::eventFrameStart']==1)
- assert(Dialogue.attach(chief));greet();action(11105);frame();action(11401);assert(#requests==1)
+ Dialogue.start({request=unexpected,listLosses=unexpected,newLedgerOffered=unexpected})
+ assert(#events['Dialogue::_doActions']==1 and #events['MyGUI::Gui::eventFrameStart']==1)
+ assert(Dialogue.attach(chief));greet();action(11107);frame();action(11301);assert(#requests==1)
 end)
 test('a read-only roster reports named losses without offering replacement payment',function()
  fixture();readOnly=true;list()
@@ -377,7 +312,7 @@ end)
 test('a player reply still works when the NPC greeting callback was skipped',function()
  fixture();assert(Dialogue.attach(chief));dialogue.target=player;dialogue.ended=false
  dialogue.currentLine=nodes[11102]
- action(11105);action(11105);frame();action(11401);assert(#requests==1 and requests[1].action=='hire')
+ action(11107);action(11107);frame();action(11301);assert(#requests==1 and requests[1].action=='evacuate')
  fixture();assert(Dialogue.attach(chief));dialogue.target=player;dialogue.ended=false
  dialogue.currentLine=nodes[11102]
  action(11103);frame()

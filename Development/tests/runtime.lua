@@ -89,19 +89,25 @@ end
 test('roles choose 24h/day/guard/chief/patrol packages',function()
  for _,x in ipairs({{'bar','trader','10000'},{'robotics','trader','10000'},{'engineering','trader','10001'},
   {'weapons','trader','10001'},{'armour','trader','10001'},{'bar','guard','10002'},
-  {'police','chief','10003'},{'police','patrol','12100'},{'bar','cat','12000'}})do
+  {'police','chief','10003'},{'police','patrol','12100'}})do
   local id=Work.package({shop=x[1],role=x[2]});assert(id==x[3]..'-KenshiShop.mod')
  end
 end)
 test('saved patrols and tower guards adopt their current packages and release only marked rest jobs',function()
  local Config=require('Core.Police.Services.Config')
+ -- 1.1.3: the paid patrols were removed; the night/day patrol AI stays and
+ -- is still checked with equivalent service-squad configurations.
+ local function paid(night)
+  local cfg=Config.copy('311-KenshiShop.mod');cfg.serviceHired=true;cfg.patrolNight=night;cfg.streetSlotBase=night and 3 or 6
+  return cfg
+ end
  local originalLookup=gm.getData
  for _,entry in ipairs({
   {Config.copy('311-KenshiShop.mod'),'KS Day patrol and tavern rest','12100-KenshiShop.mod','KS Day patrol and recovery'},
-  {Config.forHire(1),'KS Night patrol and tavern rest','12101-KenshiShop.mod','KS Night patrol and recovery'},
+  {paid(true),'KS Night patrol and tavern rest','12101-KenshiShop.mod','KS Night patrol and recovery'},
   {Config.copy('311-KenshiShop.mod'),'KSB2 Town patrol','12100-KenshiShop.mod','KS Day patrol and recovery'},
-  {Config.forHire(1),'KSB3 Hired night patrol','12101-KenshiShop.mod','KS Night patrol and recovery'},
-  {Config.forHire(2,Config.hired),'KS Day patrol and tower rest','12100-KenshiShop.mod','KS Day patrol and recovery'},
+  {paid(true),'KSB3 Hired night patrol','12101-KenshiShop.mod','KS Night patrol and recovery'},
+  {paid(false),'KS Day patrol and tower rest','12100-KenshiShop.mod','KS Day patrol and recovery'},
  })do
   local s=state();s.cfg=entry[1];label=entry[2];s.cfg.count=2
   gm.getData=function(_,id,kind)

@@ -9,7 +9,7 @@ function M.tick(s,ms)
  Care.migrate(s,ms)
  if s.cfg.role=='undertaker' then
   Cremation.tick(s,ms)
- elseif not s.cfg.pet then
+ else
   PostDuty.tick(s,ms)
  end
  local d={members={}};s.duty=d

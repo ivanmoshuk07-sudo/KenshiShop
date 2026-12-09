@@ -2,6 +2,12 @@
 package.path=assert(arg[1])..'/?.lua;'..arg[1]..'/?/init.lua;'..package.path
 local passed=0
 local function test(name,fn)fn();passed=passed+1;print('PASS '..name)end
+-- 1.1.3: the paid patrols were removed; their generic service-squad patrol
+-- path stays and is checked with an equivalent configuration.
+local function paidPatrol(Config,night)
+ local cfg=Config.copy('311-KenshiShop.mod');cfg.serviceHired=true;cfg.patrolNight=night;cfg.streetSlotBase=night and 3 or 6
+ return cfg
+end
 local logs={}
 package.loaded.Diagnostics={console=function(s)logs[#logs+1]=s end}
 package.loaded['Core.NPC.NativeNodes']={ensure=function()return true end}
@@ -42,8 +48,7 @@ local busy=false
 local function ownership(initial)
  local o={_homeTown=initial,_homeBuilding=handle('building')}
  function o:setHomeTown(t,kind)
-  -- 1 = SQ_RESIDENT; 2 = SQ_ROAMING arrives only through setHomeBuilding for pets.
-  assert(kind==1 or kind==2);birthWrites=birthWrites+1
+  assert(kind==1);birthWrites=birthWrites+1
   -- Actual native guard: NPC faction may not take a player town as home.
   if t:getFaction():isThePlayer()==false then self._homeTown=t end
  end
@@ -74,8 +79,7 @@ local function fixture(initial)
  end
  ms={member('leader',owns),member('mate',memberOwn)}
  local ap={getSquadLeader=function()return ms[1].char end,getSquadSize=function()return #ms end}
- p={getFaction=function()return npc end,getOwnerships=function()return owns end,squadType=1,
- getSquadType=function(self)return self.squadType end,setSquadType=function(self,kind)self.squadType=kind end,
+ p={getFaction=function()return npc end,getOwnerships=function()return owns end,getSquadType=function()return 1 end,
  getActivePlatoon=function()return ap end,myBaseHomeTownData={stringID='old-player-template'}}
  local b={getHandle=function()return handle('building')end,getTown=function()return service end,
  getFaction=function()return npc end,getPosition=function()return {x=0,y=0,z=0}end,isValid=function()return true end}
@@ -148,60 +152,10 @@ test('all three patrols use the outside position, then bind the tower after allo
   return p
  end}}
  local plan={world=world,origin=origin,town=service,faction=npc,spawn=spawn,template={}}
- for _,cfg in ipairs({Config.copy('311-KenshiShop.mod'),Config.forHire(1),Config.forHire(2)})do
+ for _,cfg in ipairs({Config.copy('311-KenshiShop.mod'),paidPatrol(Config,true),paidPatrol(Config,false)})do
   assert(Transport.spawn(plan,state.building,cfg)==p)
  end
  assert(nativeCount==3 and homeCount==3 and O.handleID(owns._homeBuilding)==state.building:getHandle():toString())
-end)
-test('Mars and Bim are configured after the outside spawn and before the home assignment',function()
- fixture(origin)
- local Config=require('Core.Police.Services.Config')
- local spawn={x=250,y=0,z=50}
- local calls,configured=0,0
- local p={getOwnerships=function()return owns end}
- owns.setHomeBuilding=function(self,target)
-  assert(calls==configured)
-  self._homeBuilding=target
- end
- local world={theFactory={createRandomSquad=function(_,_,position,_,count,home)
-  calls=calls+1
-  assert(position==spawn and count==1 and home==nil)
-  return p
- end}}
- local plan={world=world,origin=origin,town=service,faction=npc,spawn=spawn,template={}}
- for _,template in ipairs({Config.dog,Config.cat})do
-  local spawned,prepared=Transport.spawn(plan,state.building,Config.copy(template),function(actual)
-   assert(actual==p and calls==configured+1)
-   configured=configured+1
-   return true
-  end)
-  assert(spawned==p and prepared==true)
-  assert(O.handleID(owns._homeBuilding)==state.building:getHandle():toString())
- end
- assert(calls==2 and configured==2)
-end)
-test('Mars passive order is verified and applied only when needed',function()
- local order,writes=nil,0
- local c={
-  setStandingOrder=function(_,kind,value)assert(kind==13 and value==true);order=value;writes=writes+1 end,
-  getStandingOrder=function(_,kind)assert(kind==13);return order end,
- }
- assert(Work.ensurePassive(c) and Work.ensurePassive(c) and writes==1)
- order=false;c.setStandingOrder=function()end
- assert(not Work.ensurePassive(c))
-end)
-test('autonomous Mars uses the engine passive flag even when the order API returns false',function()
- local writes=0
- local flag=setmetatable({},{
-  __index=function(_,key)assert(key=='passiveCombatMode');return writes>0 end,
-  __newindex=function(_,key,value)assert(key=='passiveCombatMode' and value==true);writes=writes+1 end,
- })
- local c={
-  getStats=function()return flag end,
-  getStandingOrder=function()return false end,
-  setStandingOrder=function()error('must use the autonomous actor flag')end,
- }
- assert(Work.ensurePassive(c) and Work.ensurePassive(c) and writes==1)
 end)
 test('delivery uses the native entrance and validates the point before accepting it',function()
  fixture(origin)
@@ -217,7 +171,7 @@ test('delivery uses the native entrance and validates the point before accepting
  world.navmesh.getPositionValid=function()return false end
  assert(not Transport.serviceApproach(b,world,{x=300,y=0,z=0}))
 end)
-test('Joe uses the same outside allocation and post-spawn home as hired pets',function()
+test('Joe uses the same outside allocation and post-spawn home',function()
  fixture(origin)
  local cfg=require('Core.Police.Services.Config').copy('11601-KenshiShop.mod')
  local spawn={x=250,y=0,z=50}
@@ -234,59 +188,6 @@ test('Joe uses the same outside allocation and post-spawn home as hired pets',fu
  local plan={world=world,origin=origin,town=service,faction=npc,spawn=spawn,template={}}
  assert(Transport.spawn(plan,state.building,cfg)==p)
  assert(allocated and O.handleID(owns._homeBuilding)=='building')
-end)
-test('saved Mars switches once to passive town patrol and releases the old bar node',function()
- fixture(origin)
- state.cfg=require('Core.Police.Services.Config').copy('11802-KenshiShop.mod')
- table.remove(ms,2)
- bb.name='KS Mars bar and city patrol'
- local order=false
- local c=ms[1].char
- local post={key=function()return 51 end,weight=1.089}
- local receiver=c:getOrdersReciever()
- receiver.goals={{},{post},{},{},{}}
- receiver.getCurrentGoal=function()return {key=function()return 51 end}end
- function receiver:removeGoal(key)assert(key==51);table.remove(self.goals[2],1)end
- c.getOrdersReciever=function()return receiver end
- c.getStandingOrder=function(_,kind)assert(kind==13);return order end
- c.setStandingOrder=function(_,kind,value)assert(kind==13);order=value end
- function getGameWorld()
-  return {gamedata={getData=function(_,id,kind)
-   assert(id=='12000-KenshiShop.mod' and kind==72)
-   return {name='KS Mars town patrol'}
-  end}}
- end
- assert(Work.isWorkingPackage(state.cfg,bb.name))
- assert(Work.ensure(state,ms) and Work.ensure(state,ms))
- assert(order==true and Work.isWorkingPackage(state.cfg,bb.name) and Service.verify(state,bb))
- assert(replacements==1 and wakes==2 and #receiver.goals[2]==0 and owns._homeTown==origin,("r=%s w=%s g=%s t=%s"):format(replacements,wakes,#receiver.goals[2],tostring(owns._homeTown==origin)))
- assert(O.handleID(owns._homeBuilding)=='building')
- -- 1.1.3: a saved Mars becomes a roaming squad; it no longer competes for
- -- the bar's single resident slot.
- assert(p.squadType==2,'Mars must be SQ_ROAMING, got '..tostring(p.squadType))
-end)
-test('saved Bim binds the chief before activating the new watch package',function()
- fixture(origin)
- state.cfg=require('Core.Police.Services.Config').copy('11702-KenshiShop.mod')
- table.remove(ms,2)
- bb.name='KS Bim town watch'
- local bound=0
- KenshiShopPoliceServices={bindChief=function(s,blackboard)
-  assert(s==state and blackboard==bb and Service.verify(s,bb) and wakes==0)
-  assert(blackboard.name=='KS Bim chief and town')
-  bound=bound+1
- end}
- ms[1].char.reThinkCurrentAIAction=function()assert(bound==1)end
- function getGameWorld()
-  return {gamedata={getData=function(_,id,kind)
-   assert(id=='11703-KenshiShop.mod' and kind==72)
-   return {name='KS Bim chief and town'}
-  end}}
- end
- assert(Work.isWorkingPackage(state.cfg,bb.name))
- assert(Work.ensure(state,ms) and Work.ensure(state,ms))
- assert(replacements==1 and wakes==1 and bound==1)
- KenshiShopPoliceServices=nil
 end)
 test('mission town binds exact building town while native home remains unchanged',function()
  fixture(origin);assert(Home.ensure(state,ms,bb));assert(Service.bind(state,bb))
@@ -328,7 +229,7 @@ test('later native packages and combat are not overridden by mission monitoring'
 end)
 test('loaded patrols recover their own shift and tower town even after repeated mission drift',function()
  local Config=require('Core.Police.Services.Config')
- for _,cfg in ipairs({Config.copy('311-KenshiShop.mod'),Config.forHire(1),Config.forHire(2)})do
+ for _,cfg in ipairs({Config.copy('311-KenshiShop.mod'),paidPatrol(Config,true),paidPatrol(Config,false)})do
   for _,hour in ipairs({0,6,12,23})do
    fixture(origin);state.cfg=cfg;state.now=hour*60
    local _,label=Work.package(cfg,state.now)
