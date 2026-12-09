@@ -356,7 +356,8 @@ test('starting twice keeps the original dispatcher and API',function()
  fixture();local function unexpected()error('must keep original API')end
  Dialogue.start({request=unexpected,listLosses=unexpected,newLedgerOffered=unexpected,hireOffer=unexpected,
   dogOffer=unexpected,catOffer=unexpected})
- assert(#events['Dialogue::_doActions']==1 and #events['MyGUI::Gui::eventFrameStart']==1)
+ -- 1.1.3-test6: plus one read-only workerThread trace handler.
+ assert(#events['Dialogue::_doActions']==2 and #events['MyGUI::Gui::eventFrameStart']==1)
  assert(Dialogue.attach(chief));greet();action(11105);frame();action(11401);assert(#requests==1)
 end)
 test('a read-only roster reports named losses without offering replacement payment',function()

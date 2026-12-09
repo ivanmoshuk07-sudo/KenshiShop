@@ -470,6 +470,14 @@ function M.start(api)
   end
  end),'CHIEF_SELECTION_END_HOOK_UNAVAILABLE')
  assert(Events.on('Dialogue::startPlayerConversation',function(dialogue,_,line,default)
+  -- 1.1.3-test6 diagnostic: which root the engine opened for the bartender.
+  pcall(function()
+   if containsRoot(dialogue,BAR_ROOT) then
+    local ids={};local choices=field(call(dialogue,'getConversationList',1),'conversationChoices')
+    if choices then for i=1,#choices do ids[#ids+1]=tostring(call(choices[i],'getStringID'))end end
+    Log.info('DLG_BAR_START talk='..tostring(call(line,'getStringID'))..' choices='..table.concat(ids,','))
+   end
+  end)
   if active and not active.reopening then
    local key=call(line,'getStringID')
    -- A newly opened ordinary greeting can establish its session inside the
@@ -481,6 +489,21 @@ function M.start(api)
   return default
  end),'CHIEF_SELECTION_START_HOOK_UNAVAILABLE')
  assert(Events.on('GameWorld::resetGame',M.resetSession),'CHIEF_DIALOGUE_RESET_HOOK_UNAVAILABLE')
+ -- 1.1.3-test6 diagnostic: dialogue lines from either thread. KenshiLua may
+ -- raise these events on a game worker thread, where only workerThread
+ -- handlers run; this one only reads the line and logs (allowed there).
+ local traced=0
+ local function trace(kind,line)
+  if traced>=300 then return end
+  local key=call(line,'getStringID')
+  if type(key)~='string' then return end
+  if key:find('-KenshiShop.mod',1,true) or key=='161-gamedata.quack' or key=='181-gamedata.quack'
+   or key=='182-gamedata.quack' or key=='184-gamedata.quack' then
+   traced=traced+1;Log.info('DLG_TRACE '..kind..' line='..key)
+  end
+ end
+ pcall(Events.on,'Dialogue::_doActions',function(_,line)pcall(trace,'action',line)end,{workerThread=true})
+ pcall(Events.on,'Dialogue::startPlayerConversation',function(_,_,line)pcall(trace,'start',line)end,{workerThread=true})
  started=true
  return true
 end
