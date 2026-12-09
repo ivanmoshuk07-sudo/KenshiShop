@@ -20,6 +20,11 @@ function M.probe(s,c,key)
   row.result=steps[active] or (row.post and (active==36 and 'NATIVE_TOWN_PATROL' or 'AWAITING_NATIVE_DISPOSAL') or 'CREMATION_JOB_PENDING')
   return row
  end
+ if s.cfg.role=='cat' then
+  row.expected=36
+  row.result=active==36 and 'NATIVE_TOWN_PATROL' or 'AWAITING_TOWN_PATROL'
+  return row
+ end
  if s.cfg.role=='patrol' then
   local hour=type(s.now)=='number' and s.now/60%24
   local day=hour and hour>=6 and hour<23

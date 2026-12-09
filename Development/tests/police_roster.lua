@@ -87,7 +87,48 @@ test('verified native deaths can be read while historical payment records are he
  assert(Store.get().roster.guard.dead==true and not Store.ready())
 end)
 
+test('hired patrol census scopes by native town and tower across loaded and unloaded squads',function()
+ fixture()
+ local localTower=building('tower-A','town-A');function localTower:getGameData()return {stringID=Config.tower}end
+ local remoteTower=building('tower-B','town-B');function remoteTower:getGameData()return {stringID=Config.tower}end
+ local first=squad('hired-A',Config.hired,localTower);local second=squad('hired-B',Config.hired,localTower,false)
+ local remote=squad('hired-C',Config.hired,remoteTower,false)
+ active[1]=first;unloaded={first,second,remote}
+ local rows=assert(Roster.hiredInTown('town-A'))
+ assert(#rows==2 and rows[1].pid=='hired-A' and rows[2].pid=='hired-B')
+ assert(rows[1].building=='tower-A' and rows[2].town=='town-A')
+ unloadedFail=true;local found,why=Roster.hiredInTown('town-A')
+ assert(not found and why=='FACTION_ROSTER_UNAVAILABLE')
+ unloadedFail=false;unloaded[4]=squad('hired-no-home',Config.hired,nil,false)
+ -- 1.1.3: a squad without a town home is skipped, not a refusal for every town.
+ found=assert(Roster.hiredInTown('town-A'))
+ assert(#found==2 and found[1].pid=='hired-A' and found[2].pid=='hired-B')
+end)
 
+test('Mars reconciliation uses a complete census and adopts only the exact unclaimed cat',function()
+ local bar=fixture()
+ local otherBar=building('other-bar','town-A')
+ local existing=squad('existing',Config.cat,otherBar,false)
+ unloaded={existing}
+ local order={metadata={building=bar.key,spawnBefore={existing=true}}}
+ local snapshot=assert(Roster.catPlatoons())
+ assert(snapshot.existing==existing)
+ local p,why=Roster.matchCat(order,snapshot)
+ assert(not p and why=='CAT_SPAWN_ABSENT')
+ unloadedFail=true;assert(not Roster.catPlatoons());unloadedFail=false
+ local mars=squad('new',Config.cat,bar)
+ active={mars}
+ assert(Roster.matchCat(order,assert(Roster.catPlatoons()))==mars)
+ order.metadata.spawnHandle='wrong-handle'
+ assert(not Roster.matchCat(order,assert(Roster.catPlatoons())))
+ order.metadata.spawnHandle=mars.key
+ assert(Roster.matchCat(order,assert(Roster.catPlatoons()))==mars)
+ Store.get().patrols.new={order='already-claimed'}
+ assert(not Roster.matchCat(order,assert(Roster.catPlatoons())))
+ active={};unloaded={}
+ p,why=Roster.matchCat(order,assert(Roster.catPlatoons()))
+ assert(not p and why=='CAT_CENSUS_CHANGED')
+end)
 test('saved guard names preserve floor roles and native race identities',function()
  local b=fixture();local p=squad('guard','7800-KenshiShop.mod',b)
  local second=member('a-second',p,'KS: Охрана (2 этаж)','custom-race')
@@ -191,13 +232,15 @@ test('a missing platoon is definitive only after both native lists were read',fu
  active=setmetatable({[1]=squad('other','311-KenshiShop.mod',b),[3]=p},{__len=function()return 3 end})
  unloaded={};assert(Roster.findPlatoon('unloaded')==p)
 end)
-test('removed paid patrol and pet templates have no configuration; the regular patrol is unchanged',function()
- local b=fixture()
- for _,template in ipairs({'11000-KenshiShop.mod','11500-KenshiShop.mod','11702-KenshiShop.mod','11802-KenshiShop.mod'})do
-  assert(Roster.config(squad('old-'..template,template,b))==nil)
- end
- local cfg=Roster.config(squad('regular','311-KenshiShop.mod',b))
- assert(not cfg.patrolNight and not cfg.serviceHired and not cfg.towerPosts and cfg.existingID==nil and cfg.role=='patrol')
+test('hired patrol configuration restores its own ID and shift from the paid receipt',function()
+ local b=fixture();local p=squad('paid','11000-KenshiShop.mod',b)
+ Store.get().patrols.paid={base=6,number=2}
+ local cfg=Roster.config(p)
+ assert(not cfg.patrolNight and cfg.serviceHired and cfg.existingID=='paid' and not cfg.towerPosts and cfg.role=='patrol')
+ Store.get().patrols.paid.number=1;cfg=Roster.config(p)
+ assert(cfg.patrolNight and not cfg.towerPosts and cfg.streetSlotBase==6)
+ p.squadTemplate.stringID='311-KenshiShop.mod';cfg=Roster.config(p)
+ assert(not cfg.patrolNight and not cfg.serviceHired and not cfg.towerPosts and cfg.existingID==nil)
 end)
 test('copied hands resolve the current building and reset clears only runtime caches',function()
  local b=fixture();local p=squad('patrol','311-KenshiShop.mod',b);member('guard',p)

@@ -113,7 +113,7 @@ def audit_lua():
 
 def audit_mods():
     mods = []
-    for name, count in [('KenshiShop', 300), ('KenshiShop_LegendaryCompat', 73), ('KenshiShop_MoreItemsCompat', 5)]:
+    for name, count in [('KenshiShop', 332), ('KenshiShop_LegendaryCompat', 73), ('KenshiShop_MoreItemsCompat', 5)]:
         path = ROOT / name / (name + '.mod')
         mod = km.ler(path)
         require(km.serializar(mod) == path.read_bytes(), f'{name}: binary roundtrip differs')
@@ -171,9 +171,8 @@ def mesh_materials(data):
 def audit_assets(mods):
     files = {p.relative_to(ROOT).as_posix().lower(): p
              for p in (ROOT / 'KenshiShop/character').rglob('*') if p.is_file()}
-    # 1.1.1: race assets come from the game (Kenshi/data/character). 1.1.3: the
-    # cat Mars, the only mod-local model, was removed (Development/Archive).
-    require(len(files) == 0, f'expected no character resources, found {len(files)}')
+    # 1.1.1: race assets come from the game (Kenshi/data/character); only the cat Mars ships its own.
+    require(len(files) == 4, f'expected 4 character resources (Mars), found {len(files)}')
     used = set()
     for mod in mods:
         for record in mod['records']:

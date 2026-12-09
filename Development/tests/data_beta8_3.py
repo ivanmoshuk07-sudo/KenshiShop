@@ -27,8 +27,7 @@ import build_beta8_20 as bar_rest
 import build_beta8_22 as day_hire
 import build_1_1_1 as race_assets
 import build_1_1_2 as restock
-import build_1_1_3 as no_pets
-import copy
+import build_1_1_3_hire as bar_dialogue
 
 
 def main():
@@ -49,14 +48,11 @@ def main():
         day_hire.update(expected)
         race_assets.apply(expected)
         restock.apply(expected)
-        # The historical checks below audit the 1.1.2 state; 1.1.3 then removes
-        # the pets and the paid patrols (archived in Development/Archive).
-        history = copy.deepcopy(expected)
-        assert no_pets.apply(expected) == (32, 2)
+        assert bar_dialogue.apply(expected)
         assert km.serializar(expected) == (ROOT / path).read_bytes()
         updated = km.ler(source.name)
 
-    current_mod = history
+    current_mod = km.ler(ROOT / path)
     current = {r['strid']: r for r in current_mod['records']}
     for number, key, priority in ((recovery.SIT, 275, 1), (recovery.WAKE, 257, 2), (recovery.BED, 258, 2)):
         fields = dict(current[sid(number)]['long'])
@@ -104,6 +100,7 @@ def main():
         previous_mod = no_carry.update(no_rescue.update(km.ler(source.name)))
         race_assets.apply(previous_mod)
         restock.apply(previous_mod)
+        bar_dialogue.apply(previous_mod)
     changed = {sid(number) for number in (312, 11900, 11901, 11902, 11903, mars.DUTY, rollback.MARS_PACKAGE,
                                          city_patrol.MARS, city_patrol.JOE, recovery.DAY, recovery.NIGHT,
                                          recovery.SIT, recovery.WAKE, recovery.BED, recovery.BED_HELPER, bar_rest.BAR)}

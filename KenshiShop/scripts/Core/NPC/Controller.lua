@@ -24,7 +24,7 @@ local AUDIT_MINUTES=10
 local TELEPORT_WAIT_MINUTES=2
 local GATE_VERIFY_MINUTES=0.25
 local MAX_ORDERS=3
-local function serviceDelivery(s)return s.cfg.role=='undertaker'end
+local function serviceDelivery(s)return s.cfg.pet or s.cfg.role=='undertaker'end
 local function orderTest(s)return serviceDelivery(s) and 3 or ORDER_TEST_MINUTES end
 local function emit(s,event,details,key)
  key=key or event
@@ -45,7 +45,7 @@ local function fatal(s,reason)
 end
 -- Original auto-refill for first-aid and robotics kits. Bounded failures per NPC.
 local function supplyAudit(s,ms,now)
- SupplyQueue.enqueue(s,ms,now)
+ if not s.cfg.pet then SupplyQueue.enqueue(s,ms,now) end
 end
 local function squadMembers(s)
  local ap=Live.call(s.platoon,'getActivePlatoon')
@@ -81,7 +81,7 @@ end
 -- A native building handle confirms arrival inside the assigned bar or tower
 -- even when the NPC is farther from the exterior approach than the radius.
 local function insideDeliveryBuilding(s,c)
- if s.cfg.shop~='bar' or s.cfg.role~='guard' then return false end
+ if not s.cfg.pet and (s.cfg.shop~='bar' or s.cfg.role~='guard') then return false end
  local ok,handle=pcall(function()return c.isInsideBuilding end)
  if not ok or not handle or Live.call(handle,'isNull')==true then return false end
  local identity=Live.call(handle,'toString')
@@ -113,7 +113,7 @@ local function snapshot(s,ms,b,arrivalRadius)
   snap[m.key]=rec
   if atDeliveryTarget(s,rec) then
    near=near+1
-   if isInside and d>(arrivalRadius or ARRIVAL_RADIUS) then
+   if isInside and not s.cfg.pet and d>(arrivalRadius or ARRIVAL_RADIUS) then
     emit(s,'BAR_GUARD_INTERIOR_VERIFIED','member='..m.key..' via=native_isInsideBuilding handle='..s.key
       ..' center_distance='..string.format('%.1f',d)..' counted_for_arrival=true',
       'bar_inside_'..m.key)
@@ -511,9 +511,11 @@ function M.new(cfg)
     supplyAudit(s,ms,now)
    else
     -- New NPCs ONLY: appearance and outfit are applied once, never on saved squads.
-    for _,m in ipairs(ms)do
-     local ok,done,info=pcall(Appearance.apply,m.char,getGameWorld(),cfg.shop)
-     if ok and done then emit(s,'APPEARANCE_OK','member='..m.key..' '..tostring(info),'appearance_'..m.key) end
+    if not cfg.pet then
+     for _,m in ipairs(ms)do
+      local ok,done,info=pcall(Appearance.apply,m.char,getGameWorld(),cfg.shop)
+      if ok and done then emit(s,'APPEARANCE_OK','member='..m.key..' '..tostring(info),'appearance_'..m.key) end
+     end
     end
     if cfg.role=='trader' then
      local leader=Live.call(ap,'getSquadLeader')
