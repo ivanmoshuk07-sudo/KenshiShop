@@ -30,6 +30,7 @@ import build_1_1_2 as restock
 import build_1_1_3_hire as bar_dialogue
 import build_1_1_3_cleanup as cleanup
 import build_1_1_3_night as night
+import build_1_1_3_rest as rest
 import copy
 
 
@@ -56,6 +57,7 @@ def main():
         history = copy.deepcopy(expected)
         assert cleanup.apply(expected) == 6
         assert night.apply(expected) == 25
+        assert rest.apply(expected) == 3
         assert km.serializar(expected) == (ROOT / path).read_bytes()
         updated = km.ler(source.name)
 
