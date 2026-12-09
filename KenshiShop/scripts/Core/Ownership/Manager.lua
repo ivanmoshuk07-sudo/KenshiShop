@@ -129,9 +129,15 @@ function M.new(cfg,report)
   local active=try(p.getActivePlatoon,p)
   if not active then return nil,nil,'ACTIVE_PLATOON_NOT_READY' end
   local count=try(active.getSquadSize,active)
-  if type(count)~='number' or count~=ownerSpec.count then
+  -- 1.1.3: after a load the trader's ActivePlatoon exists right away, but its
+  -- members appear several seconds later. Waiting for them left the shop
+  -- player-owned for ~7 s (480-frame timeout + second load event), and the
+  -- player's NPC used its storage. setFaction needs the ActivePlatoon, not its
+  -- members, so the transfer now goes ahead as soon as the platoon exists.
+  if type(count)~='number' or count>ownerSpec.count then
    return nil,nil,'ACTIVE_MEMBERS_NOT_READY '..tostring(count)..'/'..ownerSpec.count
   end
+  s.earlyMembers=count<ownerSpec.count and (count..'/'..ownerSpec.count) or nil
   return p,active,source
  end
  -- Faction's OWN, currently active, persistent shop-merchant platoon is the
@@ -262,7 +268,7 @@ function M.new(cfg,report)
   s.nativeCalls=s.nativeCalls+1
   emit(s,'MATERIAL_GATE','origin='..s.origin..' '..tostring(constructionWhy)..' '..ConstructionGate.details(b),'material_gate')
   townSnap(s,b,'BEFORE_TRANSFER','via='..(borrowed and 'EXISTING_ANCHOR' or 'OWN_SQUAD')
-    ..' platoon='..platoonID(p))
+    ..' platoon='..platoonID(p)..(not borrowed and s.earlyMembers and (' members_loading='..s.earlyMembers) or ''))
   if borrowed then
    emit(s,'ANCHOR_SELECTED','temporary=true platoon='..platoonID(p)
     ..' home='..tostring(homeID(p))..' template='..tostring(templateID(p))

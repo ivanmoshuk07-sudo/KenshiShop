@@ -503,7 +503,23 @@ function M.start(api)
   end
  end
  pcall(Events.on,'Dialogue::_doActions',function(_,line)pcall(trace,'action',line)end,{workerThread=true})
- pcall(Events.on,'Dialogue::startPlayerConversation',function(_,_,line)pcall(trace,'start',line)end,{workerThread=true})
+ pcall(Events.on,'Dialogue::startPlayerConversation',function(dialogue,_,line)
+  pcall(trace,'start',line)
+  -- Any start on a bartender whose package is attached, whatever line it is.
+  pcall(function()
+   local me=field(dialogue,'me')
+   local who=field(call(me,'getGameData'),'stringID')
+   if traced<300 and (who=='7301-KenshiShop.mod' or containsRoot(dialogue,BAR_ROOT)) then
+    local ids={};local choices=field(call(dialogue,'getConversationList',1),'conversationChoices')
+    if choices then for i=1,#choices do ids[#ids+1]=tostring(call(choices[i],'getStringID'))end end
+    local key=handle(me);local a=key and attached[key]
+    traced=traced+1
+    Log.info('DLG_BAR_ANY_START who='..tostring(who)..' talk='..tostring(call(line,'getStringID'))
+     ..' has_bar_root='..tostring(containsRoot(dialogue,BAR_ROOT))
+     ..' same_dialogue_as_attached='..tostring(a and a.dialogue==dialogue)..' choices='..table.concat(ids,','))
+   end
+  end)
+ end,{workerThread=true})
  started=true
  return true
 end
