@@ -28,6 +28,8 @@ import build_beta8_22 as day_hire
 import build_1_1_1 as race_assets
 import build_1_1_2 as restock
 import build_1_1_3_hire as bar_dialogue
+import build_1_1_3_cleanup as cleanup
+import copy
 
 
 def main():
@@ -49,10 +51,13 @@ def main():
         race_assets.apply(expected)
         restock.apply(expected)
         assert bar_dialogue.apply(expected)
+        # Historical checks below audit the state before the 1.1.3 cleanup.
+        history = copy.deepcopy(expected)
+        assert cleanup.apply(expected) == 6
         assert km.serializar(expected) == (ROOT / path).read_bytes()
         updated = km.ler(source.name)
 
-    current_mod = km.ler(ROOT / path)
+    current_mod = history
     current = {r['strid']: r for r in current_mod['records']}
     for number, key, priority in ((recovery.SIT, 275, 1), (recovery.WAKE, 257, 2), (recovery.BED, 258, 2)):
         fields = dict(current[sid(number)]['long'])
