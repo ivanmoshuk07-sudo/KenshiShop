@@ -66,7 +66,7 @@ function M.validate()
         assert(expected and got.ground==expected.ground and got.roof==expected.roof
             and got.exterior==expected.exterior,'L-House floor classification mismatch '..shop)
     end
-    assert(total==352,'Expected 352 physical furniture items, got '..total)
+    assert(total==349,'Expected 349 physical furniture items (1.1.3: bar 101->98), got '..total)
     assert(roofCount==36,'Expected 36 rooftop furniture items including L-House shops, got '..roofCount)
     return total,roofCount
 end

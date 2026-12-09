@@ -4,7 +4,7 @@
 local Log = require('Diagnostics')
 local layoutsOK, Layouts = pcall(require, 'Layouts')
 if not layoutsOK then Layouts = {} end
-local API = {version = '1.1.3-test4'}
+local API = {version = '1.1.3-test5'}
 local state = {
     started = false, core = 'not started', coreError = nil,
     tracked = {}, order = {},
@@ -509,7 +509,7 @@ API.selftest = call('selftest', function()
         if ferr then lines[#lines+1]='FloorPlan error '..tostring(ferr) end
     end
     if total~=291 then failures=failures+1 end
-    if not assignmentOK or FloorAssignment.validate()~=352 then failures=failures+1 end
+    if not assignmentOK or FloorAssignment.validate()~=349 then failures=failures+1 end
     lines[#lines+1]='FloorAssignment='..tostring(assignmentOK)
     if transformOK and Layouts['100-KenshiShop.mod'] then
         local item = Layouts['100-KenshiShop.mod'].objects[1]
