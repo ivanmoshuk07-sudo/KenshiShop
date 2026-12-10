@@ -11,8 +11,10 @@ Events={
  end,
  off=function(id)hooks[id]=nil end,
 }
+-- test18: the undertaker spawn requires an initialized world (LiveState.readyWorld).
+local worldReady=true
 function getGameWorld()
- return {getTimeStamp_inGameHours=function()
+ return {initialized=worldReady,gameResetting=false,getTimeStamp_inGameHours=function()
   return {getTotalHours=function()return clock end}
  end}
 end
@@ -71,6 +73,10 @@ shop.npcResume(a);advance(10)
 assert(resumes.a and spawns.a==1 and not next(hooks))
 local driver=require('Core.Crematorium.NPC')
 assert(not driver.start(building('foreign',false,true)) and not spawns.foreign)
+worldReady=false
+local loadingOK,loadingWhy=driver.start(building('loading',true,true))
+assert(not loadingOK and tostring(loadingWhy):find('WORLD_LOADING',1,true) and not spawns.loading)
+worldReady=true
 
 package.loaded['Core.NPC.NativeCare']={migrate=function()end,tick=function()error('corpse is not a rescue patient')end}
 package.loaded['Core.NPC.PostDuty']={tick=function()error('undertaker does not occupy a scripted post')end}
@@ -146,6 +152,13 @@ assert(Duty.tick(second,secondMS) and secondAdds()==1 and second.work.cremationJ
 -- A different furnace job must never be overwritten or duplicated.
 jobs[1].subject=handle('furnace-other')
 s.work={done=true}
-for _=1,5 do Duty.tick(s,ms)end
+-- test18: a failed lookup is retried once per game minute, up to 3 times,
+-- then paused for 30 minutes and started again; nothing is ever added.
+local t=s.now
+for i=0,2 do s.now=t+i;Duty.tick(s,ms)end
 assert(adds()==1 and s.work.cremationJob.attempts==3 and not s.work.cremationJob.target)
-print('PASS construction, permanent furnace job, safe handoff while patrolling, save recovery and duplicate prevention')
+s.now=t+10;Duty.tick(s,ms)
+assert(adds()==1 and s.work.cremationJob.attempts==3)
+s.now=t+2+30;Duty.tick(s,ms)
+assert(adds()==1 and s.work.cremationJob.attempts==1 and not s.work.cremationJob.target)
+print('PASS construction, permanent furnace job, safe handoff while patrolling, save recovery, duplicate prevention and timed retry')

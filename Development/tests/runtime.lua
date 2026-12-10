@@ -169,6 +169,26 @@ test('upgrading a patrol releases its saved tower post and preserves a foreign p
 end)
 test('undertaker keeps furnace work and drops only marked tavern jobs',function()
  local s=state()
+ -- test18: the undertaker has no dwelling; the furnace is bound through
+ -- Core.Crematorium.Binding (claim + package mission target).
+ local Binding=require('Core.Crematorium.Binding')
+ Binding.reset()
+ local furnace={getSpecialFunction=function()return 11 end,getDefaultTask=function()return 136 end,
+  getHandle=function()return {toString=function()return 'furnace'end}end}
+ local b=s.building
+ b.getGameData=function()return {stringID='106-KenshiShop.mod'}end
+ b.isValid=function()return true end;b.isDestroyed=function()return false end;b.isPhysical=function()return true end
+ b.getUseableStuff=function()return furnace end
+ local buildingHandle={toString=function()return 'home'end}
+ b.getHandle=function()return buildingHandle end
+ p.squadTemplate={stringID='11601-KenshiShop.mod'}
+ p.getPlatoonStringID=function()return 'KS Town Merchants_13'end
+ local homeBefore=owns._homeBuilding
+ -- test18: the undertaker is a roaming squad (SquadType 2), not a resident.
+ local squadType=1
+ local originalGetType=p.getSquadType
+ p.getSquadType=function()return squadType end
+ p.setSquadType=function(_,k)squadType=k end
  local originalSize,originalLookup=ap.getSquadSize,gm.getData
  local nodes=package.loaded['Core.NPC.NativeNodes']
  local originalEnsure=nodes.ensure
@@ -187,13 +207,22 @@ test('undertaker keeps furnace work and drops only marked tavern jobs',function(
  bb.leaderJobs[3]={key=156,priority=1,weight=1.085}
  bb.leaderJobs[4]={key=87,priority=1,weight=1}
  bb.leaderJobs[5]={key=137,priority=2,weight=1}
+ -- Without a furnace claim the role waits and installs nothing.
+ assert(not Work.ensure(s,{a}) and replaceCount==0)
+ assert(Binding.claim(p,b) and Binding.attested(s))
  assert(Work.ensure(s,{a}) and Work.ensure(s,{a}))
  assert(replaceCount==1 and setupCount==1 and s.work.done)
  assert(label=='KS Undertaker service and patrol' and currentPackage.missionTown:toString()=='town')
+ assert(currentPackage.missionTarget==buildingHandle and Binding.verify(s,bb))
  assert(#bb.leaderJobs==2 and bb.leaderJobs[1].weight==1 and bb.leaderJobs[2].key==137)
  assert(bb.targetTown==town and owns._homeTown==origin)
+ -- No dwelling is written for the furnace.
+ assert(owns._homeBuilding==homeBefore and squadType==2)
  nodes.ensure=originalEnsure
  ap.getSquadSize,gm.getData=originalSize,originalLookup
+ p.squadTemplate,p.getPlatoonStringID=nil,nil
+ p.getSquadType,p.setSquadType=originalGetType,nil
+ Binding.reset()
 end)
 test('combat defers handoff without spending retry budget',function()
  local s=state();busy=true;for i=1,8 do assert(not Work.ensure(s,{a,b}))end

@@ -31,6 +31,7 @@ import build_1_1_3_hire as bar_dialogue
 import build_1_1_3_cleanup as cleanup
 import build_1_1_3_night as night
 import build_1_1_3_rest as rest
+import build_1_1_3_test18 as test18
 import copy
 
 
@@ -58,6 +59,7 @@ def main():
         assert cleanup.apply(expected) == 6
         assert night.apply(expected) == 25
         assert rest.apply(expected) == 3
+        assert test18.apply(expected) == 7
         assert km.serializar(expected) == (ROOT / path).read_bytes()
         updated = km.ler(source.name)
 
