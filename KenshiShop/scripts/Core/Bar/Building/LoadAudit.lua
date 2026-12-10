@@ -12,7 +12,7 @@ function M.loaded(b)
  end
  local s={key=k,handle=h,frame=0,tries=0}
  states[k]=s
- local ok,id=pcall(require('Core.Perf').on,'BarLoadAudit',function()
+ local ok,id=pcall(Events.on,'MyGUI::Gui::eventFrameStart',function()
   s.frame=s.frame+1
   if s.frame~=1 and s.frame%STEP_FRAMES~=0 then return end
   local valid,building=pcall(s.handle.getBuilding,s.handle)

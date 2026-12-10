@@ -69,8 +69,7 @@ local function offerBed(c, ai, orders, target)
 end
 
 local function refreshShift(c, orders, changed, onDuty, active)
- -- 1.1.3: off-shift squads rest in the tower (task 43, STAY_IN_HOME).
- if changed and ((onDuty and (active == 43 or active == 214 or active == 118 or active == 275)) or (not onDuty and (active == 36 or active == 141))) then
+ if changed and ((onDuty and (active == 214 or active == 118 or active == 275)) or (not onDuty and (active == 36 or active == 141))) then
   c:reThinkCurrentAIAction()
   orders:setNeedGOAP()
  end

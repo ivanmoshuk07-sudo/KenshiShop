@@ -104,7 +104,7 @@ function M.spawn(p,building,config,beforeHome)
  local kind=(SquadType and SquadType.SQ_RESIDENT) or 1
  -- 1.1.3: pets are not building residents. With SQ_RESIDENT the native home
  -- assignment made Mars the bar's resident squad instead of the bartender.
- if config.pet then kind=(SquadType and SquadType.SQ_ROAMING) or 2 end
+ if config.pet or config.role=='undertaker' then kind=(SquadType and SquadType.SQ_ROAMING) or 2 end
  -- Native persistent squad, exact FCS leader/squad template. One squad per role.
  -- The 11th supplied parameter (AItarget) MUST be a real KenshiLua.hand.
  -- Alpha.21 passed nil there and every spawn failed with 'bad argument #12'.
@@ -122,7 +122,10 @@ function M.spawn(p,building,config,beforeHome)
   prepared=ok and ready==true
   if not ok then Log.console('NPC_PET_SETUP_PENDING '..tostring(ready)) end
  end
- if platoon and outsideOnly then
+ if platoon and config.role=='undertaker' then
+  require('Core.Crematorium.Binding').claim(platoon,building)
+ end
+ if platoon and outsideOnly and config.role~='undertaker' then
   -- A non-null home can replace the spawn position inside the factory.
   -- Establish the service home after allocation. Return the platoon even
   -- when ownership has to finish on a later frame so allocation stays unique.

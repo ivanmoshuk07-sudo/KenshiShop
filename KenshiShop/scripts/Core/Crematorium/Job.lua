@@ -74,16 +74,20 @@ function M.tick(s,ms)
   job={member=member.key,attempts=0}
   work.cremationJob=job
  end
- if job.target or job.attempts>=3 then return end
+ if job.nextCheck and s.now<job.nextCheck then return end
+ if job.attempts>=3 then job.attempts=0 end
 
  local target,status=assign(s,member)
  if target==false then return end
  if target then
-  job.target=target
-  Log.console('NPC_CREMATION_JOB_READY building='..s.key..' member='..member.key
-   ..' target='..target..' job=137 search=138 mode='..status)
+  local changed=job.target~=target
+  job.target=target;job.attempts=0;job.nextCheck=s.now+30
+  if changed or status~='RESTORED' then Log.console('NPC_CREMATION_JOB_READY building='..s.key..' member='..member.key
+   ..' target='..target..' job=137 search=138 mode='..status) end
  else
+  job.target=nil
   job.attempts=job.attempts+1
+  job.nextCheck=s.now+(job.attempts>=3 and 30 or 1)
   Log.console('NPC_CREMATION_JOB_WAIT building='..s.key..' member='..member.key
    ..' attempt='..job.attempts..'/3 reason='..tostring(status))
  end

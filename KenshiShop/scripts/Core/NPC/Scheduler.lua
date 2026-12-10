@@ -85,13 +85,19 @@ function M.new(shop,roles)
   local s={key=key,handle=h,started=time,next=1,stage='WAIT_FIRST_SQUAD',events={},frames=0,retries={}}
   states[key]=s
   emit(s,'SCHEDULED','squads='..#roles..' first_after=1_game_minute step=5_game_minutes (second_at_6)')
-  local installed,id=pcall(require('Core.Perf').on,'Scheduler',function()
+  local installed,id=pcall(Events.on,'MyGUI::Gui::eventFrameStart',function()
    local good,err=pcall(tick,s)
    if not good then emit(s,'SCHEDULE_ERROR',tostring(err));s.stage='FAILED_TIMER';unhook(s) end
   end)
   if not installed or not id then s.stage='FAILED_HOOK';emit(s,'SCHEDULE_FAIL','cannot_install_hook '..tostring(id));return s.stage end
   s.hook=id
   return s.stage
+ end
+ function M2.cancelPending(b)
+  local key=b:getHandle():toString()
+  local s=states[key]
+  if s and s.hook and s.next==1 then unhook(s);states[key]=nil;return true end
+  return false
  end
  function M2.status(b)
   local s=states[b:getHandle():toString()]

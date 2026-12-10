@@ -463,7 +463,7 @@ function M.start(api)
   end
  end)
  assert(actionHook,'CHIEF_DIALOGUE_HOOK_UNAVAILABLE')
- assert(require('Core.Perf').on('Dialogue',function()
+ assert(Events.on('MyGUI::Gui::eventFrameStart',function()
   local ok,why=pcall(openQueued)
   if not ok then invalidate();transitionError('NPC_CHIEF_SELECTION_OPEN_ERROR '..tostring(why))end
  end),'CHIEF_SELECTION_FRAME_HOOK_UNAVAILABLE')

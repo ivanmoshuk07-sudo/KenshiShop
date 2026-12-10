@@ -21,7 +21,7 @@ function M.ensure(s,ms,bb)
  local originKind=kind
  -- 1.1.3: pets (Mars, Bim) are roaming squads with a home building. As
  -- residents they took the shop's single resident slot from the trader.
- if s.cfg.pet then kind=(SquadType and SquadType.SQ_ROAMING) or 2 end
+ if s.cfg.pet or s.cfg.role=='undertaker' then kind=(SquadType and SquadType.SQ_ROAMING) or 2 end
  local migrate=false
  local ok,err=pcall(function()
   assert(owns,'PLATOON_OWNERSHIPS_UNAVAILABLE')
@@ -33,6 +33,16 @@ function M.ensure(s,ms,bb)
   local data=assert(origin:getGameData(),'ORIGIN_DATA_UNAVAILABLE')
   if Origin.field(p.myBaseHomeTownData,'stringID')~=data.stringID then p.myBaseHomeTownData=data end
   assert(Origin.field(p.myBaseHomeTownData,'stringID')==data.stringID,'ORIGIN_BASE_DATA_NOT_APPLIED')
+  if s.cfg.role=='undertaker' then
+   assert(require('Core.Crematorium.Binding').attested(s),'FURNACE_BINDING_UNVERIFIED')
+   for _,mate in ipairs(ms)do
+    local own=assert(mate.char:getOwnerships(),'UNDERTAKER_MEMBER_OWNERSHIP_UNAVAILABLE')
+    if own~=owns then Origin.assign(own,origin,originKind) end
+   end
+   bb.targetTown=service
+   assert(Origin.id(bb.targetTown)==Origin.id(service),'TARGET_TOWN_NOT_APPLIED')
+   return
+  end
   local seen={[owns]=Origin.id(origin)}
   for _,mate in ipairs(ms)do
    local c=mate.char
@@ -60,7 +70,7 @@ function M.ensure(s,ms,bb)
  if not ok then return false,tostring(err) end
  Log.console('NPC_HOME86 shop='..s.cfg.shop..' role='..s.cfg.role..' building='..s.key
   ..' origin='..Origin.id(origin)..' service='..Origin.id(service)..' source='..source
-  ..' resident_type='..kind..' member_homes='..#ms..' verified=true')
+  ..' resident_type='..kind..' member_homes='..(s.cfg.role=='undertaker' and 'not_required' or #ms)..' verified=true')
  return true
 end
 return M

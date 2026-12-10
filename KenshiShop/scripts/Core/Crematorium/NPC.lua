@@ -6,6 +6,7 @@ local driver=Controller.new(Config.copy(Config.undertaker))
 local start,resume=driver.start,driver.resume
 
 function driver.start(building)
+ if not Live.readyWorld() then return false,'SPAWN_GUARD_UNVERIFIED WORLD_LOADING' end
  local ready,why=ConstructionGate.ready(building)
  if not ready then return false,why end
  local town=Live.call(building,'getTown')

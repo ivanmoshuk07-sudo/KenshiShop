@@ -13,7 +13,7 @@ function M.enqueue(building)
  local h=building:getHandle()
  pending[h:toString()]=h
  if frameHook then return true end
- frameHook=require('Core.Perf').on('Weapons.build',function()
+ frameHook=Events.on('MyGUI::Gui::eventFrameStart',function()
   local previous=frameHook;frameHook=nil
   if previous then Events.off(previous) end
   local work=pending;pending={}

@@ -569,16 +569,16 @@ function M.hiredDuty(s,ms)
   return
  end
  if s.cfg.role=='dog' then
-  local c=ms[1].char
-  local ready,changed=M.bindChief(s,Live.call(c,'getBlackboard'))
-  if not ready then return end
-  if changed then
-   Live.call(field(Live.call(c,'getAI'),'resultsCache'),'resetAllCaches')
-   Live.call(Live.call(c,'getOrdersReciever'),'setNeedGOAP')
-  end
-  if order and order.status=='pending' then
+  local c=ms[1] and ms[1].char
+  local chief=Live.call(chiefs[s.key],'getCharacter')
+  if not c or sid(c)~=Config.dogCharacter or Live.call(c,'isValid')~=true or Live.call(c,'isDead')~=false then return end
+  local bb=Live.call(c,'getBlackboard')
+  local ready,changed=M.bindChief(s,bb)
+  local day=Posts.day(s.now)
+  local confirmed=require('Core.Police.Services.BimDuty').check(s,c,chief,ready,changed,day,row.town,report)
+  if confirmed and order and order.status=='pending' then
    order.status='complete'
-   notify('Бим на месте. Днём он со мной, ночью патрулирует город.')
+   notify(day and 'Бим прибыл к начальнику охраны.' or 'Бим прибыл и патрулирует город.')
   end
   return
  end
@@ -1104,7 +1104,7 @@ local function recoveryStep(task)
 end
 function M.tick()
  -- Removes departed NPC outside player towns; cheap unless squads departed.
- require('Core.Perf').call('Services.Despawn',Despawn.tick)
+ Despawn.tick()
  local restoring=Store.ready() and (not indexed or next(recoverOrders) or next(recoverPatrols) or next(pendingTowers))
  local leaving=hooksInstalled and next(Store.get().evacuations)
  if #queue==0 and not restoring and not leaving then return end
@@ -1179,7 +1179,7 @@ function M.start()
   end},
   {'Character::declareDead',function(c)if Store.evacuationReady() then local ok,why=pcall(Roster.death,c);if not ok then report('DEATH_ERROR',why)end end end},
   {'GameWorld::resetGame',M.resetSession},
-  {'MyGUI::Gui::eventFrameStart',require('Core.Perf').wrap('frame.Services',M.tick)},
+  {'MyGUI::Gui::eventFrameStart',M.tick},
  }
  hooksReady=true
  for _,entry in ipairs(required)do

@@ -119,13 +119,18 @@ function M.ensure(s,ms)
  if r.rosterDirty and (M.isWorkingPackage(s.cfg,current) or current=='KS Medic Robotics Rescue') then
   r.installed=false;r.homeDone=false;r.done=false;r.tries=0;r.rosterDirty=nil
  end
- if r.installed and current==label and Service.verify(s,bb) then r.done=true;return true end
+ if r.installed and current==label and Service.verify(s,bb)
+  and (s.cfg.role~='undertaker' or require('Core.Crematorium.Binding').verify(s,bb)) then r.done=true;return true end
  if r.installed and current~=label then
   r.done=false
   if r.foreign~=current then say(s,'DEFER','NATIVE_PACKAGE_CHANGED '..tostring(current));r.foreign=current end
   return false -- do not replace a later native contract/emergency package
  end
  r.done=false
+ if s.cfg.role=='undertaker' and (r.tries>=3 or (r.missionDrifts or 0)>=3) and s.now then
+  r.cremationRetry=r.cremationRetry or s.now+30
+  if s.now>=r.cremationRetry then r.tries=0;r.cremationRetry=nil;r.homeDone=false;r.missionDrifts=0;r.activation=nil;r.driftLimit=nil end
+ end
  if r.tries>=3 then
   if s.cfg.role=='patrol' and s.now then r.retryAt=s.now+10 end
   return false
@@ -157,7 +162,9 @@ function M.ensure(s,ms)
  r.busyLogged=false
  local owns=Live.call(s.platoon,'getOwnerships')
  local ok,home=pcall(function()return owns._homeBuilding:toString()end)
- if not ok or home~=s.key then return false end -- ownership lifecycle may still be loading
+ if s.cfg.role=='undertaker' then
+  if not require('Core.Crematorium.Binding').attested(s) then return false end
+ elseif not ok or home~=s.key then return false end -- ownership lifecycle may still be loading
  local old=bb and Live.call(bb,'getCurrentAIPackageName')
  if type(old)~='string' then return fail(s,r,'BLACKBOARD_UNAVAILABLE') end
  local world=getGameWorld()
@@ -227,6 +234,10 @@ function M.ensure(s,ms)
  if r.installed then r.missionDrifts=(r.missionDrifts or 0)+1 end
  local bound,why=Service.bind(s,bb)
  if not bound then return fail(s,r,'SERVICE_ASSIGN '..tostring(why)) end
+ if s.cfg.role=='undertaker' then
+  local ready,reason=require('Core.Crematorium.Binding').bind(s,bb)
+  if not ready then return fail(s,r,'FURNACE_ASSIGN '..tostring(reason)) end
+ end
  if (s.cfg.role=='patrol' or s.cfg.towerPosts or s.cfg.role=='undertaker') and not r.restMigrated then
   local cleaned,err=pcall(clearOldRest,bb,s.cfg.role=='undertaker')
   if not cleaned then return fail(s,r,'OLD_REST_JOB '..tostring(err)) end

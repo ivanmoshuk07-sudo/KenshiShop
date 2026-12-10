@@ -10,6 +10,9 @@ local M={}
 local Residence=require('Core.NPC.Residence')
 local OWNER_POLL_FRAMES=4    -- first safe frame; small bounded interval for active platoon readiness
 local OWNER_TIMEOUT_FRAMES=480 -- never spin indefinitely when faction/squad fails to load
+-- Only the new undertaker roster lookup is throttled; ownership/anchor polling stays unchanged.
+local UNDERTAKER_OWNER_SCAN_FRAMES=120
+local MAX_UNDERTAKER_OWNER_SCANS=4
 local MAX_OWNER_SET_CALLS=3
 local ROLE_STEP_FRAMES=65
 local MAX_ROLE_CHECKS=3
@@ -93,8 +96,28 @@ function M.new(cfg,report)
   local w=getGameWorld()
   return w and w.factionMgr and try(w.factionMgr.getFactionByStringID,w.factionMgr,spec.faction) or nil
  end
- local function locate(s,b,spec)
+ local function locate(s,b,spec,throttleUndertaker)
   local cached=s.groups[spec.role]
+  if spec.role=='undertaker' then
+   local binding=require('Core.Crematorium.Binding')
+   if cached and binding.attested({platoon=cached,building=b,key=s.key}) then return cached,'furnace_attested' end
+   -- A missing/ambiguous worker is not evidence of absence. During ownership
+   -- polling, retain only the diagnostic reason (never a negative spawn verdict).
+   -- A fresh ownership event gets a fresh budget. Role audits already have
+   -- their own bounded retry schedule and must be able to recover late loads.
+   if throttleUndertaker then
+    if (s.undertakerOwnerScans or 0)>=MAX_UNDERTAKER_OWNER_SCANS
+      or s.frames<(s.nextUndertakerOwnerScan or 0) then
+     return nil,s.undertakerOwnerReason or 'UNDERTAKER_LOOKUP_DEFERRED'
+    end
+    s.undertakerOwnerScans=(s.undertakerOwnerScans or 0)+1
+    s.nextUndertakerOwnerScan=s.frames+UNDERTAKER_OWNER_SCAN_FRAMES
+   end
+   local p,why=binding.find(b,spec)
+   if throttleUndertaker then s.undertakerOwnerReason=why end
+   if p then s.groups[spec.role]=p;return p,why end
+   return nil,why
+  end
   if cached and templateID(cached)==spec.template then
    -- Spawned platoon may not have its home attached until later, but is attested by the factory.
    if s.attested[spec.role] or homeID(cached)==s.key then return cached,'attested' end
@@ -124,7 +147,7 @@ function M.new(cfg,report)
   return nil,'SQUAD_NOT_REGISTERED'
  end
  local function readyOwner(s,b)
-  local p,source=locate(s,b,ownerSpec)
+  local p,source=locate(s,b,ownerSpec,true)
   if not p then return nil,nil,source end
   local active=try(p.getActivePlatoon,p)
   if not active then return nil,nil,'ACTIVE_PLATOON_NOT_READY' end
@@ -327,6 +350,13 @@ function M.new(cfg,report)
     local ok=pcall(p.setSquadType,p,roleSquadType(spec));if not ok then return false,'PATROL_TYPE_NOT_READY'end
    end
   end
+  if spec.role=='undertaker' then
+   local binding=require('Core.Crematorium.Binding')
+   if not binding.attested({platoon=p,building=b,key=s.key}) or factionID(try(b.getFaction,b))~=spec.faction then return false,'FURNACE_BINDING_PENDING' end
+   local active=try(p.getActivePlatoon,p)
+   if not active or try(active.getSquadSize,active)~=spec.count then return false,'UNDERTAKER_ACTIVE_PENDING' end
+   return true,'source='..source..' persistent_furnace_workplace_verified; no_residence_required'
+  end
   local h=homeID(p)
   if h~=s.key then
    local ok,err=pcall(owns.setHomeBuilding,owns,b:getHandle(),roleSquadType(spec))
@@ -526,12 +556,13 @@ function M.new(cfg,report)
   if reason=='CONSTRUCTION' then townSnap(s,b,'CONSTRUCTION_CALLBACK','read_only=true') end
   emit(s,'TRANSFER_TRIGGER','origin='..reason..' owner_now='..factionID(try(b.getFaction,b))
    ..' playerOwned='..tostring(try(b.isThePlayer,b))..' cpu_clock='..tostring(s.startedCPU), 'trigger')
-  local ok,id=pcall(require('Core.Perf').on,'OwnershipManager',function()
+  local function callback()
    local success,err=pcall(tick,s)
    if not success then
     s.stage='ERROR';emit(s,'AUDIT_EXCEPTION','reason='..tostring(err),'exception');stop(s)
    end
-  end)
+  end
+  local ok,id=pcall(Events.on,'MyGUI::Gui::eventFrameStart',callback)
   if ok and id then s.hook=id else s.stage='HOOK_FAILED';emit(s,'HOOK_FAIL',tostring(id),'hook_failed')end
   return s
  end
@@ -561,7 +592,7 @@ function M.new(cfg,report)
  function Public.restored(role,b,p)
   if Retirement.retired(key(b)) then return false,'BUILDING_RETIRED' end
   for _,spec in ipairs(cfg.squads)do
-   if spec.role==role and p and templateID(p)==spec.template and homeID(p)==key(b) then
+   if spec.role==role and p and templateID(p)==spec.template and (homeID(p)==key(b) or (role=='undertaker' and require('Core.Crematorium.Binding').attested({platoon=p,building=b,key=key(b)}))) then
     local s=states[key(b)]
     if s and s.hook then
      s.groups[role]=p;s.attested[role]=false

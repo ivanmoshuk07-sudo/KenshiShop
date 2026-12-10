@@ -17,7 +17,7 @@ function M.enqueue(building)
  local key=h:toString()
  if not pending[key] then pending[key]={handle=h,frames=0,reason=nil} end
  if frameHook then return true end
- frameHook=require('Core.Perf').on('Police.build',function()
+ frameHook=Events.on('MyGUI::Gui::eventFrameStart',function()
   for k,s in pairs(pending) do
    s.frames=s.frames+1
    local ok,problem=pcall(function()
