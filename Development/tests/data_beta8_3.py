@@ -33,6 +33,7 @@ import build_1_1_3_night as night
 import build_1_1_3_rest as rest
 import build_1_1_3_test18 as test18
 import build_1_1_4_catalog as catalog
+import build_1_1_4_shackles as shackles
 import copy
 
 
@@ -268,8 +269,10 @@ def main():
     updated['description'], updated['unknown'] = baseline['description'], baseline['unknown']
     assert km.serializar(updated) == original
     compat = 'KenshiShop_LegendaryCompat/KenshiShop_LegendaryCompat.mod'
-    assert (ROOT / compat).read_bytes() == subprocess.check_output(
-        ['git', 'show', f'v1.0-beta.8.2:{compat}'], cwd=ROOT)
+    compat_mod = km.desserializar(subprocess.check_output(
+        ['git', 'show', f'v1.0-beta.8.2:{compat}'], cwd=ROOT))
+    assert shackles.apply(compat_mod) == 1
+    assert (ROOT / compat).read_bytes() == km.serializar(compat_mod)
     print('PASS removed rescue search; preserved Mars and Joe patrols, protection, medicine and other FCS records.')
 
 
