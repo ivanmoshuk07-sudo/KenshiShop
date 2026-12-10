@@ -188,7 +188,7 @@ function M.newLedgerOffered()
  return hooksInstalled and Store.canStartNewOrders()
 end
 local roleNames={trader='Торговец',guard='Охранник',chief='Начальник охраны',patrol='Патрульный',undertaker='Могильщик',cat='Кот',dog='Костепёс'}
-local businessNames={bar='Бар',engineering='Мастерская',armour='Магазин брони',weapons='Оружейная',robotics='Магазин робототехники',
+local businessNames={bar='Бар',engineering='Мастерская',armour='Магазин брони',weapons='Оружейная',robotics='Магазин робототехники',waystation='Путевая станция',
  police='Охрана города',crematorium='Крематорий'}
 local function replacementClaimed(selectedID)
  for _,order in pairs(Store.get().orders)do

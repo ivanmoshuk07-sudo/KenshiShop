@@ -4,7 +4,7 @@
 local Log = require('Diagnostics')
 local layoutsOK, Layouts = pcall(require, 'Layouts')
 if not layoutsOK then Layouts = {} end
-local API = {version = '1.1.4-test3-nocompat'}
+local API = {version = '1.1.4-test4-waystation'}
 local state = {
     started = false, core = 'not started', coreError = nil,
     tracked = {}, order = {},
@@ -20,6 +20,7 @@ local EXPECTED = {
     ['104-KenshiShop.mod']=17,
     ['105-KenshiShop.mod']=61,
     ['106-KenshiShop.mod']=0,
+    ['107-KenshiShop.mod']=107,
 }
 local function join(lines) return table.concat(lines, '\n') end
 local function safe(fn)

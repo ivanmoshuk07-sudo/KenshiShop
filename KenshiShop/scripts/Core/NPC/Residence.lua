@@ -55,7 +55,7 @@ function M.bind(b,trader,guard)
 end
 function M.ensure(s,b)
  if s.cfg.role~='trader' then return true end
- local guards={bar='7800-KenshiShop.mod',engineering='7801-KenshiShop.mod',armour='7802-KenshiShop.mod',weapons='7803-KenshiShop.mod'}
+ local guards={bar='7800-KenshiShop.mod',engineering='7801-KenshiShop.mod',armour='7802-KenshiShop.mod',weapons='7803-KenshiShop.mod',waystation='7804-KenshiShop.mod'}
  local template=guards[s.cfg.shop]
  if not template then return true end
  local guard=require('Core.NPC.ExistingSquads').find(b,{template=template,faction=s.cfg.faction})

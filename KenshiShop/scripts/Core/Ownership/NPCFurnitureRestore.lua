@@ -49,7 +49,7 @@ function M.apply(parent,source)
  local shop=sid(parent)
  if shop=='100-KenshiShop.mod' then return false,'BAR_SPLIT_ISOLATED' end
  if not ({['101-KenshiShop.mod']=true,['102-KenshiShop.mod']=true,
-          ['103-KenshiShop.mod']=true,['104-KenshiShop.mod']=true,['105-KenshiShop.mod']=true})[shop] then
+          ['103-KenshiShop.mod']=true,['104-KenshiShop.mod']=true,['105-KenshiShop.mod']=true,['107-KenshiShop.mod']=true})[shop] then
   return false,'UNSUPPORTED_SHOP'
  end
  local k=key(parent)
@@ -108,7 +108,7 @@ function M.request(parent,source)
  if sid(parent)=='100-KenshiShop.mod' then return false,'BAR_SPLIT_ISOLATED' end
  local shop=sid(parent)
  if not ({['101-KenshiShop.mod']=true,['102-KenshiShop.mod']=true,
-          ['103-KenshiShop.mod']=true,['104-KenshiShop.mod']=true,['105-KenshiShop.mod']=true})[shop] then
+          ['103-KenshiShop.mod']=true,['104-KenshiShop.mod']=true,['105-KenshiShop.mod']=true,['107-KenshiShop.mod']=true})[shop] then
   return false,'UNSUPPORTED_SHOP'
  end
  local k=key(parent)

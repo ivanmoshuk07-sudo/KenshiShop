@@ -113,7 +113,7 @@ def audit_lua():
 
 def audit_mods():
     mods = []
-    for name, count in [('KenshiShop', 327), ('KenshiShop_LegendaryCompat', 74)]:
+    for name, count in [('KenshiShop', 333), ('KenshiShop_LegendaryCompat', 74)]:
         path = ROOT / name / (name + '.mod')
         mod = km.ler(path)
         require(km.serializar(mod) == path.read_bytes(), f'{name}: binary roundtrip differs')

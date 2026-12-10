@@ -10,6 +10,7 @@ local MAP={
     ['102-KenshiShop.mod']={[0]=0,[1]=1}, -- L-House Armory: two physical interior storeys
     ['103-KenshiShop.mod']={[0]=0,[1]=1}, -- L-House Weapon Shop: two physical interior storeys
     ['104-KenshiShop.mod']={[0]=0}, -- robotics: ground only
+    ['107-KenshiShop.mod']={[0]=0,[1]=1}, -- 1.1.4 L-House Waystation bar: two physical interior storeys
     ['105-KenshiShop.mod']={[0]=0,[1]=1,[2]=2,[3]=3}, -- authentic Watchtower, four storeys including roof
 }
 local ROOF_SOURCE={
@@ -17,6 +18,7 @@ local ROOF_SOURCE={
     ['102-KenshiShop.mod']={[1]=true}, -- open L-House roof (not enclosed second floor)
     ['103-KenshiShop.mod']={[1]=true}, -- open L-House roof (not enclosed second floor)
     ['105-KenshiShop.mod']={[3]=true}, -- native Watchtower roof belongs to parent
+    ['107-KenshiShop.mod']={[1]=true}, -- open L-House roof (not enclosed second floor)
 }
 function M.resolve(shop,classification,numFloors)
     assert(type(classification)=='table','Missing source classification')
@@ -56,6 +58,7 @@ function M.validate()
     for shop,expected in pairs({
         ['102-KenshiShop.mod']={ground=50,roof=10,exterior=1},
         ['103-KenshiShop.mod']={ground=54,roof=13,exterior=1},
+        ['107-KenshiShop.mod']={ground=65,roof=40,exterior=2},
     }) do
         local got={ground=0,roof=0,exterior=0}
         for _,c in ipairs(FloorPlan.forShop(shop)) do
@@ -66,8 +69,8 @@ function M.validate()
         assert(expected and got.ground==expected.ground and got.roof==expected.roof
             and got.exterior==expected.exterior,'L-House floor classification mismatch '..shop)
     end
-    assert(total==349,'Expected 349 physical furniture items (1.1.3: bar 101->98), got '..total)
-    assert(roofCount==36,'Expected 36 rooftop furniture items including L-House shops, got '..roofCount)
+    assert(total==456,'Expected 456 physical furniture items (1.1.4: +107 waystation), got '..total)
+    assert(roofCount==76,'Expected 76 rooftop furniture items including L-House shops (1.1.4: +40 waystation), got '..roofCount)
     return total,roofCount
 end
 M.validate()

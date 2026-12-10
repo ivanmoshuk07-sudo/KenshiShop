@@ -20,13 +20,13 @@ local MAX_FACTION_SQUADS=300
 local MAX_RECOVERY_CYCLES=3
 -- Only the four split shop types have a separate 1-NPC owner and 2-NPC guard squad.
 -- Police, robotics and single-squad shops retain their original ownership logic.
-local SPLIT_SHOPS={bar=true,engineering=true,armour=true,weapons=true}
+local SPLIT_SHOPS={bar=true,engineering=true,armour=true,weapons=true,waystation=true}
 -- Stable fallback merchant anchors. Alpha.37 additionally probes one active non-merchant NPC
 -- of the target faction (NOT a foreign-faction platoon). No NPCs are changed.
 local APPROVED_ANCHORS={
  ['300-KenshiShop.mod']=1, ['303-KenshiShop.mod']=1,
  ['305-KenshiShop.mod']=1, ['307-KenshiShop.mod']=1,
- ['309-KenshiShop.mod']=1,
+ ['309-KenshiShop.mod']=1, ['313-KenshiShop.mod']=1,
 }
 local function try(fn,...)
  if type(fn)~='function' then return nil end

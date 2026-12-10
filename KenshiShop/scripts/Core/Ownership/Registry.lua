@@ -7,6 +7,7 @@ local modules={
  robotics=require('Core.Robotics.Building.Ownership'),
  police=require('Core.Police.Building.Ownership'),
  crematorium=require('Core.Crematorium.Ownership'),
+ waystation=require('Core.Waystation.Building.Ownership'),
 }
 local history={}
 local MAX_LINES=400

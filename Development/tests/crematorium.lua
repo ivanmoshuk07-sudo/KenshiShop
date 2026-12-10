@@ -23,7 +23,7 @@ local function advance(minutes)
  for _=1,20 do for _,callback in pairs(hooks)do callback() end end
 end
 package.loaded.Diagnostics={console=function()end,error=function(message)error(message)end}
-for _,name in ipairs({'Bar','Engineering','Armour','Weapons','Robotics','Police'})do
+for _,name in ipairs({'Bar','Engineering','Armour','Weapons','Robotics','Police','Waystation'})do
  package.loaded['Core.'..name..'.init']={}
 end
 package.loaded['Core.NPC.Controller']={new=function(cfg)

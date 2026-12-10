@@ -11,5 +11,6 @@ return {
         ['103-KenshiShop.mod'] = {1},
         ['104-KenshiShop.mod'] = {1},
         ['105-KenshiShop.mod'] = {1},
+        ['107-KenshiShop.mod'] = {1},
     },
 }

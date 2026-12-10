@@ -7,6 +7,7 @@ local slots={
  ['104-KenshiShop.mod']=require('Core.Robotics.init'),
  ['105-KenshiShop.mod']=require('Core.Police.init'),
  ['106-KenshiShop.mod']=require('Core.Crematorium.init'),
+ ['107-KenshiShop.mod']=require('Core.Waystation.init'),
 }
 local M={}
 function M.byID(sid)return slots[tostring(sid)] end

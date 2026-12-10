@@ -4,7 +4,7 @@ local M={}
 local saved={}
 local ALLOWED={
  ['101-KenshiShop.mod']=true,['102-KenshiShop.mod']=true,
- ['103-KenshiShop.mod']=true,['104-KenshiShop.mod']=true,['105-KenshiShop.mod']=true,
+ ['103-KenshiShop.mod']=true,['104-KenshiShop.mod']=true,['105-KenshiShop.mod']=true,['107-KenshiShop.mod']=true,
 }
 local function call(o,method,...)
  if not o then return nil end
