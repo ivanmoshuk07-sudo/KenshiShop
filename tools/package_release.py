@@ -14,7 +14,6 @@ def payload(name):
     return (
         (name.startswith('KenshiShop/') and not name.startswith('KenshiShop/History/'))
         or name.startswith('KenshiShop_LegendaryCompat/')
-        or name.startswith('KenshiShop_MoreItemsCompat/')
         # Corresponding native source, SDK header, probes and GPL travel with DLL.
         or name.startswith('Development/NativeBridge/')
         or name in DOCS

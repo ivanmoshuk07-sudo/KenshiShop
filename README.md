@@ -1,4 +1,6 @@
-# KenshiShop — 1.1.4-test2-shackles
+# KenshiShop — 1.1.4-test3-nocompat
+
+В 1.1.4-test3 удалён патч KenshiShop_MoreItemsCompat: его значения (количество, деньги, обновление) теперь в KenshiShop.mod. В списке модов игры его можно отключить.
 
 В 1.1.4-test2 патч KenshiShop_LegendaryCompat убирает «Тело-Сдерживающие оковы» (Legendary of Kenshi) из ванильного списка баров 1973. Кандалы пропадают из всех баров, которые используют этот список, не только из нашего.
 

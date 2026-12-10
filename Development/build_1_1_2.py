@@ -46,6 +46,8 @@ def apply(mod, add_missing=True):
 
 def main():
     for path in FILES:
+        if not path.exists():  # KenshiShop_MoreItemsCompat removed in 1.1.4-test3
+            continue
         data = path.read_bytes()
         mod = km.desserializar(data)
         assert km.serializar(mod) == data, f'{path.name}: round-trip not exact'

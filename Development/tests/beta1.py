@@ -113,7 +113,7 @@ def audit_lua():
 
 def audit_mods():
     mods = []
-    for name, count in [('KenshiShop', 327), ('KenshiShop_LegendaryCompat', 74), ('KenshiShop_MoreItemsCompat', 5)]:
+    for name, count in [('KenshiShop', 327), ('KenshiShop_LegendaryCompat', 74)]:
         path = ROOT / name / (name + '.mod')
         mod = km.ler(path)
         require(km.serializar(mod) == path.read_bytes(), f'{name}: binary roundtrip differs')
@@ -136,7 +136,7 @@ def audit_mods():
     # The optional compatibility file overrides main-mod records and can point
     # to records supplied by the main mod rather than by itself.
     all_ids = {record['strid'] for mod in mods for record in mod['records']}
-    local_suffixes = (b'-KenshiShop.mod', b'-KenshiShop_LegendaryCompat.mod', b'-KenshiShop_MoreItemsCompat.mod')
+    local_suffixes = (b'-KenshiShop.mod', b'-KenshiShop_LegendaryCompat.mod')
     for mod in mods:
         for record in mod['records']:
             refs = [sid for _, rows in record['extra'] for sid, *_ in rows]
@@ -214,7 +214,7 @@ def audit_assets(mods):
 
 def audit_archive(path):
     expected = {p.relative_to(ROOT).as_posix(): p
-                for folder in ['KenshiShop', 'KenshiShop_LegendaryCompat', 'KenshiShop_MoreItemsCompat']
+                for folder in ['KenshiShop', 'KenshiShop_LegendaryCompat']
                 for p in (ROOT / folder).rglob('*') if p.is_file()
                 and 'History' not in p.relative_to(ROOT).parts}
     native = [
@@ -230,7 +230,7 @@ def audit_archive(path):
         require(all(not PurePosixPath(name).is_absolute() and '..' not in PurePosixPath(name).parts
                     and '\\' not in name for name in names), 'ZIP has unsafe paths')
         actual = {name for name in names if not name.endswith('/') and
-                  name.startswith(('KenshiShop/', 'KenshiShop_LegendaryCompat/', 'KenshiShop_MoreItemsCompat/'))}
+                  name.startswith(('KenshiShop/', 'KenshiShop_LegendaryCompat/'))}
         require(actual == expected.keys(), 'ZIP runtime inventory differs: missing=' +
                 str(sorted(expected.keys() - actual)) + '; extra=' + str(sorted(actual - expected.keys())))
         for name, file in expected.items():
