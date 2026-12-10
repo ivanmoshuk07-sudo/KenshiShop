@@ -33,11 +33,11 @@ function M.isWorkingPackage(cfg,name)
  for _,version in ipairs({'KSB2','KS90','KS87','KS86','KS85','KS84','KS83','KS82'})do
   if name==label:gsub('KSB2',version)then return true end
  end
- return name==({trader=(cfg.shop=='bar' or cfg.shop=='robotics') and 'KS Native Trader 24h' or 'KS Native Trader 06-23',guard='KS Native Indoor guards',chief='KS Native Police chief',patrol='KS Native Town patrol'})[cfg.role]
+ return name==({trader=(cfg.shop=='bar' or cfg.shop=='robotics' or cfg.shop=='waystation') and 'KS Native Trader 24h' or 'KS Native Trader 06-23',guard='KS Native Indoor guards',chief='KS Native Police chief',patrol='KS Native Town patrol'})[cfg.role]
 end
 function M.package(cfg,now)
  if cfg.role=='trader' then
-  if cfg.shop=='bar' or cfg.shop=='robotics' then return '10000-KenshiShop.mod','KSB2 Trader 24h' end
+  if cfg.shop=='bar' or cfg.shop=='robotics' or cfg.shop=='waystation' then return '10000-KenshiShop.mod','KSB2 Trader 24h' end
   return '10001-KenshiShop.mod','KSB2 Trader 06-23'
  elseif cfg.role=='guard' then return '10002-KenshiShop.mod','KSB2 Indoor guards'
  elseif cfg.role=='chief' then return '10003-KenshiShop.mod','KSB2 Police chief'

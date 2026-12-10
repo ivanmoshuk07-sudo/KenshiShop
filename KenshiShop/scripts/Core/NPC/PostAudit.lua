@@ -41,7 +41,7 @@ function M.probe(s,c,key)
   row.result='NATIVE_CARE';return row
  end
  local hour=type(s.now)=='number' and s.now/60%24
- if s.cfg.role=='trader' and s.cfg.shop~='bar' and s.cfg.shop~='robotics'
+ if s.cfg.role=='trader' and s.cfg.shop~='bar' and s.cfg.shop~='robotics' and s.cfg.shop~='waystation'
    and hour and (hour<6 or hour>=23)then row.result='OFF_SHIFT';return row end
  if row.home~=s.key then row.result='BROADCAST_HOME_MISMATCH';return row end
  local duty=s.postDuty and s.postDuty.members and s.postDuty.members[key]

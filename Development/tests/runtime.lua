@@ -87,7 +87,7 @@ local function state()
  return {cfg={shop='bar',role='guard',count=2,faction='400-KenshiShop.mod'},key='home',platoon=p,building={getHandle=function()return {toString=function()return 'home'end}end,getFaction=function()return faction end,getTown=function()return town end,getPosition=function()return {x=0,y=0,z=0}end}}
 end
 test('roles choose 24h/day/guard/chief/patrol packages',function()
- for _,x in ipairs({{'bar','trader','10000'},{'robotics','trader','10000'},{'engineering','trader','10001'},
+ for _,x in ipairs({{'bar','trader','10000'},{'robotics','trader','10000'},{'waystation','trader','10000'},{'waystation','guard','10002'},{'engineering','trader','10001'},
   {'weapons','trader','10001'},{'armour','trader','10001'},{'bar','guard','10002'},
   {'police','chief','10003'},{'police','patrol','12100'},{'bar','cat','12000'}})do
   local id=Work.package({shop=x[1],role=x[2]});assert(id==x[3]..'-KenshiShop.mod')
