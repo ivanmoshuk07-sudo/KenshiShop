@@ -313,14 +313,16 @@ local skeletons=data('42088-rebirth.mod','Skeletons',{},10)
 for i,v in ipairs({0,0,2,80,110,50})do skeletons.idata['armors '..(i-1)]=v end
 local records={[own.stringID]=own,native=native,fallback=fallback,scraplist=scrap,[faction.stringID]=faction,[skeletons.stringID]=skeletons}
 gm={mainList={[own]=true,[native]=true},getData=function(_,sid)return records[sid]end}
-test('catalog copies native stock refs, weights and quality; source unchanged',function()
+test('catalog keeps our own refs, weights and numbers; donor untouched',function()
  assert(Catalog.prepare({role='trader',shop='weapons',template=own.stringID}))
- assert(own.refs[1][1]=='scraplist' and own.refs[1][2]==80 and own.refs[1][3]==2 and own.refs[1][4]==3)
- assert(own.idata['gear artifacts base value']==0);assert(own.idata['vendor money']==100000 and native.refs[1][1]=='scraplist')
+ assert(#own.refs==1 and own.refs[1][1]=='fallback' and own.refs[1][2]==100)
+ assert(own.idata['gear artifacts base value']==500 and own.idata['vendor money']==nil)
+ assert(#native.refs==1 and native.refs[1][1]=='scraplist' and native.idata['vendor money']==100000)
 end)
-test('catalog rejects missing referenced data',function()
+test('catalog rejects missing referenced data and names the missing list',function()
  local bad=data('bad','KS missing',{{'nonexistent',1,0,0}});records.bad=bad
- assert(not Catalog.prepare({role='trader',shop='bar',template='bad'}))
+ local ok,why=Catalog.prepare({role='trader',shop='bar',template='bad'})
+ assert(not ok and tostring(why):find('missing=nonexistent',1,true))
 end)
 test('catalog uses normal native refresh, setup once; repeated normal refresh remains native time-gated',function()
  local n,setup=0,0
@@ -330,39 +332,27 @@ test('catalog uses normal native refresh, setup once; repeated normal refresh re
  assert(Catalog.ensure(s,{}));assert(Catalog.ensure(s,{}));assert(n==2 and setup==1)
 end)
 test('non-traders never get vendor setup',function()assert(Catalog.ensure({cfg={role='guard'}},{}))end)
-test('stable native IDs work with translated names and no squad enumeration',function()
- local scrap=data('56154-rebirth.mod','Хламилище',{{'52319-rebirth.mod',100,0,0},{'56149-rebirth.mod',7,0,0},{'49375-rebirth.mod',30,0,0}})
- local mech=data('44855-rebirth.mod','Механическая лавка',{{'1502-gamedata.base',100,0,0}})
- local weapon=data('weap83','Свой продавец',{{'fallback',1,0,0}})
- local eng=data('eng83','Свой инженер',{{'fallback',1,0,0}})
- scrap.lists['special items']={{'rare-item',2,4,100}}
- weapon.lists['weapon level']={{'obsolete-level',1,0,0}}
- records[scrap.stringID]=scrap;records[mech.stringID]=mech;records.weap83=weapon;records.eng83=eng
- for _,sid in ipairs({'52319-rebirth.mod','56149-rebirth.mod','49375-rebirth.mod','1502-gamedata.base'})do records[sid]=data(sid,'Локализованный набор',{},49)end
- gm.mainList={}
- local ok,profile=Catalog.prepare({role='trader',shop='weapons',template='weap83'})
- assert(ok and profile.source=='56154-rebirth.mod' and #weapon.refs==3)
- assert(weapon.lists['special items'][1][2]==2 and #weapon.lists['weapon level']==0)
- local yes,engineering=Catalog.prepare({role='trader',shop='engineering',template='eng83'})
- assert(yes and engineering.source=='44855-rebirth.mod' and #eng.refs==3)
- assert(eng.refs[2][1]=='49375-rebirth.mod' and eng.refs[2][2]==30)
- assert(eng.refs[3][1]=='56149-rebirth.mod' and eng.refs[3][2]==7)
- assert(#scrap.refs==3 and #mech.refs==1 and scrap.lists['special items'][1][2]==2)
+test('bar, engineering and weapons use their own lists even when donors exist',function()
+ local scrap=data('56154-rebirth.mod','Хламилище',{{'52319-rebirth.mod',100,0,0},{'56149-rebirth.mod',7,0,0}})
+ local donorBar=data('58699-rebirth.mod','Бар Края Мира',{{'1973-gamedata.base',100,0,0},{'posters',10,0,0}})
+ records[scrap.stringID]=scrap;records[donorBar.stringID]=donorBar
+ for _,sid in ipairs({'52319-rebirth.mod','56149-rebirth.mod','1973-gamedata.base','44862-rebirth.mod','1502-gamedata.base','posters'})do records[sid]=data(sid,'Набор',{},49)end
+ local bar=data('bar85','Свой бар',{{'1973-gamedata.base',100,0,0},{'44862-rebirth.mod',10,0,0}})
+ local eng=data('eng85','Свой инженер',{{'1502-gamedata.base',1000,0,0}})
+ local weapon=data('weap85','Свой продавец',{{'52319-rebirth.mod',100,0,0}})
+ bar.idata['vendors fill total amount']=1000;bar.fdata['vendors refresh time']=168
+ records.bar85=bar;records.eng85=eng;records.weap85=weapon;gm.mainList={[scrap]=true,[donorBar]=true}
+ local ok,profile=Catalog.prepare({role='trader',shop='bar',template='bar85'})
+ assert(ok and profile.source=='OWN_TEMPLATE' and #bar.refs==2 and bar.refs[2][2]==10)
+ assert(bar.idata['vendors fill total amount']==1000 and bar.fdata['vendors refresh time']==168)
+ assert(Catalog.prepare({role='trader',shop='engineering',template='eng85'}) and #eng.refs==1)
+ assert(Catalog.prepare({role='trader',shop='weapons',template='weap85'}) and #weapon.refs==1)
+ assert(#scrap.refs==2 and #donorBar.refs==2)
 end)
-test('bar contains native food, drink, medical and expedition lists, donor unchanged',function()
- local original=data('58699-rebirth.mod','Бар Края Мира',{{'1973-gamedata.base',100,0,0},{'44862-rebirth.mod',80,2,3},{'posters',10,0,0}})
- records[original.stringID]=original
- for _,sid in ipairs({'1973-gamedata.base','44862-rebirth.mod','posters'})do records[sid]=data(sid,'Набор',{},49)end
- local bar=data('bar84','Свой бар',{{'1973-gamedata.base',100,0,0}});records.bar84=bar
- local ok,profile=Catalog.prepare({role='trader',shop='bar',template='bar84'})
- assert(ok and profile.source==original.stringID and #bar.refs==3)
- assert(bar.refs[2][1]=='44862-rebirth.mod' and bar.refs[2][2]==80 and bar.refs[2][3]==2)
- assert(#original.refs==3 and original.refs[2][1]=='44862-rebirth.mod')
-end)
-test('bar cannot report ready if its required travel supplies record is absent',function()
+test('bar cannot report ready if a referenced list record is absent',function()
  local record=records['44862-rebirth.mod'];records['44862-rebirth.mod']=nil
- records['missing-bar84']=data('missing-bar84','Бар',{{'1973-gamedata.base',100,0,0}})
- assert(not Catalog.prepare({role='trader',shop='bar',template='missing-bar84'}))
+ records['missing-bar85']=data('missing-bar85','Бар',{{'1973-gamedata.base',100,0,0},{'44862-rebirth.mod',10,0,0}})
+ assert(not Catalog.prepare({role='trader',shop='bar',template='missing-bar85'}))
  records['44862-rebirth.mod']=record
 end)
 print('Behavioral tests passed: '..passed)

@@ -32,6 +32,7 @@ import build_1_1_3_cleanup as cleanup
 import build_1_1_3_night as night
 import build_1_1_3_rest as rest
 import build_1_1_3_test18 as test18
+import build_1_1_4_catalog as catalog
 import copy
 
 
@@ -60,6 +61,7 @@ def main():
         assert night.apply(expected) == 25
         assert rest.apply(expected) == 3
         assert test18.apply(expected) == 7
+        assert catalog.apply(expected) == 5
         assert km.serializar(expected) == (ROOT / path).read_bytes()
         updated = km.ler(source.name)
 
