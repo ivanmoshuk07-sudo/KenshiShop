@@ -135,7 +135,7 @@ test('fresh prosthetics seller accepts the FCS skeleton and corrects a vanilla s
  local lookups=0
  local world={gamedata={getData=function(_,id,kind)
   lookups=lookups+1
-  assert(id=='7110-KenshiShop.mod' and kind==7)
+  assert(id=='7116-KenshiShop.mod' and kind==7)
   return {stringID=id}
  end}}
  function c:getRace()return self.race end
@@ -143,7 +143,7 @@ test('fresh prosthetics seller accepts the FCS skeleton and corrects a vanilla s
  assert(Appearance.apply(c,world,'robotics') and lookups==0)
  c.race={robot=true,data={stringID='17946-stick_people.mod'}}
  assert(Appearance.apply(c,world,'robotics') and lookups==1)
- assert(c.race.data.stringID=='7110-KenshiShop.mod')
+ assert(c.race.data.stringID=='7116-KenshiShop.mod')
 end)
 test('replacing a vanilla prosthetics seller uses the protected mod skeleton',function()
  reset('309-KenshiShop.mod')
@@ -151,7 +151,7 @@ test('replacing a vanilla prosthetics seller uses the protected mod skeleton',fu
  platoon.members[2]=nil
  ap.lead=platoon.members[1].char
  records.dead.race='17946-stick_people.mod'
- world.expectedRace='7110-KenshiShop.mod'
+ world.expectedRace='7116-KenshiShop.mod'
  world.missingData=records.dead.race
  local plan=assert(Recruit.prepare(records.dead,building,platoon))
  local receipt=assert(Recruit.spawn(plan))

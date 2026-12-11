@@ -1,5 +1,5 @@
 -- The prosthetics seller uses the mod's skeleton. Other roles keep their FCS race.
-local M={roboticsRace='7110-KenshiShop.mod'}
+local M={roboticsRace='7116-KenshiShop.mod'} -- 1.1.5: headless skeleton (was 7110)
 local function isRoboticsRace(character)
  local ok,matches=pcall(function()
   local race=character:getRace()
