@@ -33,6 +33,9 @@ function M.prepare(cfg)
  if cached and cached.gm==gm then return true,cached end
  local own=Live.call(gm,'getData',cfg.template,52)
  if not own then return false,'TEMPLATE_MISSING' end
+ -- 1.1.4: the Waystation pool list gets the matching mod items before stock is made.
+ -- A failure keeps the vanilla list from KenshiShop.mod and never blocks the shop.
+ if cfg.shop=='waystation' then pcall(require('Core.NPC.ArmourPool').ensure,gm) end
  local lists=refs(gm,own,'vendors',49)
  if not lists or #lists==0 then
   local n=Live.call(own,'getListSize','vendors');local missing={}

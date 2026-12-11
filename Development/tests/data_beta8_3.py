@@ -36,6 +36,7 @@ import build_1_1_4_catalog as catalog
 import build_1_1_4_shackles as shackles
 import build_1_1_4_waystation as waystation
 import build_1_1_4_waystation_bar as waystation_bar
+import build_1_1_4_waystation_pool as waystation_pool
 import copy
 
 
@@ -67,6 +68,7 @@ def main():
         assert catalog.apply(expected) == 5
         assert waystation.apply(expected) == 6
         assert waystation_bar.apply(expected) == 1
+        assert waystation_pool.apply(expected) == 2
         assert km.serializar(expected) == (ROOT / path).read_bytes()
         updated = km.ler(source.name)
 
