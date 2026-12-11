@@ -13,7 +13,7 @@ function M.enqueue(building)
  local h=building:getHandle()
  pending[h:toString()]=h
  if frameHook then return true end
- frameHook=require('Core.Perf').on('Engineering.build',function()
+ frameHook=Events.on('MyGUI::Gui::eventFrameStart',function()
   local previous=frameHook;frameHook=nil
   if previous then Events.off(previous) end
   local work=pending;pending={}
@@ -23,7 +23,10 @@ function M.enqueue(building)
     local b=handle:getBuilding()
     if not b or not b:isValid() then return end
     local result
-    if b:getNumInternalBuildings()>=Interior.expectedInternalCount() then
+    -- 1.1.3: any existing furniture means furnished. A partly furnished shop
+    -- (player removed pieces) was treated as empty and re-furnishing was blocked
+    -- with a false INTERIOR_STOP error on every load.
+    if b:getNumInternalBuildings()>0 then
       result={status='INTERIOR_ALREADY_FURNISHED'}
       Log.info('INTERIOR_REUSED shop=engineering: existing furniture untouched')
     else

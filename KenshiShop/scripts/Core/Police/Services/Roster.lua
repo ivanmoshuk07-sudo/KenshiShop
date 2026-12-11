@@ -3,7 +3,9 @@
 local Config=require('Core.Police.Services.Config')
 local Store=require('Core.Police.Services.Store')
 local Transport=require('Core.NPC.Transport')
+local Log=require('Diagnostics')
 local M={}
+local skipLogged={}
 local LIMIT=12000
 local buildings={}
 local function field(o,k)
@@ -181,9 +183,14 @@ function M.hiredInTown(townID,petTemplate,buildingID)
      local building=call(house,'getBuilding')
      local town=id(call(building,'getTown'))
      local recorded=Store.get().patrols[pid]
+     -- 1.1.3: a squad whose home cannot be tied to a town is not counted for
+     -- this town; it used to refuse every order in every town.
      if not town and (not buildingID or not key or key==buildingID)
       and not (key and recorded and recorded.building==key) then
-      return nil,'HIRED_NATIVE_HOME_UNVERIFIED'
+      if not skipLogged[pid] then
+       skipLogged[pid]=true
+       Log.console('KS_ORDER kind=census step=SKIP result=HOME_UNVERIFIED reason=pid='..tostring(pid))
+      end
      end
      if town==townID and (not buildingID or key==buildingID) then
       local expected=template==Config.cat and Config.bar or Config.tower

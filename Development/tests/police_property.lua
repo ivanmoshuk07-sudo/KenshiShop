@@ -159,7 +159,8 @@ Events={
  on=function(_,fn)assert(not armed);armed=fn;return 1 end,
  off=function()armed=nil end,
 }
-for i,name in ipairs({'Bar','Engineering','Armour','Weapons','Robotics','Police'})do
+local shopIDs={Bar=100,Engineering=101,Armour=102,Weapons=103,Robotics=104,Police=105,Waystation=107}
+for _,name in ipairs({'Bar','Engineering','Armour','Weapons','Robotics','Police','Waystation'})do
  local prefix='Core.'..name
  local key='queued'..name
  package.loaded[prefix..'.Building.Interior']={
@@ -171,7 +172,7 @@ for i,name in ipairs({'Bar','Engineering','Armour','Weapons','Robotics','Police'
  }
  package.loaded[prefix..'.Manifest']={}
  package.loaded['Core.Bar.Building.LoadAudit']={}
- local b=building(key,(99+i)..'-KenshiShop.mod',player,a)
+ local b=building(key,shopIDs[name]..'-KenshiShop.mod',player,a)
  b.getNumInternalBuildings=function()error('retired construction must not inspect')end
  local shop=require(prefix..'.init')
  assert(shop.enqueue(b) and armed)

@@ -7,14 +7,13 @@ import subprocess
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-DOCS = {'README.md', 'README_BETA8_RU.md'}
+DOCS = {'README.md'}
 
 
 def payload(name):
     return (
         (name.startswith('KenshiShop/') and not name.startswith('KenshiShop/History/'))
         or name.startswith('KenshiShop_LegendaryCompat/')
-        or name.startswith('KenshiShop_MoreItemsCompat/')
         # Corresponding native source, SDK header, probes and GPL travel with DLL.
         or name.startswith('Development/NativeBridge/')
         or name in DOCS

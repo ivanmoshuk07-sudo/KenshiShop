@@ -49,7 +49,7 @@ function M.apply(parent,source)
  local shop=sid(parent)
  if shop=='100-KenshiShop.mod' then return false,'BAR_SPLIT_ISOLATED' end
  if not ({['101-KenshiShop.mod']=true,['102-KenshiShop.mod']=true,
-          ['103-KenshiShop.mod']=true,['104-KenshiShop.mod']=true,['105-KenshiShop.mod']=true})[shop] then
+          ['103-KenshiShop.mod']=true,['104-KenshiShop.mod']=true,['105-KenshiShop.mod']=true,['107-KenshiShop.mod']=true})[shop] then
   return false,'UNSUPPORTED_SHOP'
  end
  local k=key(parent)
@@ -108,7 +108,7 @@ function M.request(parent,source)
  if sid(parent)=='100-KenshiShop.mod' then return false,'BAR_SPLIT_ISOLATED' end
  local shop=sid(parent)
  if not ({['101-KenshiShop.mod']=true,['102-KenshiShop.mod']=true,
-          ['103-KenshiShop.mod']=true,['104-KenshiShop.mod']=true,['105-KenshiShop.mod']=true})[shop] then
+          ['103-KenshiShop.mod']=true,['104-KenshiShop.mod']=true,['105-KenshiShop.mod']=true,['107-KenshiShop.mod']=true})[shop] then
   return false,'UNSUPPORTED_SHOP'
  end
  local k=key(parent)
@@ -119,7 +119,7 @@ function M.request(parent,source)
  if old and old.hook then return true,'ALREADY_SCHEDULED' end
  local s={key=k,handle=handle,shop=shop,source=source or 'UNKNOWN',frame=0,attempts=0}
  states[k]=s
- local ok,hook=pcall(require('Core.Perf').on,'NPCFurnitureRestore',function()
+ local ok,hook=pcall(Events.on,'MyGUI::Gui::eventFrameStart',function()
   if Retirement.retired(k) then M.retire(k);return end
   s.frame=s.frame+1
   if s.attempts>=MAX_ATTEMPTS or s.frame>FRAMES[MAX_ATTEMPTS]+3 then

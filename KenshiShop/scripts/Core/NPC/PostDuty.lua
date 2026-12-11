@@ -73,7 +73,7 @@ function M.tick(s,ms)
  end
  local towerPosts=s.cfg.towerPosts
  local rotate=role=='guard' and not towerPosts
- if role=='trader' and (s.cfg.shop=='bar' or s.cfg.shop=='robotics') then return end
+ if role=='trader' and (s.cfg.shop=='bar' or s.cfg.shop=='robotics' or s.cfg.shop=='waystation') then return end
  local state=s.postDuty or {members={},floorByMember={}};s.postDuty=state
  local roster=rosterKey(ms)
  local rollback=state.lastNow and s.now<state.lastNow

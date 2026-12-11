@@ -1,0 +1,3625 @@
+{
+ "11000-KenshiShop.mod": {
+  "instance_count": 0,
+  "typecode": 52,
+  "id": 11000,
+  "name": "KS Chief services: hired night patrol (3)",
+  "strid": "11000-KenshiShop.mod",
+  "mod_data_type": 16,
+  "bool": [
+   [
+    "building ruined",
+    0
+   ],
+   [
+    "buys illegal",
+    0
+   ],
+   [
+    "buys stolen",
+    0
+   ],
+   [
+    "dont multiply",
+    1
+   ],
+   [
+    "is trader",
+    0
+   ],
+   [
+    "malnourished",
+    0
+   ],
+   [
+    "patrol approaches towns",
+    0
+   ],
+   [
+    "public beds",
+    0
+   ],
+   [
+    "public day",
+    1
+   ],
+   [
+    "public night",
+    1
+   ],
+   [
+    "regenerates",
+    0
+   ],
+   [
+    "roaming military",
+    0
+   ],
+   [
+    "sell home",
+    0
+   ]
+  ],
+  "float": [
+   [
+    "animal age random",
+    0.10000000149011612
+   ],
+   [
+    "blood smell mult",
+    0.0
+   ],
+   [
+    "buy mult",
+    1.0
+   ],
+   [
+    "vendors refresh time",
+    24.0
+   ]
+  ],
+  "long": [
+   [
+    "bed usage cost",
+    100
+   ],
+   [
+    "building designation",
+    0
+   ],
+   [
+    "crossbow levels",
+    1
+   ],
+   [
+    "force speed",
+    3
+   ],
+   [
+    "gear artifacts base value",
+    0
+   ],
+   [
+    "initial door state",
+    0
+   ],
+   [
+    "item artifacts base value",
+    0
+   ],
+   [
+    "num random chars",
+    0
+   ],
+   [
+    "num random chars max",
+    0
+   ],
+   [
+    "robotics levels",
+    1
+   ],
+   [
+    "vendor money",
+    0
+   ],
+   [
+    "vendors fill total amount",
+    15
+   ]
+  ],
+  "vec3": [],
+  "vec4": [],
+  "string": [
+   [
+    "building name",
+    ""
+   ],
+   [
+    "layout exterior",
+    ""
+   ],
+   [
+    "layout interior",
+    ""
+   ]
+  ],
+  "filename": [],
+  "extra": [
+   [
+    "race override",
+    [
+     [
+      "7101-KenshiShop.mod",
+      100,
+      0,
+      0
+     ],
+     [
+      "7102-KenshiShop.mod",
+      100,
+      0,
+      0
+     ],
+     [
+      "7103-KenshiShop.mod",
+      100,
+      0,
+      0
+     ],
+     [
+      "7104-KenshiShop.mod",
+      100,
+      0,
+      0
+     ],
+     [
+      "7105-KenshiShop.mod",
+      100,
+      0,
+      0
+     ],
+     [
+      "7106-KenshiShop.mod",
+      100,
+      0,
+      0
+     ],
+     [
+      "7110-KenshiShop.mod",
+      100,
+      0,
+      0
+     ],
+     [
+      "7111-KenshiShop.mod",
+      100,
+      0,
+      0
+     ],
+     [
+      "7112-KenshiShop.mod",
+      100,
+      0,
+      0
+     ],
+     [
+      "7113-KenshiShop.mod",
+      100,
+      0,
+      0
+     ],
+     [
+      "7114-KenshiShop.mod",
+      100,
+      0,
+      0
+     ],
+     [
+      "7115-KenshiShop.mod",
+      100,
+      0,
+      0
+     ],
+     [
+      "7116-KenshiShop.mod",
+      100,
+      0,
+      0
+     ],
+     [
+      "7117-KenshiShop.mod",
+      100,
+      0,
+      0
+     ]
+    ]
+   ],
+   [
+    "faction",
+    [
+     [
+      "400-KenshiShop.mod",
+      0,
+      0,
+      0
+     ]
+    ]
+   ],
+   [
+    "leader",
+    [
+     [
+      "312-KenshiShop.mod",
+      1,
+      0,
+      0
+     ]
+    ]
+   ],
+   [
+    "squad",
+    [
+     [
+      "312-KenshiShop.mod",
+      2,
+      2,
+      0
+     ]
+    ]
+   ],
+   [
+    "AI packages",
+    [
+     [
+      "7604-KenshiShop.mod",
+      0,
+      0,
+      0
+     ]
+    ]
+   ]
+  ],
+  "instances": [],
+  "group": "hire"
+ },
+ "11102-KenshiShop.mod": {
+  "instance_count": 0,
+  "typecode": 19,
+  "id": 11102,
+  "name": "KS Chief services greeting",
+  "strid": "11102-KenshiShop.mod",
+  "mod_data_type": -2147483646,
+  "bool": [],
+  "float": [
+   [
+    "chance permanent",
+    100.0
+   ],
+   [
+    "chance temporary",
+    100.0
+   ]
+  ],
+  "long": [
+   [
+    "repetition limit",
+    0
+   ],
+   [
+    "score bonus",
+    0
+   ],
+   [
+    "speaker",
+    0
+   ],
+   [
+    "target is type",
+    0
+   ]
+  ],
+  "vec3": [],
+  "vec4": [],
+  "string": [
+   [
+    "text0",
+    "Что требуется городу?"
+   ]
+  ],
+  "filename": [],
+  "extra": [
+   [
+    "lines",
+    [
+     [
+      "11103-KenshiShop.mod",
+      0,
+      0,
+      0
+     ],
+     [
+      "11105-KenshiShop.mod",
+      0,
+      0,
+      0
+     ],
+     [
+      "11107-KenshiShop.mod",
+      0,
+      0,
+      0
+     ],
+     [
+      "11705-KenshiShop.mod",
+      0,
+      0,
+      0
+     ],
+     [
+      "11106-KenshiShop.mod",
+      0,
+      0,
+      0
+     ]
+    ]
+   ]
+  ],
+  "instances": [],
+  "group": "chief_greeting_before_removal"
+ },
+ "11105-KenshiShop.mod": {
+  "instance_count": 0,
+  "typecode": 19,
+  "id": 11105,
+  "name": "KS Chief services: hire night patrol",
+  "strid": "11105-KenshiShop.mod",
+  "mod_data_type": -2147483646,
+  "bool": [],
+  "float": [
+   [
+    "chance permanent",
+    100.0
+   ],
+   [
+    "chance temporary",
+    100.0
+   ]
+  ],
+  "long": [
+   [
+    "repetition limit",
+    0
+   ],
+   [
+    "score bonus",
+    0
+   ],
+   [
+    "speaker",
+    2
+   ],
+   [
+    "target is type",
+    0
+   ]
+  ],
+  "vec3": [],
+  "vec4": [],
+  "string": [
+   [
+    "text0",
+    "Мне нужен дополнительный отряд."
+   ]
+  ],
+  "filename": [],
+  "extra": [
+   [
+    "lines",
+    [
+     [
+      "11400-KenshiShop.mod",
+      0,
+      0,
+      0
+     ]
+    ]
+   ]
+  ],
+  "instances": [],
+  "group": "hire"
+ },
+ "11400-KenshiShop.mod": {
+  "instance_count": 0,
+  "typecode": 19,
+  "id": 11400,
+  "name": "KS Chief: additional squad offer",
+  "strid": "11400-KenshiShop.mod",
+  "mod_data_type": -2147483646,
+  "bool": [],
+  "float": [
+   [
+    "chance permanent",
+    100.0
+   ],
+   [
+    "chance temporary",
+    100.0
+   ]
+  ],
+  "long": [
+   [
+    "repetition limit",
+    0
+   ],
+   [
+    "score bonus",
+    0
+   ],
+   [
+    "speaker",
+    0
+   ],
+   [
+    "target is type",
+    0
+   ]
+  ],
+  "vec3": [],
+  "vec4": [],
+  "string": [
+   [
+    "text0",
+    "Уточняю, какой отряд можно нанять."
+   ]
+  ],
+  "filename": [],
+  "extra": [
+   [
+    "lines",
+    [
+     [
+      "11401-KenshiShop.mod",
+      0,
+      0,
+      0
+     ],
+     [
+      "11402-KenshiShop.mod",
+      0,
+      0,
+      0
+     ]
+    ]
+   ]
+  ],
+  "instances": [],
+  "group": "hire"
+ },
+ "11401-KenshiShop.mod": {
+  "instance_count": 0,
+  "typecode": 19,
+  "id": 11401,
+  "name": "KS Chief: confirm hire",
+  "strid": "11401-KenshiShop.mod",
+  "mod_data_type": -2147483646,
+  "bool": [],
+  "float": [
+   [
+    "chance permanent",
+    100.0
+   ],
+   [
+    "chance temporary",
+    100.0
+   ]
+  ],
+  "long": [
+   [
+    "repetition limit",
+    0
+   ],
+   [
+    "score bonus",
+    0
+   ],
+   [
+    "speaker",
+    2
+   ],
+   [
+    "target is type",
+    0
+   ]
+  ],
+  "vec3": [],
+  "vec4": [],
+  "string": [
+   [
+    "text0",
+    "Да, нанять за 20 000 кат."
+   ]
+  ],
+  "filename": [],
+  "extra": [],
+  "instances": [],
+  "group": "hire"
+ },
+ "11402-KenshiShop.mod": {
+  "instance_count": 0,
+  "typecode": 19,
+  "id": 11402,
+  "name": "KS Chief: cancel hire",
+  "strid": "11402-KenshiShop.mod",
+  "mod_data_type": -2147483646,
+  "bool": [],
+  "float": [
+   [
+    "chance permanent",
+    100.0
+   ],
+   [
+    "chance temporary",
+    100.0
+   ]
+  ],
+  "long": [
+   [
+    "repetition limit",
+    0
+   ],
+   [
+    "score bonus",
+    0
+   ],
+   [
+    "speaker",
+    2
+   ],
+   [
+    "target is type",
+    0
+   ]
+  ],
+  "vec3": [],
+  "vec4": [],
+  "string": [
+   [
+    "text0",
+    "Нет, передумал."
+   ]
+  ],
+  "filename": [],
+  "extra": [],
+  "instances": [],
+  "group": "hire"
+ },
+ "11500-KenshiShop.mod": {
+  "instance_count": 0,
+  "typecode": 52,
+  "id": 11500,
+  "name": "KS Hired tower guards",
+  "strid": "11500-KenshiShop.mod",
+  "mod_data_type": 16,
+  "bool": [
+   [
+    "building ruined",
+    0
+   ],
+   [
+    "buys illegal",
+    0
+   ],
+   [
+    "buys stolen",
+    0
+   ],
+   [
+    "dont multiply",
+    1
+   ],
+   [
+    "is trader",
+    0
+   ],
+   [
+    "malnourished",
+    0
+   ],
+   [
+    "patrol approaches towns",
+    0
+   ],
+   [
+    "public beds",
+    0
+   ],
+   [
+    "public day",
+    1
+   ],
+   [
+    "public night",
+    1
+   ],
+   [
+    "regenerates",
+    0
+   ],
+   [
+    "roaming military",
+    0
+   ],
+   [
+    "sell home",
+    0
+   ]
+  ],
+  "float": [
+   [
+    "animal age random",
+    0.10000000149011612
+   ],
+   [
+    "blood smell mult",
+    0.0
+   ],
+   [
+    "buy mult",
+    1.0
+   ],
+   [
+    "vendors refresh time",
+    24.0
+   ]
+  ],
+  "long": [
+   [
+    "bed usage cost",
+    100
+   ],
+   [
+    "building designation",
+    0
+   ],
+   [
+    "crossbow levels",
+    1
+   ],
+   [
+    "force speed",
+    3
+   ],
+   [
+    "gear artifacts base value",
+    0
+   ],
+   [
+    "initial door state",
+    0
+   ],
+   [
+    "item artifacts base value",
+    0
+   ],
+   [
+    "num random chars",
+    0
+   ],
+   [
+    "num random chars max",
+    0
+   ],
+   [
+    "robotics levels",
+    1
+   ],
+   [
+    "vendor money",
+    0
+   ],
+   [
+    "vendors fill total amount",
+    15
+   ]
+  ],
+  "vec3": [],
+  "vec4": [],
+  "string": [
+   [
+    "building name",
+    ""
+   ],
+   [
+    "layout exterior",
+    ""
+   ],
+   [
+    "layout interior",
+    ""
+   ]
+  ],
+  "filename": [],
+  "extra": [
+   [
+    "race override",
+    [
+     [
+      "7101-KenshiShop.mod",
+      100,
+      0,
+      0
+     ],
+     [
+      "7102-KenshiShop.mod",
+      100,
+      0,
+      0
+     ],
+     [
+      "7103-KenshiShop.mod",
+      100,
+      0,
+      0
+     ],
+     [
+      "7104-KenshiShop.mod",
+      100,
+      0,
+      0
+     ],
+     [
+      "7105-KenshiShop.mod",
+      100,
+      0,
+      0
+     ],
+     [
+      "7106-KenshiShop.mod",
+      100,
+      0,
+      0
+     ],
+     [
+      "7110-KenshiShop.mod",
+      100,
+      0,
+      0
+     ],
+     [
+      "7111-KenshiShop.mod",
+      100,
+      0,
+      0
+     ],
+     [
+      "7112-KenshiShop.mod",
+      100,
+      0,
+      0
+     ],
+     [
+      "7113-KenshiShop.mod",
+      100,
+      0,
+      0
+     ],
+     [
+      "7114-KenshiShop.mod",
+      100,
+      0,
+      0
+     ],
+     [
+      "7115-KenshiShop.mod",
+      100,
+      0,
+      0
+     ],
+     [
+      "7116-KenshiShop.mod",
+      100,
+      0,
+      0
+     ],
+     [
+      "7117-KenshiShop.mod",
+      100,
+      0,
+      0
+     ]
+    ]
+   ],
+   [
+    "faction",
+    [
+     [
+      "400-KenshiShop.mod",
+      0,
+      0,
+      0
+     ]
+    ]
+   ],
+   [
+    "leader",
+    [
+     [
+      "312-KenshiShop.mod",
+      1,
+      0,
+      0
+     ]
+    ]
+   ],
+   [
+    "squad",
+    [
+     [
+      "312-KenshiShop.mod",
+      2,
+      2,
+      0
+     ]
+    ]
+   ],
+   [
+    "AI packages",
+    [
+     [
+      "7604-KenshiShop.mod",
+      0,
+      0,
+      0
+     ]
+    ]
+   ]
+  ],
+  "instances": [],
+  "group": "hire"
+ },
+ "11700-KenshiShop.mod": {
+  "instance_count": 0,
+  "typecode": 7,
+  "id": 11700,
+  "name": "KS Bonedog",
+  "strid": "11700-KenshiShop.mod",
+  "mod_data_type": 16,
+  "bool": [
+   [
+    "barefoot",
+    0
+   ],
+   [
+    "cant enter buildings",
+    0
+   ],
+   [
+    "carriable",
+    1
+   ],
+   [
+    "gigantic",
+    0
+   ],
+   [
+    "is robot",
+    0
+   ],
+   [
+    "no hats",
+    0
+   ],
+   [
+    "no shirts",
+    0
+   ],
+   [
+    "no shoes",
+    0
+   ],
+   [
+    "playable",
+    0
+   ],
+   [
+    "self healing",
+    1
+   ],
+   [
+    "single gender",
+    0
+   ],
+   [
+    "swims",
+    1
+   ],
+   [
+    "vampiric",
+    0
+   ]
+  ],
+  "float": [
+   [
+    "bleed rate",
+    1.0
+   ],
+   [
+    "blood vertical",
+    0.15000000596046448
+   ],
+   [
+    "combat move speed mult",
+    0.699999988079071
+   ],
+   [
+    "dexterity",
+    1.0
+   ],
+   [
+    "heal rate",
+    1.5
+   ],
+   [
+    "hull size X",
+    10.0
+   ],
+   [
+    "hull size Y",
+    15.0
+   ],
+   [
+    "hull size Z",
+    10.0
+   ],
+   [
+    "hunger rate",
+    2.0
+   ],
+   [
+    "max blood",
+    250.0
+   ],
+   [
+    "min blood",
+    30.0
+   ],
+   [
+    "pathfind acceleration",
+    20.0
+   ],
+   [
+    "pathfind footprint radius",
+    10.0
+   ],
+   [
+    "portrait distance",
+    15.0
+   ],
+   [
+    "portrait offset x",
+    0.0
+   ],
+   [
+    "portrait offset y",
+    -2.5
+   ],
+   [
+    "portrait offset z",
+    6.0
+   ],
+   [
+    "strength",
+    1.0
+   ],
+   [
+    "swim offset",
+    -5.0
+   ],
+   [
+    "swim speed mult",
+    1.0
+   ],
+   [
+    "vision range mult",
+    1.0
+   ],
+   [
+    "walk speed",
+    15.0
+   ],
+   [
+    "water avoidance",
+    10.0
+   ]
+  ],
+  "long": [
+   [
+    "blood colour",
+    8388608
+   ],
+   [
+    "blood horizontal",
+    1
+   ],
+   [
+    "buy value",
+    100
+   ],
+   [
+    "extra attack slots",
+    0
+   ],
+   [
+    "heal stat",
+    9
+   ],
+   [
+    "morph num",
+    5
+   ],
+   [
+    "sounds",
+    7
+   ],
+   [
+    "speed max skill",
+    90
+   ],
+   [
+    "speed min skill",
+    70
+   ],
+   [
+    "stats bad0",
+    0
+   ],
+   [
+    "stats good0",
+    0
+   ],
+   [
+    "weather immunity0",
+    0
+   ]
+  ],
+  "vec3": [],
+  "vec4": [],
+  "string": [
+   [
+    "carry bone",
+    ""
+   ],
+   [
+    "description",
+    ""
+   ],
+   [
+    "filenames prefix",
+    ""
+   ]
+  ],
+  "filename": [
+   [
+    "attachment points",
+    ".\\data\\ragdoll\\attachments-bonedog.phs"
+   ],
+   [
+    "body mask female",
+    ""
+   ],
+   [
+    "body mask male",
+    ""
+   ],
+   [
+    "body texture female",
+    ".\\data\\animal\\textures\\Dog_D.dds"
+   ],
+   [
+    "body texture male",
+    ".\\data\\animal\\textures\\Dog_D.dds"
+   ],
+   [
+    "editor limits",
+    ""
+   ],
+   [
+    "female carry ragdoll",
+    ""
+   ],
+   [
+    "female mesh",
+    ".\\data\\animal\\meshes\\dog.mesh"
+   ],
+   [
+    "female ragdoll",
+    ".\\data\\animal\\ragdoll\\dog1.phs"
+   ],
+   [
+    "flayed normal female",
+    ""
+   ],
+   [
+    "flayed normal male",
+    ""
+   ],
+   [
+    "flayed texture female",
+    ""
+   ],
+   [
+    "flayed texture male",
+    ""
+   ],
+   [
+    "male carry ragdoll",
+    ""
+   ],
+   [
+    "male mesh",
+    ".\\data\\animal\\meshes\\dog.mesh"
+   ],
+   [
+    "male ragdoll",
+    ".\\data\\animal\\ragdoll\\dog1.phs"
+   ],
+   [
+    "nm female",
+    ".\\data\\animal\\textures\\Dog_N.dds"
+   ],
+   [
+    "nm female skinny",
+    ".\\data\\animal\\textures\\Dog_N.dds"
+   ],
+   [
+    "nm female strong",
+    ".\\data\\animal\\textures\\Dog_N.dds"
+   ],
+   [
+    "nm male",
+    ".\\data\\animal\\textures\\Dog_N.dds"
+   ],
+   [
+    "nm male skinny",
+    ".\\data\\animal\\textures\\Dog_N.dds"
+   ],
+   [
+    "nm male strong",
+    ".\\data\\animal\\textures\\Dog_N.dds"
+   ],
+   [
+    "part map female",
+    ""
+   ],
+   [
+    "part map male",
+    ""
+   ]
+  ],
+  "extra": [
+   [
+    "combat anatomy",
+    [
+     [
+      "31-gamedata.quack",
+      50,
+      200,
+      0
+     ],
+     [
+      "30-gamedata.quack",
+      50,
+      200,
+      0
+     ],
+     [
+      "32-gamedata.quack",
+      150,
+      200,
+      0
+     ],
+     [
+      "100-gamedata.quack",
+      100,
+      200,
+      0
+     ],
+     [
+      "101-gamedata.quack",
+      150,
+      200,
+      0
+     ],
+     [
+      "4018-gamedata.base",
+      100,
+      200,
+      0
+     ],
+     [
+      "4019-gamedata.base",
+      100,
+      200,
+      0
+     ]
+    ]
+   ],
+   [
+    "hair colors",
+    [
+     [
+      "3984-gamedata.base",
+      0,
+      0,
+      0
+     ]
+    ]
+   ],
+   [
+    "hairs",
+    [
+     [
+      "3983-gamedata.base",
+      0,
+      0,
+      0
+     ]
+    ]
+   ],
+   [
+    "AI Goals",
+    [
+     [
+      "11813-KenshiShop.mod",
+      4,
+      100,
+      0
+     ],
+     [
+      "64595-rebirth.mod",
+      4,
+      100,
+      0
+     ],
+     [
+      "96901-rebirth.mod",
+      4,
+      200,
+      0
+     ],
+     [
+      "97082-rebirth.mod",
+      4,
+      140,
+      0
+     ],
+     [
+      "97093-rebirth.mod",
+      4,
+      120,
+      0
+     ]
+    ]
+   ]
+  ],
+  "instances": [],
+  "group": "bim"
+ },
+ "11701-KenshiShop.mod": {
+  "instance_count": 0,
+  "typecode": 76,
+  "id": 11701,
+  "name": "Бим",
+  "strid": "11701-KenshiShop.mod",
+  "mod_data_type": 16,
+  "bool": [
+   [
+    "assigns bounties",
+    0
+   ],
+   [
+    "unique",
+    0
+   ]
+  ],
+  "float": [
+   [
+    "faction importance",
+    0.0
+   ],
+   [
+    "HP mult",
+    1.0
+   ],
+   [
+    "lifespan",
+    40.0
+   ],
+   [
+    "scale max",
+    0.8500000238418579
+   ],
+   [
+    "scale min",
+    0.3499999940395355
+   ],
+   [
+    "smell blood",
+    10.0
+   ],
+   [
+    "smell eggs",
+    0.0
+   ],
+   [
+    "turn rate",
+    55.0
+   ]
+  ],
+  "long": [
+   [
+    "animal strength",
+    35
+   ],
+   [
+    "attack type",
+    10
+   ],
+   [
+    "bounty amount",
+    0
+   ],
+   [
+    "bounty amount fuzz",
+    0
+   ],
+   [
+    "bounty chance",
+    0
+   ],
+   [
+    "combat stats",
+    20
+   ],
+   [
+    "female chance",
+    50
+   ],
+   [
+    "inventory h",
+    8
+   ],
+   [
+    "inventory w",
+    4
+   ],
+   [
+    "ranged stats",
+    0
+   ],
+   [
+    "stats randomise",
+    5
+   ],
+   [
+    "stealth stats",
+    0
+   ],
+   [
+    "strength",
+    0
+   ],
+   [
+    "unarmed stats",
+    0
+   ]
+  ],
+  "vec3": [],
+  "vec4": [],
+  "string": [],
+  "filename": [],
+  "extra": [
+   [
+    "weapon",
+    [
+     [
+      "3982-gamedata.base",
+      0,
+      0,
+      0
+     ]
+    ]
+   ],
+   [
+    "weapon level",
+    [
+     [
+      "917-gamedata.base",
+      0,
+      0,
+      0
+     ]
+    ]
+   ],
+   [
+    "strafe anim",
+    [
+     [
+      "43916-rebirth.mod",
+      100,
+      0,
+      0
+     ]
+    ]
+   ],
+   [
+    "race",
+    [
+     [
+      "11700-KenshiShop.mod",
+      100,
+      0,
+      0
+     ]
+    ]
+   ],
+   [
+    "animations",
+    [
+     [
+      "3381-gamedata.base",
+      0,
+      0,
+      0
+     ],
+     [
+      "3977-gamedata.base",
+      0,
+      0,
+      0
+     ],
+     [
+      "3980-gamedata.base",
+      0,
+      0,
+      0
+     ],
+     [
+      "3981-gamedata.base",
+      0,
+      0,
+      0
+     ],
+     [
+      "46395-gamedata.base",
+      0,
+      0,
+      0
+     ],
+     [
+      "43890-rebirth.mod",
+      0,
+      0,
+      0
+     ],
+     [
+      "4024-gamedata.base",
+      0,
+      0,
+      0
+     ]
+    ]
+   ]
+  ],
+  "instances": [],
+  "group": "bim"
+ },
+ "11702-KenshiShop.mod": {
+  "instance_count": 0,
+  "typecode": 52,
+  "id": 11702,
+  "name": "KS Chief services: Bim",
+  "strid": "11702-KenshiShop.mod",
+  "mod_data_type": 16,
+  "bool": [
+   [
+    "building ruined",
+    0
+   ],
+   [
+    "buys illegal",
+    0
+   ],
+   [
+    "buys stolen",
+    0
+   ],
+   [
+    "dont multiply",
+    1
+   ],
+   [
+    "is trader",
+    0
+   ],
+   [
+    "malnourished",
+    0
+   ],
+   [
+    "patrol approaches towns",
+    0
+   ],
+   [
+    "public beds",
+    0
+   ],
+   [
+    "public day",
+    1
+   ],
+   [
+    "public night",
+    1
+   ],
+   [
+    "regenerates",
+    0
+   ],
+   [
+    "roaming military",
+    0
+   ],
+   [
+    "sell home",
+    0
+   ]
+  ],
+  "float": [
+   [
+    "animal age random",
+    0.10000000149011612
+   ],
+   [
+    "blood smell mult",
+    0.0
+   ],
+   [
+    "buy mult",
+    1.0
+   ],
+   [
+    "vendors refresh time",
+    24.0
+   ]
+  ],
+  "long": [
+   [
+    "bed usage cost",
+    100
+   ],
+   [
+    "building designation",
+    0
+   ],
+   [
+    "crossbow levels",
+    1
+   ],
+   [
+    "force speed",
+    3
+   ],
+   [
+    "gear artifacts base value",
+    0
+   ],
+   [
+    "initial door state",
+    0
+   ],
+   [
+    "item artifacts base value",
+    0
+   ],
+   [
+    "num random chars",
+    0
+   ],
+   [
+    "num random chars max",
+    0
+   ],
+   [
+    "robotics levels",
+    1
+   ],
+   [
+    "vendor money",
+    0
+   ],
+   [
+    "vendors fill total amount",
+    15
+   ]
+  ],
+  "vec3": [],
+  "vec4": [],
+  "string": [
+   [
+    "building name",
+    ""
+   ],
+   [
+    "layout exterior",
+    ""
+   ],
+   [
+    "layout interior",
+    ""
+   ]
+  ],
+  "filename": [],
+  "extra": [
+   [
+    "faction",
+    [
+     [
+      "400-KenshiShop.mod",
+      0,
+      0,
+      0
+     ]
+    ]
+   ],
+   [
+    "animals",
+    [
+     [
+      "11701-KenshiShop.mod",
+      1,
+      1,
+      0
+     ]
+    ]
+   ]
+  ],
+  "instances": [],
+  "group": "bim"
+ },
+ "11704-KenshiShop.mod": {
+  "instance_count": 0,
+  "typecode": 22,
+  "id": 11704,
+  "name": "KS Bim follows chief",
+  "strid": "11704-KenshiShop.mod",
+  "mod_data_type": 16,
+  "bool": [],
+  "float": [],
+  "long": [
+   [
+    "classification",
+    2
+   ],
+   [
+    "ending",
+    0
+   ],
+   [
+    "enum",
+    44
+   ],
+   [
+    "targeting",
+    3
+   ]
+  ],
+  "vec3": [],
+  "vec4": [],
+  "string": [],
+  "filename": [],
+  "extra": [],
+  "instances": [],
+  "group": "bim"
+ },
+ "11703-KenshiShop.mod": {
+  "instance_count": 0,
+  "typecode": 72,
+  "id": 11703,
+  "name": "KS Bim chief and town",
+  "strid": "11703-KenshiShop.mod",
+  "mod_data_type": 16,
+  "bool": [
+   [
+    "clears existing jobs",
+    0
+   ]
+  ],
+  "float": [],
+  "long": [
+   [
+    "signal func",
+    0
+   ],
+   [
+    "unloaded func",
+    5
+   ],
+   [
+    "clears existing jobs",
+    0
+   ]
+  ],
+  "vec3": [],
+  "vec4": [],
+  "string": [],
+  "filename": [],
+  "extra": [
+   [
+    "Leader AI Goals",
+    [
+     [
+      "2825-gamedata.base",
+      0,
+      24,
+      0
+     ],
+     [
+      "1535072-rebirth.mod",
+      0,
+      24,
+      0
+     ],
+     [
+      "11704-KenshiShop.mod",
+      6,
+      23,
+      0
+     ],
+     [
+      "11814-KenshiShop.mod",
+      0,
+      6,
+      0
+     ],
+     [
+      "11814-KenshiShop.mod",
+      23,
+      24,
+      0
+     ]
+    ]
+   ]
+  ],
+  "instances": [],
+  "group": "bim"
+ },
+ "11705-KenshiShop.mod": {
+  "instance_count": 0,
+  "typecode": 19,
+  "id": 11705,
+  "name": "KS Chief: ask about a dog",
+  "strid": "11705-KenshiShop.mod",
+  "mod_data_type": 16,
+  "bool": [],
+  "float": [
+   [
+    "chance permanent",
+    100.0
+   ],
+   [
+    "chance temporary",
+    100.0
+   ]
+  ],
+  "long": [
+   [
+    "repetition limit",
+    0
+   ],
+   [
+    "score bonus",
+    0
+   ],
+   [
+    "speaker",
+    2
+   ],
+   [
+    "target is type",
+    0
+   ]
+  ],
+  "vec3": [],
+  "vec4": [],
+  "string": [
+   [
+    "text0",
+    "Что-то тебе одиноко."
+   ]
+  ],
+  "filename": [],
+  "extra": [
+   [
+    "lines",
+    [
+     [
+      "11706-KenshiShop.mod",
+      0,
+      0,
+      0
+     ]
+    ]
+   ]
+  ],
+  "instances": [],
+  "group": "bim"
+ },
+ "11706-KenshiShop.mod": {
+  "instance_count": 0,
+  "typecode": 19,
+  "id": 11706,
+  "name": "KS Chief: offer Bim",
+  "strid": "11706-KenshiShop.mod",
+  "mod_data_type": 16,
+  "bool": [],
+  "float": [
+   [
+    "chance permanent",
+    100.0
+   ],
+   [
+    "chance temporary",
+    100.0
+   ]
+  ],
+  "long": [
+   [
+    "repetition limit",
+    0
+   ],
+   [
+    "score bonus",
+    0
+   ],
+   [
+    "speaker",
+    0
+   ],
+   [
+    "target is type",
+    0
+   ]
+  ],
+  "vec3": [],
+  "vec4": [],
+  "string": [
+   [
+    "text0",
+    "Да, скучно стоять одному. Может, купим щенка? Его зовут Бим. Стоит 100 кат."
+   ]
+  ],
+  "filename": [],
+  "extra": [
+   [
+    "lines",
+    [
+     [
+      "11707-KenshiShop.mod",
+      0,
+      0,
+      0
+     ],
+     [
+      "11708-KenshiShop.mod",
+      0,
+      0,
+      0
+     ]
+    ]
+   ]
+  ],
+  "instances": [],
+  "group": "bim"
+ },
+ "11707-KenshiShop.mod": {
+  "instance_count": 0,
+  "typecode": 19,
+  "id": 11707,
+  "name": "KS Chief: hire Bim",
+  "strid": "11707-KenshiShop.mod",
+  "mod_data_type": 16,
+  "bool": [],
+  "float": [
+   [
+    "chance permanent",
+    100.0
+   ],
+   [
+    "chance temporary",
+    100.0
+   ]
+  ],
+  "long": [
+   [
+    "repetition limit",
+    0
+   ],
+   [
+    "score bonus",
+    0
+   ],
+   [
+    "speaker",
+    2
+   ],
+   [
+    "target is type",
+    0
+   ]
+  ],
+  "vec3": [],
+  "vec4": [],
+  "string": [
+   [
+    "text0",
+    "Давай! (100 кат)"
+   ]
+  ],
+  "filename": [],
+  "extra": [],
+  "instances": [],
+  "group": "bim"
+ },
+ "11708-KenshiShop.mod": {
+  "instance_count": 0,
+  "typecode": 19,
+  "id": 11708,
+  "name": "KS Chief: decline Bim",
+  "strid": "11708-KenshiShop.mod",
+  "mod_data_type": 16,
+  "bool": [],
+  "float": [
+   [
+    "chance permanent",
+    100.0
+   ],
+   [
+    "chance temporary",
+    100.0
+   ]
+  ],
+  "long": [
+   [
+    "repetition limit",
+    0
+   ],
+   [
+    "score bonus",
+    0
+   ],
+   [
+    "speaker",
+    2
+   ],
+   [
+    "target is type",
+    0
+   ]
+  ],
+  "vec3": [],
+  "vec4": [],
+  "string": [
+   [
+    "text0",
+    "Фу, нет."
+   ]
+  ],
+  "filename": [],
+  "extra": [],
+  "instances": [],
+  "group": "bim"
+ },
+ "11800-KenshiShop.mod": {
+  "instance_count": 0,
+  "typecode": 7,
+  "id": 11800,
+  "name": "KS Mars Cat",
+  "strid": "11800-KenshiShop.mod",
+  "mod_data_type": 16,
+  "bool": [
+   [
+    "barefoot",
+    0
+   ],
+   [
+    "cant enter buildings",
+    0
+   ],
+   [
+    "carriable",
+    1
+   ],
+   [
+    "gigantic",
+    0
+   ],
+   [
+    "is robot",
+    0
+   ],
+   [
+    "no hats",
+    0
+   ],
+   [
+    "no shirts",
+    0
+   ],
+   [
+    "no shoes",
+    0
+   ],
+   [
+    "playable",
+    0
+   ],
+   [
+    "self healing",
+    1
+   ],
+   [
+    "single gender",
+    0
+   ],
+   [
+    "swims",
+    1
+   ],
+   [
+    "vampiric",
+    0
+   ]
+  ],
+  "float": [
+   [
+    "bleed rate",
+    1.0
+   ],
+   [
+    "blood vertical",
+    0.15000000596046448
+   ],
+   [
+    "combat move speed mult",
+    1.149999976158142
+   ],
+   [
+    "dexterity",
+    1.149999976158142
+   ],
+   [
+    "heal rate",
+    1.5
+   ],
+   [
+    "hull size X",
+    10.0
+   ],
+   [
+    "hull size Y",
+    15.0
+   ],
+   [
+    "hull size Z",
+    10.0
+   ],
+   [
+    "hunger rate",
+    2.0
+   ],
+   [
+    "max blood",
+    250.0
+   ],
+   [
+    "min blood",
+    30.0
+   ],
+   [
+    "pathfind acceleration",
+    25.0
+   ],
+   [
+    "pathfind footprint radius",
+    10.0
+   ],
+   [
+    "portrait distance",
+    15.0
+   ],
+   [
+    "portrait offset x",
+    0.0
+   ],
+   [
+    "portrait offset y",
+    -2.5
+   ],
+   [
+    "portrait offset z",
+    6.0
+   ],
+   [
+    "strength",
+    0.8500000238418579
+   ],
+   [
+    "swim offset",
+    -5.0
+   ],
+   [
+    "swim speed mult",
+    1.0
+   ],
+   [
+    "vision range mult",
+    1.0
+   ],
+   [
+    "walk speed",
+    20.0
+   ],
+   [
+    "water avoidance",
+    65.0
+   ]
+  ],
+  "long": [
+   [
+    "blood colour",
+    8388608
+   ],
+   [
+    "blood horizontal",
+    1
+   ],
+   [
+    "buy value",
+    8
+   ],
+   [
+    "extra attack slots",
+    0
+   ],
+   [
+    "heal stat",
+    9
+   ],
+   [
+    "morph num",
+    5
+   ],
+   [
+    "sounds",
+    7
+   ],
+   [
+    "speed max skill",
+    90
+   ],
+   [
+    "speed min skill",
+    70
+   ],
+   [
+    "stats bad0",
+    0
+   ],
+   [
+    "stats good0",
+    0
+   ],
+   [
+    "weather immunity0",
+    0
+   ]
+  ],
+  "vec3": [],
+  "vec4": [],
+  "string": [
+   [
+    "carry bone",
+    ""
+   ],
+   [
+    "description",
+    ""
+   ],
+   [
+    "filenames prefix",
+    ""
+   ]
+  ],
+  "filename": [
+   [
+    "attachment points",
+    ".\\data\\ragdoll\\attachments-bonedog.phs"
+   ],
+   [
+    "body mask female",
+    ""
+   ],
+   [
+    "body mask male",
+    ""
+   ],
+   [
+    "body texture female",
+    "./mods/KenshiShop/character/animals/mars/ksm_albedo.dds"
+   ],
+   [
+    "body texture male",
+    "./mods/KenshiShop/character/animals/mars/ksm_albedo.dds"
+   ],
+   [
+    "editor limits",
+    ""
+   ],
+   [
+    "female carry ragdoll",
+    ""
+   ],
+   [
+    "female mesh",
+    "./mods/KenshiShop/character/animals/mars/ksm.mesh"
+   ],
+   [
+    "female ragdoll",
+    ".\\data\\animal\\ragdoll\\dog1.phs"
+   ],
+   [
+    "male carry ragdoll",
+    ""
+   ],
+   [
+    "male mesh",
+    "./mods/KenshiShop/character/animals/mars/ksm.mesh"
+   ],
+   [
+    "male ragdoll",
+    ".\\data\\animal\\ragdoll\\dog1.phs"
+   ],
+   [
+    "nm female",
+    "./mods/KenshiShop/character/animals/mars/ksm_normal.dds"
+   ],
+   [
+    "nm female skinny",
+    "./mods/KenshiShop/character/animals/mars/ksm_normal.dds"
+   ],
+   [
+    "nm female strong",
+    "./mods/KenshiShop/character/animals/mars/ksm_normal.dds"
+   ],
+   [
+    "nm male",
+    "./mods/KenshiShop/character/animals/mars/ksm_normal.dds"
+   ],
+   [
+    "nm male skinny",
+    "./mods/KenshiShop/character/animals/mars/ksm_normal.dds"
+   ],
+   [
+    "nm male strong",
+    "./mods/KenshiShop/character/animals/mars/ksm_normal.dds"
+   ],
+   [
+    "part map female",
+    ""
+   ],
+   [
+    "part map male",
+    ""
+   ]
+  ],
+  "extra": [
+   [
+    "combat anatomy",
+    [
+     [
+      "31-gamedata.quack",
+      50,
+      75,
+      0
+     ],
+     [
+      "30-gamedata.quack",
+      50,
+      75,
+      0
+     ],
+     [
+      "32-gamedata.quack",
+      150,
+      75,
+      0
+     ],
+     [
+      "100-gamedata.quack",
+      100,
+      75,
+      0
+     ],
+     [
+      "101-gamedata.quack",
+      150,
+      75,
+      0
+     ],
+     [
+      "4018-gamedata.base",
+      100,
+      75,
+      0
+     ],
+     [
+      "4019-gamedata.base",
+      100,
+      75,
+      0
+     ]
+    ]
+   ]
+  ],
+  "instances": [],
+  "group": "mars"
+ },
+ "11801-KenshiShop.mod": {
+  "instance_count": 0,
+  "typecode": 76,
+  "id": 11801,
+  "name": "Марс",
+  "strid": "11801-KenshiShop.mod",
+  "mod_data_type": 16,
+  "bool": [
+   [
+    "assigns bounties",
+    0
+   ],
+   [
+    "unique",
+    0
+   ]
+  ],
+  "float": [
+   [
+    "faction importance",
+    0.0
+   ],
+   [
+    "HP mult",
+    1.0
+   ],
+   [
+    "lifespan",
+    40.0
+   ],
+   [
+    "scale max",
+    0.3499999940395355
+   ],
+   [
+    "scale min",
+    0.10000000149011612
+   ],
+   [
+    "smell blood",
+    10.0
+   ],
+   [
+    "smell eggs",
+    0.0
+   ],
+   [
+    "turn rate",
+    55.0
+   ]
+  ],
+  "long": [
+   [
+    "animal strength",
+    15
+   ],
+   [
+    "attack type",
+    10
+   ],
+   [
+    "bounty amount",
+    0
+   ],
+   [
+    "bounty amount fuzz",
+    0
+   ],
+   [
+    "bounty chance",
+    0
+   ],
+   [
+    "combat stats",
+    10
+   ],
+   [
+    "female chance",
+    50
+   ],
+   [
+    "inventory h",
+    8
+   ],
+   [
+    "inventory w",
+    4
+   ],
+   [
+    "ranged stats",
+    0
+   ],
+   [
+    "stats randomise",
+    5
+   ],
+   [
+    "stealth stats",
+    0
+   ],
+   [
+    "strength",
+    0
+   ],
+   [
+    "unarmed stats",
+    0
+   ]
+  ],
+  "vec3": [],
+  "vec4": [],
+  "string": [],
+  "filename": [],
+  "extra": [
+   [
+    "animations",
+    [
+     [
+      "3381-gamedata.base",
+      0,
+      0,
+      0
+     ],
+     [
+      "3977-gamedata.base",
+      0,
+      0,
+      0
+     ],
+     [
+      "3980-gamedata.base",
+      0,
+      0,
+      0
+     ],
+     [
+      "3981-gamedata.base",
+      0,
+      0,
+      0
+     ],
+     [
+      "46395-gamedata.base",
+      0,
+      0,
+      0
+     ],
+     [
+      "43890-rebirth.mod",
+      0,
+      0,
+      0
+     ],
+     [
+      "4024-gamedata.base",
+      0,
+      0,
+      0
+     ]
+    ]
+   ],
+   [
+    "strafe anim",
+    [
+     [
+      "43916-rebirth.mod",
+      100,
+      0,
+      0
+     ]
+    ]
+   ],
+   [
+    "race",
+    [
+     [
+      "11800-KenshiShop.mod",
+      100,
+      0,
+      0
+     ]
+    ]
+   ],
+   [
+    "weapon",
+    [
+     [
+      "11811-KenshiShop.mod",
+      0,
+      0,
+      0
+     ]
+    ]
+   ]
+  ],
+  "instances": [],
+  "group": "mars"
+ },
+ "11811-KenshiShop.mod": {
+  "instance_count": 0,
+  "typecode": 2,
+  "id": 11811,
+  "name": "KS Mars harmless bite",
+  "strid": "11811-KenshiShop.mod",
+  "mod_data_type": 16,
+  "bool": [
+   [
+    "auto icon image",
+    1
+   ],
+   [
+    "can block",
+    0
+   ],
+   [
+    "has collision",
+    0
+   ]
+  ],
+  "float": [
+   [
+    "animal damage mult",
+    1.0
+   ],
+   [
+    "armour penetration",
+    0.0
+   ],
+   [
+    "bleed mult",
+    0.0
+   ],
+   [
+    "blunt damage multiplier",
+    0.0
+   ],
+   [
+    "cut damage multiplier",
+    0.0
+   ],
+   [
+    "human damage mult",
+    1.0
+   ],
+   [
+    "icon offset H",
+    -4.0
+   ],
+   [
+    "icon offset V",
+    0.0
+   ],
+   [
+    "icon zoom",
+    1.0
+   ],
+   [
+    "min cut damage mult",
+    0.0
+   ],
+   [
+    "overall scale",
+    1.0
+   ],
+   [
+    "pierce damage multiplier",
+    0.0
+   ],
+   [
+    "robot damage mult",
+    1.0
+   ],
+   [
+    "scale length",
+    1.0
+   ],
+   [
+    "scale thickness",
+    1.0
+   ],
+   [
+    "scale width",
+    1.0
+   ],
+   [
+    "weight kg",
+    1.0
+   ],
+   [
+    "weight mult",
+    1.0
+   ]
+  ],
+  "long": [
+   [
+    "attack mod",
+    0
+   ],
+   [
+    "defence mod",
+    0
+   ],
+   [
+    "indoors mod",
+    0
+   ],
+   [
+    "inventory footprint height",
+    1
+   ],
+   [
+    "inventory footprint width",
+    1
+   ],
+   [
+    "length",
+    25
+   ],
+   [
+    "material",
+    1
+   ],
+   [
+    "material cost",
+    4
+   ],
+   [
+    "skill category",
+    10
+   ],
+   [
+    "skill category animation override",
+    21
+   ],
+   [
+    "slot",
+    0
+   ],
+   [
+    "value",
+    0
+   ]
+  ],
+  "vec3": [],
+  "vec4": [],
+  "string": [
+   [
+    "description",
+    ""
+   ]
+  ],
+  "filename": [
+   [
+    "bare sword",
+    ""
+   ],
+   [
+    "ground mesh",
+    ""
+   ],
+   [
+    "mesh",
+    ""
+   ],
+   [
+    "physics file",
+    ""
+   ],
+   [
+    "sheath",
+    ""
+   ]
+  ],
+  "extra": [],
+  "instances": [],
+  "group": "mars"
+ },
+ "11802-KenshiShop.mod": {
+  "instance_count": 0,
+  "typecode": 52,
+  "id": 11802,
+  "name": "KS Bar services: Mars",
+  "strid": "11802-KenshiShop.mod",
+  "mod_data_type": 16,
+  "bool": [
+   [
+    "building ruined",
+    0
+   ],
+   [
+    "buys illegal",
+    0
+   ],
+   [
+    "buys stolen",
+    0
+   ],
+   [
+    "dont multiply",
+    1
+   ],
+   [
+    "is trader",
+    0
+   ],
+   [
+    "malnourished",
+    0
+   ],
+   [
+    "patrol approaches towns",
+    0
+   ],
+   [
+    "public beds",
+    0
+   ],
+   [
+    "public day",
+    1
+   ],
+   [
+    "public night",
+    1
+   ],
+   [
+    "regenerates",
+    0
+   ],
+   [
+    "roaming military",
+    0
+   ],
+   [
+    "sell home",
+    0
+   ]
+  ],
+  "float": [
+   [
+    "animal age random",
+    0.10000000149011612
+   ],
+   [
+    "blood smell mult",
+    0.0
+   ],
+   [
+    "buy mult",
+    1.0
+   ],
+   [
+    "vendors refresh time",
+    24.0
+   ]
+  ],
+  "long": [
+   [
+    "bed usage cost",
+    100
+   ],
+   [
+    "building designation",
+    0
+   ],
+   [
+    "crossbow levels",
+    1
+   ],
+   [
+    "force speed",
+    3
+   ],
+   [
+    "gear artifacts base value",
+    0
+   ],
+   [
+    "initial door state",
+    0
+   ],
+   [
+    "item artifacts base value",
+    0
+   ],
+   [
+    "num random chars",
+    0
+   ],
+   [
+    "num random chars max",
+    0
+   ],
+   [
+    "robotics levels",
+    1
+   ],
+   [
+    "vendor money",
+    0
+   ],
+   [
+    "vendors fill total amount",
+    15
+   ]
+  ],
+  "vec3": [],
+  "vec4": [],
+  "string": [
+   [
+    "building name",
+    ""
+   ],
+   [
+    "layout exterior",
+    ""
+   ],
+   [
+    "layout interior",
+    ""
+   ]
+  ],
+  "filename": [],
+  "extra": [
+   [
+    "faction",
+    [
+     [
+      "400-KenshiShop.mod",
+      0,
+      0,
+      0
+     ]
+    ]
+   ],
+   [
+    "animals",
+    [
+     [
+      "11801-KenshiShop.mod",
+      1,
+      1,
+      100
+     ]
+    ]
+   ],
+   [
+    "AI packages",
+    [
+     [
+      "11812-KenshiShop.mod",
+      0,
+      0,
+      0
+     ]
+    ]
+   ]
+  ],
+  "instances": [],
+  "group": "mars"
+ },
+ "11812-KenshiShop.mod": {
+  "instance_count": 0,
+  "typecode": 72,
+  "id": 11812,
+  "name": "KS Mars delivery",
+  "strid": "11812-KenshiShop.mod",
+  "mod_data_type": 16,
+  "bool": [
+   [
+    "clears existing jobs",
+    0
+   ]
+  ],
+  "float": [],
+  "long": [
+   [
+    "signal func",
+    2
+   ],
+   [
+    "unloaded func",
+    4
+   ]
+  ],
+  "vec3": [],
+  "vec4": [],
+  "string": [],
+  "filename": [],
+  "extra": [],
+  "instances": [],
+  "group": "mars"
+ },
+ "11803-KenshiShop.mod": {
+  "instance_count": 0,
+  "typecode": 72,
+  "id": 11803,
+  "name": "KS Mars bar rounds",
+  "strid": "11803-KenshiShop.mod",
+  "mod_data_type": 16,
+  "bool": [
+   [
+    "clears existing jobs",
+    0
+   ]
+  ],
+  "float": [],
+  "long": [
+   [
+    "signal func",
+    0
+   ],
+   [
+    "unloaded func",
+    5
+   ],
+   [
+    "clears existing jobs",
+    0
+   ]
+  ],
+  "vec3": [],
+  "vec4": [],
+  "string": [],
+  "filename": [],
+  "extra": [
+   [
+    "Leader AI Goals",
+    [
+     [
+      "10014-KenshiShop.mod",
+      0,
+      24,
+      30
+     ]
+    ]
+   ]
+  ],
+  "instances": [],
+  "group": "mars"
+ },
+ "11804-KenshiShop.mod": {
+  "instance_count": 0,
+  "typecode": 73,
+  "id": 11804,
+  "name": "KS Bar services dialogue package",
+  "strid": "11804-KenshiShop.mod",
+  "mod_data_type": 16,
+  "bool": [],
+  "float": [],
+  "long": [],
+  "vec3": [],
+  "vec4": [],
+  "string": [],
+  "filename": [],
+  "extra": [
+   [
+    "dialogs",
+    [
+     [
+      "11805-KenshiShop.mod",
+      1,
+      0,
+      0
+     ]
+    ]
+   ]
+  ],
+  "instances": [],
+  "group": "mars"
+ },
+ "11805-KenshiShop.mod": {
+  "instance_count": 0,
+  "typecode": 18,
+  "id": 11805,
+  "name": "KS Bar trade and Mars",
+  "strid": "11805-KenshiShop.mod",
+  "mod_data_type": 16,
+  "bool": [
+   [
+    "for enemies",
+    0
+   ],
+   [
+    "locked",
+    0
+   ],
+   [
+    "monologue",
+    0
+   ],
+   [
+    "one at a time",
+    0
+   ]
+  ],
+  "float": [
+   [
+    "chance permanent",
+    100.0
+   ],
+   [
+    "chance temporary",
+    100.0
+   ]
+  ],
+  "long": [
+   [
+    "repetition limit",
+    0
+   ],
+   [
+    "score bonus",
+    1
+   ],
+   [
+    "target is type",
+    0
+   ]
+  ],
+  "vec3": [],
+  "vec4": [],
+  "string": [],
+  "filename": [],
+  "extra": [
+   [
+    "conditions",
+    [
+     [
+      "3135-gamedata.base",
+      0,
+      0,
+      0
+     ],
+     [
+      "65083-Dialogue.mod",
+      1,
+      0,
+      0
+     ],
+     [
+      "65084-Dialogue.mod",
+      0,
+      0,
+      0
+     ],
+     [
+      "65085-Dialogue.mod",
+      0,
+      0,
+      0
+     ],
+     [
+      "55378-rebirth.mod",
+      0,
+      0,
+      0
+     ]
+    ]
+   ],
+   [
+    "lines",
+    [
+     [
+      "11806-KenshiShop.mod",
+      100,
+      0,
+      0
+     ],
+     [
+      "12613-gamedata.base",
+      0,
+      0,
+      0
+     ]
+    ]
+   ]
+  ],
+  "instances": [],
+  "group": "mars"
+ },
+ "11806-KenshiShop.mod": {
+  "instance_count": 0,
+  "typecode": 19,
+  "id": 11806,
+  "name": "KS Bar greeting",
+  "strid": "11806-KenshiShop.mod",
+  "mod_data_type": 16,
+  "bool": [],
+  "float": [
+   [
+    "chance permanent",
+    100.0
+   ],
+   [
+    "chance temporary",
+    100.0
+   ]
+  ],
+  "long": [
+   [
+    "repetition limit",
+    0
+   ],
+   [
+    "score bonus",
+    0
+   ],
+   [
+    "speaker",
+    0
+   ],
+   [
+    "target is type",
+    0
+   ]
+  ],
+  "vec3": [],
+  "vec4": [],
+  "string": [
+   [
+    "text0",
+    "Чего желаешь?"
+   ]
+  ],
+  "filename": [],
+  "extra": [
+   [
+    "lines",
+    [
+     [
+      "182-gamedata.quack",
+      0,
+      0,
+      0
+     ],
+     [
+      "11807-KenshiShop.mod",
+      0,
+      0,
+      0
+     ],
+     [
+      "184-gamedata.quack",
+      0,
+      0,
+      0
+     ]
+    ]
+   ]
+  ],
+  "instances": [],
+  "group": "mars"
+ },
+ "11807-KenshiShop.mod": {
+  "instance_count": 0,
+  "typecode": 19,
+  "id": 11807,
+  "name": "KS Bar: suggest a cat",
+  "strid": "11807-KenshiShop.mod",
+  "mod_data_type": 16,
+  "bool": [],
+  "float": [
+   [
+    "chance permanent",
+    100.0
+   ],
+   [
+    "chance temporary",
+    100.0
+   ]
+  ],
+  "long": [
+   [
+    "repetition limit",
+    0
+   ],
+   [
+    "score bonus",
+    0
+   ],
+   [
+    "speaker",
+    2
+   ],
+   [
+    "target is type",
+    0
+   ]
+  ],
+  "vec3": [],
+  "vec4": [],
+  "string": [
+   [
+    "text0",
+    "Давай заведём кота, чтобы избавиться от паразитов."
+   ]
+  ],
+  "filename": [],
+  "extra": [
+   [
+    "lines",
+    [
+     [
+      "11808-KenshiShop.mod",
+      0,
+      0,
+      0
+     ]
+    ]
+   ]
+  ],
+  "instances": [],
+  "group": "mars"
+ },
+ "11808-KenshiShop.mod": {
+  "instance_count": 0,
+  "typecode": 19,
+  "id": 11808,
+  "name": "KS Bar: Mars offer",
+  "strid": "11808-KenshiShop.mod",
+  "mod_data_type": 16,
+  "bool": [],
+  "float": [
+   [
+    "chance permanent",
+    100.0
+   ],
+   [
+    "chance temporary",
+    100.0
+   ]
+  ],
+  "long": [
+   [
+    "repetition limit",
+    0
+   ],
+   [
+    "score bonus",
+    0
+   ],
+   [
+    "speaker",
+    0
+   ],
+   [
+    "target is type",
+    0
+   ]
+  ],
+  "vec3": [],
+  "vec4": [],
+  "string": [
+   [
+    "text0",
+    "За 100 кат могу завести кота. Его зовут Марс."
+   ]
+  ],
+  "filename": [],
+  "extra": [
+   [
+    "lines",
+    [
+     [
+      "11809-KenshiShop.mod",
+      0,
+      0,
+      0
+     ],
+     [
+      "11810-KenshiShop.mod",
+      0,
+      0,
+      0
+     ]
+    ]
+   ]
+  ],
+  "instances": [],
+  "group": "mars"
+ },
+ "11809-KenshiShop.mod": {
+  "instance_count": 0,
+  "typecode": 19,
+  "id": 11809,
+  "name": "KS Bar: hire Mars",
+  "strid": "11809-KenshiShop.mod",
+  "mod_data_type": 16,
+  "bool": [],
+  "float": [
+   [
+    "chance permanent",
+    100.0
+   ],
+   [
+    "chance temporary",
+    100.0
+   ]
+  ],
+  "long": [
+   [
+    "repetition limit",
+    0
+   ],
+   [
+    "score bonus",
+    0
+   ],
+   [
+    "speaker",
+    2
+   ],
+   [
+    "target is type",
+    0
+   ]
+  ],
+  "vec3": [],
+  "vec4": [],
+  "string": [
+   [
+    "text0",
+    "Хорошо. (100 кат)"
+   ]
+  ],
+  "filename": [],
+  "extra": [],
+  "instances": [],
+  "group": "mars"
+ },
+ "11810-KenshiShop.mod": {
+  "instance_count": 0,
+  "typecode": 19,
+  "id": 11810,
+  "name": "KS Bar: decline Mars",
+  "strid": "11810-KenshiShop.mod",
+  "mod_data_type": 16,
+  "bool": [],
+  "float": [
+   [
+    "chance permanent",
+    100.0
+   ],
+   [
+    "chance temporary",
+    100.0
+   ]
+  ],
+  "long": [
+   [
+    "repetition limit",
+    0
+   ],
+   [
+    "score bonus",
+    0
+   ],
+   [
+    "speaker",
+    2
+   ],
+   [
+    "target is type",
+    0
+   ]
+  ],
+  "vec3": [],
+  "vec4": [],
+  "string": [
+   [
+    "text0",
+    "Давай потом."
+   ]
+  ],
+  "filename": [],
+  "extra": [],
+  "instances": [],
+  "group": "mars"
+ },
+ "11814-KenshiShop.mod": {
+  "instance_count": 0,
+  "typecode": 22,
+  "id": 11814,
+  "name": "KS Bim patrol town",
+  "strid": "11814-KenshiShop.mod",
+  "mod_data_type": 16,
+  "bool": [],
+  "float": [],
+  "long": [
+   [
+    "classification",
+    2
+   ],
+   [
+    "ending",
+    0
+   ],
+   [
+    "enum",
+    36
+   ],
+   [
+    "targeting",
+    0
+   ]
+  ],
+  "vec3": [],
+  "vec4": [],
+  "string": [],
+  "filename": [],
+  "extra": [],
+  "instances": [],
+  "group": "bim"
+ },
+ "11813-KenshiShop.mod": {
+  "instance_count": 0,
+  "typecode": 22,
+  "id": 11813,
+  "name": "KS Bim idle scavenging",
+  "strid": "11813-KenshiShop.mod",
+  "mod_data_type": 16,
+  "bool": [],
+  "float": [],
+  "long": [
+   [
+    "classification",
+    1
+   ],
+   [
+    "ending",
+    0
+   ],
+   [
+    "enum",
+    230
+   ],
+   [
+    "targeting",
+    0
+   ]
+  ],
+  "vec3": [],
+  "vec4": [],
+  "string": [],
+  "filename": [],
+  "extra": [],
+  "instances": [],
+  "group": "bim"
+ },
+ "11904-KenshiShop.mod": {
+  "instance_count": 0,
+  "typecode": 72,
+  "id": 11904,
+  "name": "KS Mars bar and city patrol",
+  "strid": "11904-KenshiShop.mod",
+  "mod_data_type": 16,
+  "bool": [
+   [
+    "clears existing jobs",
+    0
+   ]
+  ],
+  "float": [],
+  "long": [
+   [
+    "signal func",
+    0
+   ],
+   [
+    "unloaded func",
+    5
+   ],
+   [
+    "clears existing jobs",
+    0
+   ]
+  ],
+  "vec3": [],
+  "vec4": [],
+  "string": [],
+  "filename": [],
+  "extra": [
+   [
+    "Leader AI Goals",
+    [
+     [
+      "10014-KenshiShop.mod",
+      0,
+      24,
+      30
+     ]
+    ]
+   ]
+  ],
+  "instances": [],
+  "group": "mars"
+ },
+ "12000-KenshiShop.mod": {
+  "instance_count": 0,
+  "typecode": 72,
+  "id": 12000,
+  "name": "KS Mars town patrol",
+  "strid": "12000-KenshiShop.mod",
+  "mod_data_type": 16,
+  "bool": [
+   [
+    "clears existing jobs",
+    0
+   ]
+  ],
+  "float": [],
+  "long": [
+   [
+    "signal func",
+    0
+   ],
+   [
+    "unloaded func",
+    5
+   ],
+   [
+    "clears existing jobs",
+    0
+   ]
+  ],
+  "vec3": [],
+  "vec4": [],
+  "string": [],
+  "filename": [],
+  "extra": [
+   [
+    "Leader AI Goals",
+    [
+     [
+      "10014-KenshiShop.mod",
+      0,
+      24,
+      30
+     ]
+    ]
+   ]
+  ],
+  "instances": [],
+  "group": "mars"
+ }
+}

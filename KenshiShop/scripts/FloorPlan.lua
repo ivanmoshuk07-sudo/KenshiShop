@@ -12,14 +12,16 @@ local SOURCE_MINIMA = {
     ['103-KenshiShop.mod'] = { inside=4.60335636, outside=4.64027643 },
     ['104-KenshiShop.mod'] = { inside=4.7134, outside=54.518 },
     ['105-KenshiShop.mod'] = { inside=3.9144, outside=33.9626 },
+    ['107-KenshiShop.mod'] = { inside=4.64018631, outside=52.0448074 },
 }
 local EXPECTED = {
-    ['100-KenshiShop.mod'] = 101,
+    ['100-KenshiShop.mod'] = 98, -- 1.1.3: two walls and a bed removed
     ['101-KenshiShop.mod'] = 44,
     ['102-KenshiShop.mod'] = 61,
     ['103-KenshiShop.mod'] = 68,
     ['104-KenshiShop.mod'] = 17,
     ['105-KenshiShop.mod'] = 61,
+    ['107-KenshiShop.mod'] = 107, -- 1.1.4 vanilla Waystation bar: 105 interior + 2 signs
 }
 local cached = {}
 local summaries = {}
@@ -41,7 +43,7 @@ for shop, expected in pairs(EXPECTED) do
         -- CITY BUILDER uses cvttss2si((itemY - minY) / 30): truncate toward zero.
         -- Our delta is nonnegative, so math.floor is equivalent for normal values.
         local floor
-        if shop == '102-KenshiShop.mod' or shop == '103-KenshiShop.mod' then
+        if shop == '102-KenshiShop.mod' or shop == '103-KenshiShop.mod' or shop == '107-KenshiShop.mod' then
             -- L-House: native 0 = enclosed shop floor, native 1 = OPEN rooftop.
             -- The ~63-Y suspended lamp belongs to floor 0 despite its height;
             -- only physical furnishings at Y >= 70 are placed on the roof.

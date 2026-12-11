@@ -2,7 +2,6 @@
 local Log=require('Diagnostics')
 local T=require('Core.NPC.Transport')
 local Live=require('Core.NPC.LiveState')
-local Perf=require('Core.Perf')
 local Existing=require('Core.NPC.ExistingSquads')
 local Appearance=require('Core.NPC.Appearance')
 local SupplyQueue=require('Core.NPC.SupplyQueue')
@@ -445,13 +444,13 @@ function M.new(cfg)
      pcall(function() require('Core.Ownership.Registry').onRestored(cfg.shop,cfg.role,b,p) end)
     end
    elseif ok and why and tostring(why):find('^AMBIGUOUS') then
-    s.phase='BLOCKED_AMBIGUOUS';s.nextCheck=now+AUDIT_MINUTES
+    s.phase=cfg.role=='undertaker' and 'WAIT_SAVED' or 'BLOCKED_AMBIGUOUS';s.nextCheck=now+AUDIT_MINUTES
     emit(s,'RESUME_BLOCKED','multiple_saved_squads; no_spawn_no_order','ambiguous')
    else s.nextCheck=now+AUDIT_MINUTES end
    return
   end
   if s.phase=='BLOCKED_AMBIGUOUS' then s.nextCheck=now+AUDIT_MINUTES;return end
-  local ms,ap,err=Perf.call('ctrl.members',squadMembers,s)
+  local ms,ap,err=squadMembers(s)
   if not ms then
    s.nextCheck=now+AUDIT_MINUTES
    emit(s,'MONITOR_PAUSED',tostring(err),'pause_'..tostring(err))
@@ -459,10 +458,13 @@ function M.new(cfg)
   end
   -- Register before delivery/work safety gates, including unconscious or
   -- carrying NPCs. Native lifetime/race hooks remove stale registrations.
-  Perf.call('ctrl.NoSever',NoSever.tick,s,ms)
+  NoSever.tick(s,ms)
+  if cfg.role=='undertaker' and not s.saved then
+   require('Core.Crematorium.Binding').claim(s.platoon,b)
+  end
   local services=rawget(_G,'KenshiShopPoliceServices')
   if type(services)=='table' and type(services.observe)=='function' then
-   local ok,why=pcall(Perf.call,'ctrl.observe',services.observe,s,ms)
+   local ok,why=pcall(services.observe,s,ms)
    if not ok then emit(s,'SERVICE_OBSERVER_FAILED',tostring(why),'service_observer_failed')end
   end
   local keys={};for _,m in ipairs(ms)do keys[#keys+1]=m.key end;table.sort(keys)
@@ -478,15 +480,15 @@ function M.new(cfg)
    end
   end
   if s.phase=='DELIVERED' then
-   Perf.call('ctrl.supply',supplyAudit,s,ms,now)
-   local residentOK=Perf.call('ctrl.Residence',Residence.ensure,s,b)
-   if residentOK then Perf.call('ctrl.Work',Work.ensure,s,ms);Perf.call('ctrl.Catalog',Catalog.ensure,s,ms)end
+   supplyAudit(s,ms,now)
+   local residentOK=Residence.ensure(s,b)
+   if residentOK then Work.ensure(s,ms);Catalog.ensure(s,ms)end
    if cfg.role=='trader' then
-    pcall(Perf.call,'ctrl.ownerMonitor',function()require('Core.Ownership.Registry').monitorResident(cfg.shop,b,now)end)
+    pcall(function()require('Core.Ownership.Registry').monitorResident(cfg.shop,b,now)end)
    end
    if residentOK then
-    Perf.call('ctrl.Duty',Duty.tick,s,ms,b)
-    if cfg.serviceHired and services and services.hiredDuty then Perf.call('ctrl.hiredDuty',services.hiredDuty,s,ms)end
+    Duty.tick(s,ms,b)
+    if cfg.serviceHired and services and services.hiredDuty then services.hiredDuty(s,ms)end
    end
    s.nextCheck=now+1
    return
@@ -545,7 +547,7 @@ function M.new(cfg)
  local function attach(s,delayFrames)
   if s.hook then return true end
   local id,why=MonitorQueue.add(function()
-   local good,reason=pcall(Perf.call,'monitor.'..cfg.shop..'.'..cfg.role,tick,s)
+   local good,reason=pcall(tick,s)
    if cfg.serviceHired then s.platoon=nil;s.building=nil end
    if not good then
     Log.error('NPC_MONITOR_EXCEPTION shop='..cfg.shop..' '..tostring(reason))
@@ -662,7 +664,7 @@ function M.new(cfg)
   end
   if not p then
    Log.console('NPC_RESUME_BLOCKED shop='..cfg.shop..' squad='..cfg.role..' '..tostring(reason)..' no_respawn')
-   if tostring(reason):find('^AMBIGUOUS') then return false,tostring(reason) end
+   if tostring(reason):find('^AMBIGUOUS') and cfg.role~='undertaker' then return false,tostring(reason) end
    local s=newState(b,nil,true);s.phase='WAIT_SAVED';s.nextCheck=Live.clock()+AUDIT_MINUTES
    return false,'WAIT_SAVED_PLATOON '..tostring(reason)
   end

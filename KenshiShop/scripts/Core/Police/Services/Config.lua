@@ -17,6 +17,8 @@ local definitions={
  {'307','weapons','trader',1,'Core.Weapons.NPC.Trader'},
  {'7803','weapons','guard',2,'Core.Weapons.NPC.Guard'},
  {'309','robotics','trader',1,'Core.Robotics.NPC.Skeleton'},
+ {'313','waystation','trader',1,'Core.Waystation.NPC.Trader'},
+ {'7804','waystation','guard',2,'Core.Waystation.NPC.Guard'},
  {'310','police','chief',1,'Core.Police.NPC.Chief'},
  {'311','police','patrol',3,'Core.Police.NPC.Patrol'},
  {'11000','police','patrol',3},

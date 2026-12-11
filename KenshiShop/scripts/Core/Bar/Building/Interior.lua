@@ -187,7 +187,9 @@ function M.complete(parent,explicitIndices)
                 local actualPlayer=safeInfo('BAR_FURN_IS_PLAYER',function() return child:isThePlayer() end)
                 if actualID~=desiredID or actualPlayer~=(owner=='PLAYER') then
                     ownerMismatch=ownerMismatch+1
-                    Log.error('BAR_FURN_OWNER_MISMATCH index='..i..' id='..item.id..' name='..tostring(recordName)
+                    -- New items inherit the player-owned parent; the bar split pass
+                    -- transfers them a moment later (BAR_SPLIT_ITEM_OK), so not an error.
+                    Log.info('BAR_FURN_OWNER_MISMATCH index='..i..' id='..item.id..' name='..tostring(recordName)
                         ..' expected='..desiredID..' actual='..actualID
                         ..' playerOwned='..tostring(actualPlayer)..' pending_safe_transfer')
                 else

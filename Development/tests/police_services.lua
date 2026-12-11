@@ -43,6 +43,7 @@ local shop=building('shop','102-KenshiShop.mod')
 local chief={getGameData=function()return {stringID='7310-KenshiShop.mod'}end,getFaction=function()return npcFaction end,
  isDead=function()return false end,getOwnerships=function()return {_homeBuilding=hand('tower',tower)}end}
 function chief:getHandle()return hand(self.key or 'chief',self)end
+function chief:getPosition()return {x=0,y=0,z=0}end
 local bartender={getGameData=function()return {stringID=Config.bartender}end,getFaction=chief.getFaction,
  isDead=chief.isDead,getOwnerships=function()return {_homeBuilding=bar:getHandle()}end}
 function bartender:getHandle()return hand('bartender',self)end
@@ -84,7 +85,17 @@ function npcFaction:getUnloadedPlatoons()
 end
 function getGameWorld()return world end
 local Live={call=function(o,m,...)if o and type(o[m])=='function'then return o[m](o,...)end end,clock=function()return clock end,
- readyWorld=function()return readyWorld and world or nil end}
+ readyWorld=function()return readyWorld and world or nil end,
+ -- test18: BimDuty reads positions and safety state through LiveState.
+ copy=function(pos)return {x=pos.x,y=pos.y,z=pos.z}end,
+ halted=function(c)
+  for _,m in ipairs({'isDead','isDown','isUnconcious','isCrippled','isBeingCarried'})do
+   local f=c and c[m];local v=type(f)=='function' and f(c) or nil
+   if v==nil then return true,'UNKNOWN_'..m end
+   if v then return true,m end
+  end
+  return false
+ end}
 package.loaded['Core.NPC.LiveState']=Live
 local realRoster=require('Core.Police.Services.Roster')
 local Roster={catPlatoons=realRoster.catPlatoons,matchCat=realRoster.matchCat}
@@ -132,7 +143,10 @@ package.loaded['Core.NPC.NativeBridge']={
   return true
  end,
 }
-package.loaded['Core.NPC.Transport']={preflight=function()assert(not blockSpawn,'NO_VALID_OUTSIDE_NAVMESH_POSITION');return {}end,
+local realTransport={valid=function(q)return q and type(q.x)=='number' and type(q.y)=='number' and type(q.z)=='number' end,
+ distance2D=function(a,b)local dx,dz=a.x-b.x,a.z-b.z;return math.sqrt(dx*dx+dz*dz)end,
+ fmt=function(q)return string.format('%.1f,%.1f,%.1f',q.x,q.y,q.z)end}
+package.loaded['Core.NPC.Transport']={valid=realTransport.valid,distance2D=realTransport.distance2D,fmt=realTransport.fmt,preflight=function()assert(not blockSpawn,'NO_VALID_OUTSIDE_NAVMESH_POSITION');return {}end,
  members=function(_,p,_,fresh)assert(fresh==true,'paid readback must bypass shared membership cache');memberReads=memberReads+1;return p.members end,
  spawn=function(_,b,cfg,beforeHome)
   spawns=spawns+1;local pid='hired'..spawns
@@ -146,6 +160,16 @@ package.loaded['Core.NPC.Transport']={preflight=function()assert(not blockSpawn,
    function dog:getRace()return {data={stringID=pet.race}}end
    function dog:getMedical()return {pet=pet}end
    function dog:getBlackboard()return {getCurrentPackage=function()return p.bimPackage end}end
+   -- test18 (BimDuty): a live dog next to the chief by day, on town patrol (36) at night.
+   local orders={currentGoalPriority=0,hasOrders=function()return false end,setNeedGOAP=function()end,
+    getCurrentGoal=function()return {key=function()return (clock/60%24>=6 and clock/60%24<23) and 44 or 36 end}end}
+   function dog:isValid()return true end
+   for _,m in ipairs({'isDown','isUnconcious','isCrippled','isBeingCarried','isInCombatMode'})do dog[m]=function()return false end end
+   function dog:getPosition()return {x=5,y=0,z=0}end
+   function dog:getOrdersReciever()return orders end
+   function dog:getCurrentTownLocation()return b:getTown()end
+   function dog:getAI()return {resultsCache={resetAllCaches=function()end}}end
+   function dog:reThinkCurrentAIAction()end
   else
    p.members[2]=member(pid..'-2');p.members[3]=member(pid..'-3')
   end
@@ -269,7 +293,7 @@ test('Mars costs 100 once, keeps the bartender resident, and restores the same p
  local p=native.hired1
  assert(#p.members==1 and p.members[1].char.passive and p.squadTemplate.stringID==Config.cat)
  assert(bar.residentSquad:getPlatoon()==barOwner and tower.residentSquad:getPlatoon()==original)
- assert(Store.get().orders['1'].status=='complete' and Services.hireOffer(chief,player)==1)
+ bank=20000;assert(Store.get().orders['1'].status=='complete' and Services.hireOffer(chief,player)==1);bank=0
  local save=data();emit('PlayerInterface::serialise',{},save);emit('PlayerInterface::loadFromSerialise',{},save)
  emit('Character::_NV_loadFromSerialisePostCreationStage',p.members[1].char)
  recover()
@@ -395,6 +419,19 @@ end)
 test('Bim is not charged or spawned when money or native protection is unavailable',function()
  fixture();bank=99;click('dog');assert(bank==99 and spawns==0)
  bank=100;dogAPIReady=false;click('dog');assert(bank==100 and spawns==0)
+end)
+test('1.1.3: offers name a short purse before any order, and refuse nothing else for it',function()
+ fixture();bank=99
+ local ok,why=Services.catOffer(bartender,player);assert(not ok and why=='INSUFFICIENT_FUNDS')
+ ok,why=Services.dogOffer(chief,player);assert(not ok and why=='INSUFFICIENT_FUNDS')
+ bank=19999;local slot;slot,why=Services.hireOffer(chief,player);assert(not slot and why=='INSUFFICIENT_FUNDS')
+ assert(Services.catOffer(bartender,player) and Services.dogOffer(chief,player))
+ bank=20000;assert(Services.hireOffer(chief,player)==1 and spawns==0 and bank==20000)
+end)
+test('1.1.3: a registered Mars that no longer exists does not block a new order',function()
+ fixture();catClick();assert(spawns==1 and not Services.catOffer(bartender,player))
+ native.hired1=nil
+ assert(Services.catOffer(bartender,player))
 end)
 test('checking losses is free and one paid replacement does not recreate a survivor',function()
  fixture();assert(#assert(Services.listLosses(chief,player))==1 and bank==100000 and spawns==0)

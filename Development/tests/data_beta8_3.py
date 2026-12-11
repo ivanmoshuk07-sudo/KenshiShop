@@ -27,6 +27,17 @@ import build_beta8_20 as bar_rest
 import build_beta8_22 as day_hire
 import build_1_1_1 as race_assets
 import build_1_1_2 as restock
+import build_1_1_3_hire as bar_dialogue
+import build_1_1_3_cleanup as cleanup
+import build_1_1_3_night as night
+import build_1_1_3_rest as rest
+import build_1_1_3_test18 as test18
+import build_1_1_4_catalog as catalog
+import build_1_1_4_shackles as shackles
+import build_1_1_4_waystation as waystation
+import build_1_1_4_waystation_bar as waystation_bar
+import build_1_1_4_waystation_pool as waystation_pool
+import copy
 
 
 def main():
@@ -47,10 +58,21 @@ def main():
         day_hire.update(expected)
         race_assets.apply(expected)
         restock.apply(expected)
+        assert bar_dialogue.apply(expected)
+        # Historical checks below audit the state before the 1.1.3 cleanup.
+        history = copy.deepcopy(expected)
+        assert cleanup.apply(expected) == 6
+        assert night.apply(expected) == 25
+        assert rest.apply(expected) == 3
+        assert test18.apply(expected) == 7
+        assert catalog.apply(expected) == 5
+        assert waystation.apply(expected) == 6
+        assert waystation_bar.apply(expected) == 1
+        assert waystation_pool.apply(expected) == 2
         assert km.serializar(expected) == (ROOT / path).read_bytes()
         updated = km.ler(source.name)
 
-    current_mod = km.ler(ROOT / path)
+    current_mod = history
     current = {r['strid']: r for r in current_mod['records']}
     for number, key, priority in ((recovery.SIT, 275, 1), (recovery.WAKE, 257, 2), (recovery.BED, 258, 2)):
         fields = dict(current[sid(number)]['long'])
@@ -98,6 +120,7 @@ def main():
         previous_mod = no_carry.update(no_rescue.update(km.ler(source.name)))
         race_assets.apply(previous_mod)
         restock.apply(previous_mod)
+        bar_dialogue.apply(previous_mod)
     changed = {sid(number) for number in (312, 11900, 11901, 11902, 11903, mars.DUTY, rollback.MARS_PACKAGE,
                                          city_patrol.MARS, city_patrol.JOE, recovery.DAY, recovery.NIGHT,
                                          recovery.SIT, recovery.WAKE, recovery.BED, recovery.BED_HELPER, bar_rest.BAR)}
@@ -252,8 +275,10 @@ def main():
     updated['description'], updated['unknown'] = baseline['description'], baseline['unknown']
     assert km.serializar(updated) == original
     compat = 'KenshiShop_LegendaryCompat/KenshiShop_LegendaryCompat.mod'
-    assert (ROOT / compat).read_bytes() == subprocess.check_output(
-        ['git', 'show', f'v1.0-beta.8.2:{compat}'], cwd=ROOT)
+    compat_mod = km.desserializar(subprocess.check_output(
+        ['git', 'show', f'v1.0-beta.8.2:{compat}'], cwd=ROOT))
+    assert shackles.apply(compat_mod) == 1
+    assert (ROOT / compat).read_bytes() == km.serializar(compat_mod)
     print('PASS removed rescue search; preserved Mars and Joe patrols, protection, medicine and other FCS records.')
 
 

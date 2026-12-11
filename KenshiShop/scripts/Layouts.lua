@@ -7,4 +7,5 @@ return {
  ['104-KenshiShop.mod']=require('Core.Robotics.Building.FurnitureData'),
  ['105-KenshiShop.mod']=require('Core.Police.Building.FurnitureData'),
  ['106-KenshiShop.mod']={name='crematorium',objects={}},
+ ['107-KenshiShop.mod']=require('Core.Waystation.Building.FurnitureData'),
 }

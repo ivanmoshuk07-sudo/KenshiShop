@@ -100,8 +100,9 @@ test('hired patrol census scopes by native town and tower across loaded and unlo
  unloadedFail=true;local found,why=Roster.hiredInTown('town-A')
  assert(not found and why=='FACTION_ROSTER_UNAVAILABLE')
  unloadedFail=false;unloaded[4]=squad('hired-no-home',Config.hired,nil,false)
- found,why=Roster.hiredInTown('town-A')
- assert(not found and why=='HIRED_NATIVE_HOME_UNVERIFIED')
+ -- 1.1.3: a squad without a town home is skipped, not a refusal for every town.
+ found=assert(Roster.hiredInTown('town-A'))
+ assert(#found==2 and found[1].pid=='hired-A' and found[2].pid=='hired-B')
 end)
 
 test('Mars reconciliation uses a complete census and adopts only the exact unclaimed cat',function()

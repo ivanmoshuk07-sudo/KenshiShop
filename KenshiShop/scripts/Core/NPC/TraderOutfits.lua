@@ -10,6 +10,8 @@ local outfits={
           {sid='2159-gamedata.base',slot='ATTACH_LEGS',label='Samurai Clothpants'} },
  weapons={ {sid='2182-gamedata.base',slot='ATTACH_BODY',label='Plate Jacket'},
            {sid='2159-gamedata.base',slot='ATTACH_LEGS',label='Samurai Clothpants'} },
+ waystation={ {sid='2163-gamedata.base',slot='ATTACH_BODY',label='Traders Leathers'},
+              {sid='2159-gamedata.base',slot='ATTACH_LEGS',label='Samurai Clothpants'} },
  robotics={ {sid='2165-gamedata.base',slot='ATTACH_BODY',label='Longcoat'},
             {sid='2159-gamedata.base',slot='ATTACH_LEGS',label='Samurai Clothpants'} },
 }

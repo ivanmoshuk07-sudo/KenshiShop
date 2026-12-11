@@ -45,7 +45,12 @@ local function notify(text,kind)
   pcall(w.showPlayerAMessage_withLog,w,speaker..': '..text,true)
  end
 end
+-- 1.1.3: one line per step of a pet/patrol order, so a refusal is visible.
+local function orderLog(kind,step,result,reason)
+ Log.console('KS_ORDER kind='..tostring(kind)..' step='..step..' result='..tostring(result)..' reason='..tostring(reason or 'NONE'))
+end
 local function failed(kind,why,order)
+ orderLog(kind,'FAILED',order and order.status or 'NOT_CHARGED',why)
  report('ORDER_FAILED','kind='..kind..' status='..tostring(order and order.status)..' reason='..tostring(why))
  if why=='INSUFFICIENT_FUNDS' then
   notify('Недостаточно кат. Требуется '..({hire='20 000',replace='10 000',dog='100',cat='100'})[kind]..'.',kind)
@@ -75,6 +80,13 @@ local function playerWallet(player)
  local wallet=field(Live.call(player,'getFaction'),'factionOwnerships')
  local balance=Live.call(wallet,'getMoney')
  if type(balance)=='number' and balance==Live.call(player,'getMoney') then return wallet end
+end
+-- Read-only balance check for the dialogue offer; payment rechecks it.
+local function affordable(player,price)
+ local balance=Live.call(playerWallet(player),'getMoney')
+ if type(balance)~='number' then return false,'BALANCE_UNAVAILABLE' end
+ if balance<price then return false,'INSUFFICIENT_FUNDS' end
+ return true
 end
 -- READ-ONLY departure preview for KS.evacPlan(): same tower checks as the
 -- dialogue context, without a player speaker, then scope and squad selection.
@@ -176,7 +188,7 @@ function M.newLedgerOffered()
  return hooksInstalled and Store.canStartNewOrders()
 end
 local roleNames={trader='Торговец',guard='Охранник',chief='Начальник охраны',patrol='Патрульный',undertaker='Могильщик',cat='Кот',dog='Костепёс'}
-local businessNames={bar='Бар',engineering='Мастерская',armour='Магазин брони',weapons='Оружейная',robotics='Магазин робототехники',
+local businessNames={bar='Бар',engineering='Мастерская',armour='Магазин брони',weapons='Оружейная',robotics='Магазин робототехники',waystation='Путевая станция',
  police='Охрана города',crematorium='Крематорий'}
 local function replacementClaimed(selectedID)
  for _,order in pairs(Store.get().orders)do
@@ -430,13 +442,26 @@ function M.restoreBarResident(s)
  local restored,why=restoreTowerResident(b,order and order.metadata.residentPID,true)
  return restored~=nil,why
 end
+local function isPetTemplate(template)
+ for _,pet in pairs(Config.pets)do if pet.template==template then return true end end
+ return false
+end
 local function hireHome(p,building)
  local owns=Live.call(p,'getOwnerships')
  local handle=field(owns,'_homeBuilding')
- if Live.call(handle,'toString')==id(building) then return true end
+ -- 1.1.3: pets keep their home as a roaming squad so they never take the
+ -- building's single resident slot (Mars replaced the bartender on load).
+ local pet=isPetTemplate(nativeTemplate(p))
+ local kind=pet and ((SquadType and SquadType.SQ_ROAMING) or 2) or ((SquadType and SquadType.SQ_RESIDENT) or 1)
+ if Live.call(handle,'toString')==id(building) then
+  if pet and Live.call(p,'getSquadType')~=kind and nativeFaction(p)==Config.faction then
+   pcall(function()p:setSquadType(kind);owns:setHomeBuilding(building:getHandle(),kind)end)
+  end
+  return true
+ end
  if Live.call(handle,'isNull')~=true or nativeFaction(p)~=Config.faction then return false end
  local ok=pcall(function()
-  owns:setHomeBuilding(building:getHandle(),(SquadType and SquadType.SQ_RESIDENT) or 1)
+  owns:setHomeBuilding(building:getHandle(),kind)
  end)
  return ok and Live.call(field(owns,'_homeBuilding'),'toString')==id(building)
 end
@@ -544,16 +569,16 @@ function M.hiredDuty(s,ms)
   return
  end
  if s.cfg.role=='dog' then
-  local c=ms[1].char
-  local ready,changed=M.bindChief(s,Live.call(c,'getBlackboard'))
-  if not ready then return end
-  if changed then
-   Live.call(field(Live.call(c,'getAI'),'resultsCache'),'resetAllCaches')
-   Live.call(Live.call(c,'getOrdersReciever'),'setNeedGOAP')
-  end
-  if order and order.status=='pending' then
+  local c=ms[1] and ms[1].char
+  local chief=Live.call(chiefs[s.key],'getCharacter')
+  if not c or sid(c)~=Config.dogCharacter or Live.call(c,'isValid')~=true or Live.call(c,'isDead')~=false then return end
+  local bb=Live.call(c,'getBlackboard')
+  local ready,changed=M.bindChief(s,bb)
+  local day=Posts.day(s.now)
+  local confirmed=require('Core.Police.Services.BimDuty').check(s,c,chief,ready,changed,day,row.town,report)
+  if confirmed and order and order.status=='pending' then
    order.status='complete'
-   notify('Бим на месте. Днём он со мной, ночью патрулирует город.')
+   notify(day and 'Бим прибыл к начальнику охраны.' or 'Бим прибыл и патрулирует город.')
   end
   return
  end
@@ -676,7 +701,7 @@ local function checkTowerPatrols(s)
   nextPatrolCensus[s.key]=now+60
  end
 end
-function M.hireOffer(chief,player)
+local function hireOfferCheck(chief,player)
  local ctx,why=context(chief,player)
  if not ctx then return nil,why end
  if Store.evacuation(ctx.town) then return nil,'TOWN_EVACUATING' end
@@ -687,26 +712,42 @@ function M.hireOffer(chief,player)
  local ok,reason=prepareNativePatrols(ctx)
  if not ok then return nil,reason end
  if ctx.nextPatrolNumber>MAX_HIRES then return nil,'HIRE_LIMIT' end
+ local money,poor=affordable(player,HIRE_PRICE)
+ if not money then return nil,poor end
  return ctx.nextPatrolNumber,nil,ctx.openNewLedger
 end
+function M.hireOffer(chief,player)
+ local slot,why,newLedger=hireOfferCheck(chief,player)
+ orderLog('patrol','OFFER',slot and ('SLOT_'..slot) or 'REFUSED',why)
+ return slot,why,newLedger
+end
+-- 1.1.3: availability reads only this town's saved registry. The former
+-- world-wide census refused every town when any pet elsewhere had a home
+-- that could not be tied to a town.
 local function petAvailable(ctx,kind)
  local cat=kind=='cat'
  local already=cat and 'MARS_ALREADY_HIRED' or 'BIM_ALREADY_HIRED'
  for _,order in pairs(Store.get().orders)do
   if type(order)=='table' and order.kind==kind and order.metadata and order.metadata.town==ctx.town
    and (not cat or order.metadata.building==ctx.key)
-   and order.status~='refunded' and order.status~='cancelled' then
-   if cat and (order.status=='pending_payment' or order.status=='refund_pending'
-    or (order.status=='pending' and not order.pid)) then return false,'MARS_PAYMENT_PENDING' end
+   and order.status~='refunded' and order.status~='cancelled' and order.status~='complete' then
+   if order.status=='pending_payment' or order.status=='refund_pending'
+    or (order.status=='pending' and not order.pid) then return false,cat and 'MARS_PAYMENT_PENDING' or 'BIM_PAYMENT_PENDING' end
    return false,already
   end
  end
- local hired,why=Roster.hiredInTown(ctx.town,Config.pets[kind].template,cat and ctx.key or nil)
- if not hired then return false,why end
- if #hired>0 then return false,already end
+ local template=Config.pets[kind].template
+ for pid,row in pairs(Store.get().patrols)do
+  if row.template==template and row.town==ctx.town and (not cat or row.building==ctx.key)
+   and not Store.retiredPlatoon(pid) then
+   local p,lookup=Roster.findPlatoon(pid)
+   if p and field(p,'isDead')~=true then return false,already end
+   if not p and lookup~='TRUE_NOT_FOUND' then return false,already end
+  end
+ end
  return true
 end
-local function petOffer(chief,player,kind)
+local function petOfferCheck(chief,player,kind)
  local ctx,why=context(chief,player,kind=='cat')
  if not ctx then return nil,why end
  if Store.evacuation(ctx.town) then return nil,'TOWN_EVACUATING' end
@@ -716,7 +757,14 @@ local function petOffer(chief,player,kind)
  if pendingUnknown(ctx.town) then return nil,'PAYMENT_PENDING' end
  local ok,reason=petAvailable(ctx,kind)
  if not ok then return nil,reason end
+ local money,poor=affordable(player,Config.pets[kind].price)
+ if not money then return nil,poor end
  return true,nil,newLedger
+end
+local function petOffer(chief,player,kind)
+ local ok,why,newLedger=petOfferCheck(chief,player,kind)
+ orderLog(kind,'OFFER',ok and 'AVAILABLE' or 'REFUSED',why)
+ return ok,why,newLedger
 end
 function M.dogOffer(chief,player)return petOffer(chief,player,'dog')end
 function M.catOffer(bartender,player)return petOffer(bartender,player,'cat')end
@@ -784,11 +832,11 @@ local function hire(ctx,nonce,kind)
  if pet then
   local ready,why=false,'PET_LOAD_HOOK_UNAVAILABLE'
   if petLoadReady then ready,why=Native.dogProtectionReady(kind) end
-  if not ready then report('PET_PREFLIGHT',why);notify('Найм пока недоступен. Деньги не списаны.',kind);return end
+  if not ready then report('PET_PREFLIGHT',why);orderLog(kind,'PREFLIGHT','REFUSED','PET_PREFLIGHT '..tostring(why));notify('Найм пока недоступен. Деньги не списаны.',kind);return end
  end
  local ok,pre=pcall(Transport.preflight,ctx.building,cfg)
  if not ok then
-  report('HIRED_PREFLIGHT',pre)
+  report('HIRED_PREFLIGHT',pre);orderLog(kind,'PREFLIGHT','REFUSED','HIRED_PREFLIGHT '..tostring(pre))
   notify(kind=='cat' and 'Марс пока не может добраться до бара. Деньги не списаны.'
    or 'Отряд пока нельзя направить к башне. Деньги не списаны.',kind)
   return
@@ -796,7 +844,7 @@ local function hire(ctx,nonce,kind)
  local regular,reason=restoreTowerResident(ctx.building,nil,false,ctx.nativePatrols)
  local residentPID=Live.call(regular,'getPlatoonStringID')
  if not residentPID then
-  report('HIRED_TOWER_CHECK',reason)
+  report('HIRED_TOWER_CHECK',reason);orderLog(kind,'PREFLIGHT','REFUSED','HIRED_TOWER_CHECK '..tostring(reason))
   notify(kind=='cat' and 'Бар пока не готов принять Марса. Деньги не списаны.'
    or 'Штатный отряд башни пока не подтверждён. Деньги не списаны.',kind)
   return
@@ -805,7 +853,7 @@ local function hire(ctx,nonce,kind)
  if kind=='cat' then
   local cats,why=Roster.catPlatoons()
   if not cats then
-   report('MARS_CENSUS_PENDING',why)
+   report('MARS_CENSUS_PENDING',why);orderLog(kind,'PREFLIGHT','REFUSED','MARS_CENSUS_PENDING '..tostring(why))
    notify('Состав питомцев пока проверяется. Деньги не списаны.',kind)
    return
   end
@@ -847,6 +895,7 @@ local function hire(ctx,nonce,kind)
    return nil,matchWhy or why,true
   end)
  track(order)
+ orderLog(kind,'PAY',order and order.status or 'NO_ORDER',(reason and tostring(reason) or 'NONE')..' pid='..tostring(order and order.pid))
  if order and order.status=='pending' then
   if kind=='cat' and not order.pid then
    report('MARS_ALLOCATION_PENDING',reason)
@@ -860,6 +909,7 @@ local function hire(ctx,nonce,kind)
  else failed(kind,reason,order)end
 end
 local function process(request)
+ orderLog(request.action,'PROCESS','START')
  local chief=Live.call(request.chiefHand,'getCharacter')
  local player=Live.call(request.playerHand,'getCharacter')
  if id(chief)~=request.chiefKey or id(player)~=request.playerKey then return end
@@ -905,12 +955,14 @@ local function process(request)
  elseif request.action=='hire' then
   if ctx.nextPatrolNumber>MAX_HIRES then notify('Оба дополнительных отряда уже наняты.');return end
   if ctx.nextPatrolNumber~=request.hireSlot then notify('Предложение изменилось. Спроси начальника о найме ещё раз.');return end
+  orderLog('patrol','PAY','ATTEMPT','slot='..ctx.nextPatrolNumber)
   hire(ctx,request.nonce)
  elseif pet then
   if request.action~='cat' then
    local available,reason=petAvailable(ctx,request.action)
    if not available then failed(request.action,reason);return end
   end
+  orderLog(request.action,'PAY','ATTEMPT')
   hire(ctx,request.nonce,request.action)
  end
 end
@@ -1052,7 +1104,7 @@ local function recoveryStep(task)
 end
 function M.tick()
  -- Removes departed NPC outside player towns; cheap unless squads departed.
- require('Core.Perf').call('Services.Despawn',Despawn.tick)
+ Despawn.tick()
  local restoring=Store.ready() and (not indexed or next(recoverOrders) or next(recoverPatrols) or next(pendingTowers))
  local leaving=hooksInstalled and next(Store.get().evacuations)
  if #queue==0 and not restoring and not leaving then return end
@@ -1127,7 +1179,7 @@ function M.start()
   end},
   {'Character::declareDead',function(c)if Store.evacuationReady() then local ok,why=pcall(Roster.death,c);if not ok then report('DEATH_ERROR',why)end end end},
   {'GameWorld::resetGame',M.resetSession},
-  {'MyGUI::Gui::eventFrameStart',require('Core.Perf').wrap('frame.Services',M.tick)},
+  {'MyGUI::Gui::eventFrameStart',M.tick},
  }
  hooksReady=true
  for _,entry in ipairs(required)do

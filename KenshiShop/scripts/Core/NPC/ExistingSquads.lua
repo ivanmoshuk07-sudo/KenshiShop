@@ -24,6 +24,7 @@ local function matches(p,key,cfg)
  return hk~=nil and tostring(hk)==key
 end
 function M.find(building,cfg)
+ if cfg and cfg.template=='11601-KenshiShop.mod' then return require('Core.Crematorium.Binding').find(building,cfg) end
  if not building or not cfg or not cfg.template or not cfg.faction then return nil,'INVALID_GUARD_ARGUMENTS' end
  local ok,key=pcall(function()return building:getHandle():toString()end)
  if not ok or not key then return nil,'BUILDING_HANDLE_UNAVAILABLE' end

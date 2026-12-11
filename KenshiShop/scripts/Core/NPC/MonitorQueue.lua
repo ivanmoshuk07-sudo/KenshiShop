@@ -17,7 +17,7 @@ function M.tick()
 end
 function M.add(fn,delayFrames)
  if not hook then
-  local ok,id=pcall(require('Core.Perf').on,'MonitorQueue',M.tick)
+  local ok,id=pcall(Events.on,'MyGUI::Gui::eventFrameStart',M.tick)
   if not ok or not id then return nil,tostring(id)end
   hook=id
  end

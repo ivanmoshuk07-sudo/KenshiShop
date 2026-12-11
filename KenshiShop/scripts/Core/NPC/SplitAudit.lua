@@ -8,8 +8,9 @@ local SHOPS={
  ['101-KenshiShop.mod']={name='engineering',trader='303-KenshiShop.mod',guard='7801-KenshiShop.mod'},
  ['102-KenshiShop.mod']={name='armour',trader='305-KenshiShop.mod',guard='7802-KenshiShop.mod'},
  ['103-KenshiShop.mod']={name='weapons',trader='307-KenshiShop.mod',guard='7803-KenshiShop.mod'},
+ ['107-KenshiShop.mod']={name='waystation',trader='313-KenshiShop.mod',guard='7804-KenshiShop.mod'},
 }
-local ORDER={'100-KenshiShop.mod','101-KenshiShop.mod','102-KenshiShop.mod','103-KenshiShop.mod'}
+local ORDER={'100-KenshiShop.mod','101-KenshiShop.mod','102-KenshiShop.mod','103-KenshiShop.mod','107-KenshiShop.mod'}
 local function call(obj,name,...)
  if not obj then return nil end
  local ok,method=pcall(function()return obj[name] end)

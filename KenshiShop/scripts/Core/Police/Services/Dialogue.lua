@@ -261,7 +261,9 @@ local function catDialogue(api,dialogue,line,key)
   local quote='За 100 кат могу завести кота. Его зовут Марс.'
   if not offered then
    quote=({MARS_ALREADY_HIRED='У нас уже живёт Марс.',
-    MARS_PAYMENT_PENDING='Оплата Марса ещё проверяется. Повторно платить не нужно.'})[why]
+    MARS_PAYMENT_PENDING='Оплата Марса ещё проверяется. Повторно платить не нужно.',
+    INSUFFICIENT_FUNDS='Не хватает кат: нужно 100.',
+    TOWN_EVACUATING='Город покидают. Найм закрыт.'})[why]
     or 'Сейчас завести Марса не получится.'
   elseif newLedger then quote=quote..LEGACY_ORDER end
   text(s.nodes[CAT_PROMPT],quote)
@@ -305,7 +307,10 @@ local function dispatch(api,dialogue,line)
   s.dogOffered=offer;s.newLedger=newLedger
   local line='Да, скучно стоять одному. Может, купим щенка? Его зовут Бим. Стоит 100 кат.'
   if not offer then
-   line=why=='BIM_ALREADY_HIRED' and 'Бим уже служит у нас.' or 'Сейчас оформить найм Бима не получится.'
+   line=({BIM_ALREADY_HIRED='Бим уже служит у нас.',
+    BIM_PAYMENT_PENDING='Оплата Бима ещё проверяется. Повторно платить не нужно.',
+    INSUFFICIENT_FUNDS='Не хватает кат: нужно 100.',
+    TOWN_EVACUATING='Город покидают. Найм закрыт.'})[why] or 'Сейчас оформить найм Бима не получится.'
   elseif newLedger then line=line..LEGACY_ORDER end
   text(s.nodes[DOG_PROMPT],line)
   locked(s,s.nodes[CONFIRM_DOG],not offer)
@@ -324,6 +329,7 @@ local function dispatch(api,dialogue,line)
    TOWN_EVACUATING='Мы покидаем город. Найм закрыт.',
    PAYMENT_PENDING='Сначала нужно проверить предыдущий заказ.',
    SERVICE_STORE_NOT_READY='Реестр найма недоступен.',
+   INSUFFICIENT_FUNDS='Не хватает кат: нужно 20 000.',
   }
   local quote=quotes[slot or why] or 'Нужно дождаться проверки состава города.'
   if slot then quote=quote..(newLedger and LEGACY_ORDER or '')..' Подтверждаешь?' end
@@ -457,7 +463,7 @@ function M.start(api)
   end
  end)
  assert(actionHook,'CHIEF_DIALOGUE_HOOK_UNAVAILABLE')
- assert(require('Core.Perf').on('Dialogue',function()
+ assert(Events.on('MyGUI::Gui::eventFrameStart',function()
   local ok,why=pcall(openQueued)
   if not ok then invalidate();transitionError('NPC_CHIEF_SELECTION_OPEN_ERROR '..tostring(why))end
  end),'CHIEF_SELECTION_FRAME_HOOK_UNAVAILABLE')
