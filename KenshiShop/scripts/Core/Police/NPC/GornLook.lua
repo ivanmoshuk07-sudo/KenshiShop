@@ -2,7 +2,7 @@
 -- "Горн" and his name. Appearance values live in KenshiShop.mod record 11920
 -- (type 66 CHARACTER_APPEARANCE, copied from the save by Development/build_1_1_5_gorn.py).
 -- Called only for NEW chiefs (Controller new setup, Recruit replacement), never for
--- NPCs already in a save. Never fails the caller: every step is logged (GORN_*).
+-- NPCs already in a save. Never fails the caller: every step is logged (GORN_*, CONSOLE: not cut by the INFO cap).
 local Log=require('Diagnostics')
 local M={CHIEF='7310-KenshiShop.mod',LOOK='11920-KenshiShop.mod',NAME='Начальник охраны Горн'}
 local APPEARANCE,HEAD,ATTACHMENT=66,89,6
@@ -28,7 +28,7 @@ local function sid(d)
  local ok,v=pcall(function()return d.stringID end)
  return ok and v or nil
 end
-local function step(name,detail) Log.info('GORN_STEP '..name..' '..tostring(detail or '')) end
+local function step(name,detail) Log.console('GORN_STEP '..name..' '..tostring(detail or '')) end
 local function fail(name,detail) Log.error('GORN_FAIL step='..name..' '..tostring(detail or '')); return false,'gorn_fail='..name end
 function M.isChief(character)
  local data=call(character,'getGameData')
