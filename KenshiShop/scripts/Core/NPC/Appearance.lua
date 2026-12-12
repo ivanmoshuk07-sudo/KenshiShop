@@ -48,7 +48,10 @@ function M.apply(character,world,shop)
   end
   local forbidden,hat= M.enforceNoHats(character)
   if not forbidden then return false,'race='..rid..' '..tostring(hat) end
-  return true,'race='..rid..' custom_FCS_race_preserved; '..tostring(hat)
+  -- 1.1.5: new security chief looks like the hero "Горн" (never blocks the caller).
+  local gornOK,_,gorn=pcall(function()return require('Core.Police.NPC.GornLook').apply(character,world)end)
+  local gornInfo=gornOK and tostring(gorn) or ('gorn_error '..tostring(_))
+  return true,'race='..rid..' custom_FCS_race_preserved; '..tostring(hat)..'; '..gornInfo
  end
  local raceInfo='skeleton_from_FCS'
  if not isRoboticsRace(character) then
