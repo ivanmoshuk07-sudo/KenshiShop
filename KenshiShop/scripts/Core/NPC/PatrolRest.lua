@@ -99,7 +99,8 @@ local function update(c, orders, goal, onDuty, claimed, member, shiftChanged)
  local active = Live.call(orders:getCurrentGoal(), 'key')
  -- An active native medical/defence job may have no explicit player order.
  -- Only idle, post, patrol, follow and leisure actions can accept a bed.
- local routine = active == 0 or active == 14 or active == 19 or active == 36
+ -- 1.1.5-test11: 38 (static guard at the tower) is the rest-shift post.
+ local routine = active == 0 or active == 14 or active == 19 or active == 36 or active == 38
   or active == 43 or active == 51 or active == 54 or active == 141 or active == 214 or active == 118 or active == 275
   or (active == USE_BED and goal ~= nil)
  if not routine then return 'BUSY' end

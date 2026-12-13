@@ -18,9 +18,13 @@ Changes:
     (214), 'Patrol hometown (fluff)', 'Shopping' and 'Follow leader'; plus
     'Stay home, sit around, use stuff INDOORS' (43).
     test10: 'KSB2 Go home and rest' (239) removed (a robot/skeleton patrolman went
-    looking for a skeleton bed outside the town); squad members follow the leader
-    again ('Follow leader' 1166, as in 12106). Tired patrolmen get a free tower bed
-    of the right kind (normal or skeleton repair) from Core/NPC/PatrolRest.lua.
+    looking for a skeleton bed outside the town).
+    test11: rest like the vanilla UC watchtower package 'Guard building 24hr
+    service law' (1531888-rebirth.mod), without its hometown tasks: leader
+    'Static guard- building' (38); members 'Stay home, sit around' (43, weight 100),
+    'Static guard- building' (38, weight 20) and 'Go home go to bed' (153, as the
+    vanilla UC barracks). test10's 'Follow leader' removed again: the leader got no
+    task (active=0) and the members only stood next to him (log 2026-12-13 02:46).
 
 Run from the repository root: python Development/build_1_1_5_patrol_ai.py  (idempotent)
 """
@@ -35,8 +39,10 @@ import kenshimod as km  # noqa: E402
 MOD = ROOT / 'KenshiShop/KenshiShop.mod'
 DAY, NIGHT, BAR = b'12100-KenshiShop.mod', b'12101-KenshiShop.mod', b'12106-KenshiShop.mod'
 REST = b'12107-KenshiShop.mod'
-DROP = {b'14543-gamedata.base', b'57336-__dont commit.mod', b'969-gamedata.base', b'10016-KenshiShop.mod'}
-ADD = [(b'1136-gamedata.base', 0, 24, 0)]
+DROP = {b'14543-gamedata.base', b'57336-__dont commit.mod', b'969-gamedata.base', b'10016-KenshiShop.mod',
+        b'1166-gamedata.base'}
+LEADER_ADD = [(b'1188-gamedata.base', 0, 24, 0)]
+SQUAD_ADD = [(b'1136-gamedata.base', 0, 24, 100), (b'1188-gamedata.base', 0, 24, 20), (b'3105-gamedata.base', 0, 24, 0)]
 
 
 def set_long(rec, name, value):
@@ -61,7 +67,8 @@ def rest_record(bar):
             extra.append((cat, rows))
             continue
         kept = [r for r in rows if r[0] not in DROP]
-        extra.append((cat, kept + [r for r in ADD if r[0] not in {k[0] for k in kept}]))
+        add = LEADER_ADD if cat == b'Leader AI Goals' else SQUAD_ADD
+        extra.append((cat, kept + [r for r in add if r[0] not in {k[0] for k in kept}]))
     rec['extra'] = extra
     return rec
 
