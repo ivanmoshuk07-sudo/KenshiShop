@@ -332,7 +332,7 @@ test('loaded patrols recover their own shift and tower town even after repeated 
   for _,hour in ipairs({0,6,12,23})do
    fixture(origin);state.cfg=cfg;state.now=hour*60
    local _,label=Work.package(cfg,state.now)
-   assert((label=='KS Patrol hang out in a bar')==((hour>=6 and hour<23)==cfg.patrolNight))
+   assert((label=='KS Patrol rest in tower')==((hour>=6 and hour<23)==cfg.patrolNight))
    bb.name=cfg.patrolNight and 'KS Day patrol and recovery' or 'KS Night patrol and recovery'
    bb.leaderJobs={};bb.squadJobs={};bb.squadJobs2={}
    function getGameWorld()return {gamedata={getData=function()return {name=label}end}}end

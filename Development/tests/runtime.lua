@@ -139,7 +139,7 @@ test('both patrols switch to bar rest and resume across shift boundaries and rel
   for _,minute in ipairs({359,360,361,1379,1380,1381,1800})do
    s.now=minute
    local off=(minute%1440>=360 and minute%1440<1380)==night
-   local expected=off and 'KS Patrol hang out in a bar' or
+   local expected=off and 'KS Patrol rest in tower' or
     (night and 'KS Night patrol and recovery' or 'KS Day patrol and recovery')
    assert(Work.ensure(s,{a,b}) and label==expected)
    local count=replaceCount

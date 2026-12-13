@@ -9,7 +9,8 @@ local Service=require('Core.NPC.ServiceTown')
 local Origin=require('Core.NPC.OriginTown')
 local Activate=require('Core.NPC.NativeActivation')
 local PostDuty=require('Core.NPC.PostDuty')
-local BAR_LABEL='KS Patrol hang out in a bar'
+-- 1.1.5: patrol rest is in the tower (12107); the bar package 12106 sent patrols to other towns.
+local BAR_LABEL='KS Patrol rest in tower'
 local M={}
 function M.isWorkingPackage(cfg,name)
  local _,label=M.package(cfg)
@@ -46,7 +47,7 @@ function M.package(cfg,now)
  elseif cfg.role=='cat' then return '12000-KenshiShop.mod','KS Mars town patrol'
  elseif cfg.role=='patrol' then
   if type(now)=='number' and PostDuty.day(now)==(cfg.patrolNight==true) then
-   return '12106-KenshiShop.mod',BAR_LABEL
+   return '12107-KenshiShop.mod',BAR_LABEL
   end
   if cfg.patrolNight then return '12101-KenshiShop.mod','KS Night patrol and recovery' end
   return '12100-KenshiShop.mod','KS Day patrol and recovery'
