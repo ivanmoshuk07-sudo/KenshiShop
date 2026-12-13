@@ -98,9 +98,9 @@ local function describe(k,plan)
   ..(#miss>0 and (' missing_items='..table.concat(miss,',')) or '')
   ..(#rem>0 and (' remove_items='..table.concat(rem,',')) or '')
 end
-function M.run(apply)
+function M.run(apply,given)
  local lines={}
- local towers=M.towers()
+ local towers=(given and #given>0) and given or M.towers()
  if #towers==0 then
   Log.console('TOWER_SYNC_NONE no_loaded_tower')
   return {'TOWER_SYNC_NONE: no loaded KenshiShop tower; stand next to the tower and retry'}

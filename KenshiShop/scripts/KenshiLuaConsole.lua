@@ -4,7 +4,7 @@
 local Log = require('Diagnostics')
 local layoutsOK, Layouts = pcall(require, 'Layouts')
 if not layoutsOK then Layouts = {} end
-local API = {version = '1.1.5-test7-sync'}
+local API = {version = '1.1.5-test7b-sync'}
 local state = {
     started = false, core = 'not started', coreError = nil,
     tracked = {}, order = {},
@@ -477,7 +477,18 @@ end)
 -- 1.1.5: bring already built towers to the current mod furniture. KS.towerSync() previews,
 -- KS.towerSync(true) applies (removes old mod furniture, adds missing, never touches other models).
 API.towerSync = call('towerSync',function(apply)
- return join(require('Core.Police.Building.Sync').run(apply==true))
+ -- 1.1.5-test7b: towers come from the buildings this console saw being loaded
+ -- or constructed (CONSOLE_EVENT ... shop=105); faction lists missed them in game.
+ local towers={}
+ for _,key in ipairs(state.order)do
+  local x=state.tracked[key]
+  if x and x.id=='105-KenshiShop.mod' then
+   local b=safe(function()return x.handle:getBuilding()end)
+   if b and safe(function()return b:isValid()end) then towers[#towers+1]=b end
+  end
+ end
+ Log.console('TOWER_SYNC_START tracked_towers='..#towers..' apply='..tostring(apply==true))
+ return join(require('Core.Police.Building.Sync').run(apply==true,towers))
 end)
 API.shopFurnitureRepair = call('shopFurnitureRepair',function(n)
  local b,err=resolve(n)
