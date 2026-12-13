@@ -184,4 +184,40 @@ assert(applications==1 and sent:find('SENT pid=lost',1,true),sent)
 assert(retreating(lost) and not retreating(busy) and not retreating(away))
 assert(Store.retiredPlatoon('lost') and not Store.retiredPlatoon('busy'),'a sent straggler joins the departed set for the despawn watcher')
 assert(sent:find('summary town=town mode=SEND to_send=1 sent=1 already_outside=0 failed=0 skipped_active=1',1,true),sent)
+-- 1.1.5: the undertaker has no native home (crematorium is not accepted as one);
+-- his crematorium, the mission target of his package, puts him in scope.
+-- Before this fix he blocked the whole departure with SERVICE_HOME_LOADING.
+do
+ applications=0
+ local chief3,chief3Members=squad('chief3','bar',true)
+ chief3.squadTemplate.stringID='310-KenshiShop.mod'
+ local ctx3={town='town',townObject=town,key='bar',chief=chief3Members[1].char}
+ ctx3.chief.getPlatoon=function()return {me=chief3}end
+ local digger=squad('digger',nil,true)
+ digger.squadTemplate.stringID='11601-KenshiShop.mod'
+ local bb=digger:getBlackboard()
+ bb.pkg={missionTarget=hand('crem')}
+ bb.targetTown=town
+ groups={{chief3,digger},{}}
+ local plan4,why4=Evacuees.plan(ctx3,{bar=true,crem=true})
+ assert(plan4 and plan4.digger and plan4.digger.building=='crem',tostring(why4))
+ local seen=table.concat(Evacuees.inspect(ctx3,{bar=true,crem=true}),'\n')
+ assert(seen:find('INCLUDE pid=digger',1,true) and seen:find('home=crem home_source=MISSION_TARGET',1,true),seen)
+ -- Crematorium outside the departure scope: he serves our town, so wait.
+ local plan5,why5=Evacuees.plan(ctx3,{bar=true})
+ assert(not plan5 and why5=='EVACUATION_SERVICE_HOME_LOADING digger',tostring(why5))
+ -- Other roles never use the mission target as a home.
+ local guard=squad('guard',nil,true)
+ guard:getBlackboard().pkg={missionTarget=hand('bar')}
+ guard:getBlackboard().targetTown=town
+ groups={{chief3,guard},{}}
+ local plan6,why6=Evacuees.plan(ctx3,{bar=true})
+ assert(not plan6 and why6=='EVACUATION_SERVICE_HOME_LOADING guard',tostring(why6))
+ -- The undertaker leaves with a null home handle; nothing to clear.
+ groups={{chief3,digger},{}}
+ for _,m in ipairs(digger.ms)do m.char:getOwnerships()._homeBuilding=hand(nil);m.char:getStateBroadcast().homeBuilding=hand(nil)end
+ digger:getOwnerships()._homeBuilding=hand(nil)
+ local done=Evacuees.step(ctx3,plan4,{},400)
+ assert(not done and retreating(digger),'undertaker receives the native retreat')
+end
 print('Police evacuation native plan, safety, loaded/unloaded retreat, reload, scope and expel OK')

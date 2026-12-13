@@ -9,6 +9,7 @@ local Transport=require('Core.NPC.Transport')
 local Activate=require('Core.NPC.NativeActivation')
 local Posts=require('Core.NPC.PostJobs')
 local Despawn=require('Core.Police.Services.Despawn')
+local Log=require('Diagnostics')
 
 local M={}
 local RETREAT='11303-KenshiShop.mod'
@@ -21,6 +22,16 @@ local function factionID(p)return dataID(Live.call(Live.call(p,'getFaction'),'ge
 local function template(p)return dataID(Origin.field(p,'squadTemplate'))end
 local function home(p)return Origin.field(Live.call(p,'getOwnerships'),'_homeBuilding')end
 local function pid(p)return Live.call(p,'getPlatoonStringID')end
+-- 1.1.5: the undertaker has no native home building (the game does not accept
+-- the crematorium as a home, see Core/Crematorium/Binding.lua); his service
+-- building is the mission target of his package. Every other squad: home only.
+local function serviceKey(p,cfg)
+ local key=Origin.handleID(home(p))
+ if key or not cfg or cfg.role~='undertaker' then return key,key and 'HOME' or 'NONE' end
+ local package=Live.call(Live.call(p,'getBlackboard'),'getCurrentPackage')
+ local target=Origin.handleID(Origin.field(package,'missionTarget'))
+ return target,target and 'MISSION_TARGET' or 'NONE'
+end
 local function retreatData(world)
  return Live.call(Origin.field(world,'gamedata'),'getData',RETREAT,72)
 end
@@ -64,9 +75,13 @@ function M.plan(ctx,buildings)
  end
  for _,group in ipairs(groups)do
   for _,p in ipairs(group)do
-   local key=Origin.handleID(home(p))
    local sid=template(p)
+   local key,source=serviceKey(p,Config.templates[sid])
    local id=pid(p)
+   if source=='MISSION_TARGET' then
+    Log.console('EVACUATION_UNDERTAKER_SCOPE pid='..tostring(id)..' building='..tostring(key)
+     ..' in_scope='..tostring(buildings[key]==true)..' source=MISSION_TARGET')
+   end
    if buildings[key] and Config.templates[sid] then
     if factionID(p)~=Config.faction or type(id)~='string' or id=='' then
      return nil,'EVACUATION_PLATOON_UNVERIFIED'
@@ -121,7 +136,7 @@ function M.inspect(ctx,buildings)
    local id=pid(p)
    local sid=template(p)
    local cfg=Config.templates[sid]
-   local key=Origin.handleID(home(p))
+   local key,source=serviceKey(p,cfg)
    local faction=factionID(p)
    local flagDead=Origin.field(p,'isDead')==true
    local dead=membersDead(w,p)
@@ -156,7 +171,7 @@ function M.inspect(ctx,buildings)
    add(decision..' pid='..tostring(id)..' list='..(index==1 and 'active' or 'unloaded')
     ..' template='..tostring(sid)..' role='..tostring(cfg and (cfg.shop..'/'..cfg.role) or 'nil')
     ..' faction='..tostring(faction)..' dead='..tostring(dead)..' platoon_flag_dead='..tostring(flagDead)
-    ..' home='..tostring(key)..' home_in_scope='..tostring(buildings[key]==true)
+    ..' home='..tostring(key)..' home_source='..tostring(source)..' home_in_scope='..tostring(buildings[key]==true)
     ..' home_town='..tostring(Origin.id(homeTown))..' home_town_npc='..tostring(Origin.npc(homeTown))
     ..' target_town='..tostring(nativeTown)..' known='..tostring(known[id] or 'no')
     ..' members='..memberNote..' member_homes='..(#memberHomes>0 and table.concat(memberHomes,',') or '-'))
