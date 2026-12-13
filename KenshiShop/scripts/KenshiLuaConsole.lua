@@ -4,7 +4,7 @@
 local Log = require('Diagnostics')
 local layoutsOK, Layouts = pcall(require, 'Layouts')
 if not layoutsOK then Layouts = {} end
-local API = {version = '1.1.5-test6-split'}
+local API = {version = '1.1.5-test7-sync'}
 local state = {
     started = false, core = 'not started', coreError = nil,
     tracked = {}, order = {},
@@ -172,6 +172,7 @@ API.help = call('help',function()
   'KS.shopFurnitureAudit(1) - READ-ONLY furniture ownership check for ANY shop',
   'KS.shopFurnitureRepair(1) - ONE-SHOT ownership repair for NON-BAR shop (TEST SAVE)',
   'KS.barFurnitureLive(1), KS.barSplitRepair(1) - bar-only split check/repair',
+  'KS.towerSync() - preview, KS.towerSync(true) - update loaded towers to the current mod furniture',
   'KS.ownerTest1Start() BEFORE construction; KS.ownerTest1Report() AFTER robotics and bar',
   'KS.ownerTest2Before() BEFORE saving; KS.ownerTest2After() AFTER game reload',
   'KS.recoveryCheck() - engineering split check: trader 1/1 + guard 2/2; NO teleport',
@@ -472,6 +473,11 @@ API.shopFurnitureAudit = call('shopFurnitureAudit',function(n)
  end
  local ok,report=require('Core.Ownership.Furniture').auditAllNPC(b)
  return 'SHOP_FURN_AUDIT '..(ok and 'PASS ' or 'INCOMPLETE ')..tostring(report)
+end)
+-- 1.1.5: bring already built towers to the current mod furniture. KS.towerSync() previews,
+-- KS.towerSync(true) applies (removes old mod furniture, adds missing, never touches other models).
+API.towerSync = call('towerSync',function(apply)
+ return join(require('Core.Police.Building.Sync').run(apply==true))
 end)
 API.shopFurnitureRepair = call('shopFurnitureRepair',function(n)
  local b,err=resolve(n)

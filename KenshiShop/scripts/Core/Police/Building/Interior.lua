@@ -68,12 +68,15 @@ local function safeInfo(label,callback)
     return result
 end
 
-function M.complete(parent,explicitIndices)
+-- 1.1.5: sync=true is used only by Core.Police.Building.Sync (KS.towerSync):
+-- it creates exactly the given missing indices in an already furnished tower.
+function M.complete(parent,explicitIndices,sync)
     local data=parent:getGameData()
     local shop=data and data.stringID
     local layout=shop and Layouts[shop]
     if not layout then return end
     local key=keyOf(parent)
+    if sync then attempted[key]=nil end
     if attempted[key] then
         Log.info('INTERIOR_SKIPPED_ALREADY_ATTEMPTED shop='..layout.name..' handle='..key)
         return
@@ -81,7 +84,16 @@ function M.complete(parent,explicitIndices)
     attempted[key]={status='starting',placed=0,failed=0,corrected=0,unresolved=0,
         floorRemapped=0,floorClamped=0,floorFixed=0,floorUnresolved=0,
         roofFlagged=0,roofUnresolved=0}
-    local chosen=selection(shop,#layout.objects,explicitIndices)
+    local chosen
+    if sync then
+        chosen={}
+        for _,i in ipairs(explicitIndices or {}) do
+            assert(type(i)=='number' and i==math.floor(i) and i>=1 and i<=#layout.objects,'Bad sync index')
+            chosen[#chosen+1]=i
+        end
+    else
+        chosen=selection(shop,#layout.objects,explicitIndices)
+    end
     if #chosen==0 then
         attempted[key].status='disabled'
         Log.info('INTERIOR_DISABLED shop='..layout.name)
@@ -100,7 +112,7 @@ function M.complete(parent,explicitIndices)
         end
         local existing=safeInfo('EXISTING_CHILD_COUNT',function() return parent:getNumInternalBuildings() end)
         -- Crucial: do not add a second furniture set to an already furnished shop.
-        assert(type(existing)=='number' and existing==0,
+        assert(type(existing)=='number' and (existing==0 or sync==true),
             'Existing interior furniture '..tostring(existing)..': blocked to prevent duplicates')
         local world=getGameWorld()
         assert(world and world.theFactory and world.gamedata,'World factory unavailable')

@@ -402,4 +402,36 @@ function M.auditAllNPC(parent)
   ..' candidates='..#available..' read_only=true'
  return matched==#wanted and wrong==0,report,objects,{expected=#wanted,matched=matched,wrong=wrong}
 end
+-- 1.1.5 (tower sync): read-only list of the furniture linked to one parent
+-- (native mounted children plus faction-owned items whose furniture parent is it).
+function M.linkedChildren(parent)
+ local parentKey=key(parent)
+ if not parentKey then return nil,'PARENT_HANDLE_UNAVAILABLE' end
+ local w=getGameWorld()
+ local ui=getPlayerInterface()
+ local player=ui and call(ui,'getFaction')
+ local npc=w and w.factionMgr and call(w.factionMgr,'getFactionByStringID','400-KenshiShop.mod')
+ if not player or not npc then return nil,'FACTIONS_NOT_READY' end
+ local candidates,seen={},{}
+ local ok,why=collect(player,candidates,seen)
+ if not ok then return nil,'PLAYER_'..tostring(why) end
+ if player~=npc then
+  ok,why=collect(npc,candidates,seen)
+  if not ok then return nil,'NPC_'..tostring(why) end
+ end
+ local mounted={}
+ collectMounted(parent,candidates,seen,mounted)
+ local out={}
+ for _,b in ipairs(candidates)do
+  local k=key(b)
+  if k and k~=parentKey and call(b,'isValid')==true then
+   local pb=call(b,'furnitureParentBuilding')
+   if (pb and key(pb)==parentKey) or mounted[k] then
+    out[#out+1]={b=b,key=k,model=id(b),pos=call(b,'getPosition')}
+   end
+  end
+ end
+ return out
+end
+M.geometry=geometry
 return M
