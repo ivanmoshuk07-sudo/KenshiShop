@@ -597,7 +597,7 @@ test('a damaged departure field holds paid work without discarding previously ve
  assert(Store.save(original));storage[EVACUATION_KEY]='damaged'
  local loaded,reason=Store.load(original)
  assert(not loaded and reason:find('STORE_DEPARTURE_HELD',1,true))
- assert(not Store.ready() and not Store.evacuationReady() and Store.evacuationCorrupt())
+ assert(not Store.ready() and not Store.evacuationReady() and Store.status().departureError~=nil)
  assert(Store.get().orders.paid.cost==20000 and not Store.beginEvacuation('t',evacuationPlan()))
  local again,fields=nativeData()
  assert(not Store.save(again) and fields[KEY] and fields[EVACUATION_KEY]=='damaged')

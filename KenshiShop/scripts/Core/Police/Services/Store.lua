@@ -422,7 +422,6 @@ local function departureSchema(value)
  end
 end
 function M.evacuationReady()return departureReady end
-function M.evacuationCorrupt()return diagnostic.departureError~=nil end
 function M.evacuation(town)return departure.evacuations[town]end
 function M.retiredBuilding(key)return departure.buildings[key]==true end
 function M.retiredPlatoon(pid)return departure.squads[pid]==true end

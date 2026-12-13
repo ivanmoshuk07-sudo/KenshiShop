@@ -16,6 +16,5 @@ function M.byBuilding(b)
  local d=b:getGameData()
  return d and slots[tostring(d.stringID)] or nil
 end
-function M.each()return pairs(slots) end
 function M.resetSession()for _,s in pairs(slots)do s.resetSession() end end
 return M

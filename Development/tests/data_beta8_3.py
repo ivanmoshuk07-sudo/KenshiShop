@@ -40,6 +40,7 @@ import build_1_1_4_waystation_pool as waystation_pool
 import build_1_1_5_races as races
 import build_1_1_5_gorn as gorn
 import build_1_1_5_patrol_ai as patrol_ai
+import build_1_1_5_research_text as research_text
 import copy
 
 
@@ -75,6 +76,7 @@ def main():
         assert races.apply(expected) == 5
         assert gorn.apply(expected) == 2
         assert patrol_ai.apply(expected) == 6
+        assert research_text.apply(expected) == 6
         assert km.serializar(expected) == (ROOT / path).read_bytes()
         updated = km.ler(source.name)
 
