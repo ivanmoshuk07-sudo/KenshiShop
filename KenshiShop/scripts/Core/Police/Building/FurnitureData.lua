@@ -1,11 +1,12 @@
 -- KenshiShop alpha.41: one original Watchtower Police interior (Kenshi 1.0.65).
 -- Original 83 internal objects: 54 kept as physical furniture; 16 inventory objects, 4 loot nodes and 9 AI helper nodes excluded.
+-- 1.1.5: interior updated from the author's save: -5 (top-floor stool and table, 2 carpets, 1 torch post), +9
+-- (5 beds as vanilla Кровать II instead of GenMod, 2 camp beds, moved carpet and torch post) = 58 interior.
 -- Core.NPC.PostData retains all nine AI positions for native navigation nodes.
 -- Original 7 exterior Police objects: all retained. Original position/quaternion unchanged.
 -- No objects from other shops are altered.
 return {name='police',objects={
   -- interior
-  {id="3468-otto.mod",p={44.8365707,289.100769,4.05485535},q={0.241386339,0.0104101831,-0.970258892,0.0149109019},outside=false}, -- 67314-rebirth-INGAME / Stool
   {id="3461-otto.mod",p={52.3575516,4.25274611,36.5572433},q={-0.336540073,-1.07279448e-08,0.941669285,6.14090823e-08},outside=false}, -- 67316-rebirth-INGAME / Bench
   {id="3460-otto.mod",p={-26.3507614,4.25266457,-94.9703522},q={0.978546441,1.81462383e-08,0.20602645,2.53203325e-09},outside=false}, -- 67318-rebirth-INGAME / Bed
   {id="3460-otto.mod",p={6.92224884,4.25294542,-99.3158875},q={-0.0377956405,3.63797881e-11,-0.999285936,-1.67783583e-08},outside=false}, -- 67320-rebirth-INGAME / Bed
@@ -20,8 +21,6 @@ return {name='police',objects={
   {id="1896-gamedata.base",p={2.31316519,131.87088,2.39935303},q={-0.0833441392,-3.75439413e-09,-0.996521235,-2.42289389e-08},outside=false}, -- 67354-rebirth-INGAME / Training Dummy MkIII
   {id="1896-gamedata.base",p={-1.00178432,131.872421,-17.0319538},q={-0.994968951,-1.81462383e-08,-0.100189909,-1.45519152e-10},outside=false}, -- 67356-rebirth-INGAME / Training Dummy MkIII
   {id="1896-gamedata.base",p={29.2121277,132.480026,-16.6213894},q={-0.747704327,-2.6084308e-08,0.664032578,-3.90864443e-08},outside=false}, -- 67358-rebirth-INGAME / Training Dummy MkIII
-  {id="5357-furniture_otto.mod",p={-45.8093872,131.92067,-8.88402176},q={-0.821893513,-4.47325874e-08,-0.569642186,7.2614057e-08},outside=false}, -- 67368-rebirth-INGAME / Carpet
-  {id="5357-furniture_otto.mod",p={-12.0474854,131.906158,-58.4241791},q={-0.966505706,-1.91066647e-08,-0.256646395,-6.28642738e-09},outside=false}, -- 67370-rebirth-INGAME / Carpet
   {id="1783-gamedata.base",p={25.0552979,189.790497,-84.5385895},q={-0.981073081,0.00190818461,0.193609297,0.00284629827},outside=false}, -- 67378-rebirth-INGAME / Prisoner Cage
   {id="1783-gamedata.base",p={42.3671875,190.529358,-75.6652985},q={-0.95145309,0.00588002848,0.307524592,0.0114943702},outside=false}, -- 67380-rebirth-INGAME / Prisoner Cage
   {id="1783-gamedata.base",p={55.6688614,190.354111,-62.3379478},q={0.902988255,-0.00938783493,-0.428755581,-0.0263311192},outside=false}, -- 67382-rebirth-INGAME / Prisoner Cage
@@ -36,7 +35,6 @@ return {name='police',objects={
   {id="18913-small_changes_otto.mod",p={24.8227921,188.081528,-3.93417549},q={-0.525371969,4.29063221e-08,-0.850872993,-1.85827957e-08},outside=false}, -- 67400-rebirth-INGAME / Prisoner Pole
   {id="3470-otto.mod",p={-24.1241875,187.938156,-0.258972168},q={-0.918115258,-1.77387847e-08,-0.396313995,-8.38190317e-09},outside=false}, -- 67402-rebirth-INGAME / Shelf
   {id="12855-nodes_otto.mod",p={24.5869064,288.908478,11.8633652},q={-0.825961232,-2.04890966e-08,0.563726902,-4.28408384e-08},outside=false}, -- 67404-rebirth-INGAME / Market Tent Long
-  {id="3472-otto.mod",p={44.4815369,289,15.0786972},q={-0.236600444,-4.6567493e-08,0.971607208,-1.7680577e-08},outside=false}, -- 67412-rebirth-INGAME / Table
   {id="50606-Newwworld.mod",p={-1.69953251,4.25302696,12.0007076},q={0.710345268,1.05254003e-07,0.703853488,2.06200639e-08},outside=false}, -- 67414-rebirth-INGAME / Carpet: Rusty Rug
   {id="3461-otto.mod",p={-51.2205849,4.25276423,35.1441612},q={0.286150575,1.59619958e-07,0.958184779,2.18976197e-08},outside=false}, -- 67416-rebirth-INGAME / Bench
   {id="50645-Newwworld.mod",p={-7.11896706,188.075897,11.8182774},q={0.380113304,-0.000167305087,0.924940228,-7.40733958e-06},outside=false}, -- 67418-rebirth-INGAME / Rusty Sink
@@ -57,8 +55,18 @@ return {name='police',objects={
   {id="45551-changes_otto.mod",p={-21.3964119,69.1605835,-39.8612366},q={0.742807746,-0.000326903973,0.669504881,0.000362682535},outside=false}, -- 67523-rebirth-INGAME / Ceiling Fan Lamp
   {id="5438-new_furniture_otto.mod",p={1.38892937,188.134521,18.6836281},q={0.822546542,-0.0244189426,-0.567808926,0.0203525685},outside=false}, -- 67604-rebirth-INGAME / Electrical Torch Post
   {id="5438-new_furniture_otto.mod",p={40.3401375,131.980881,-17.9662495},q={0.742604256,0.0185678359,0.669324398,-0.0141313504},outside=false}, -- 67606-rebirth-INGAME / Electrical Torch Post
-  {id="5438-new_furniture_otto.mod",p={-43.6935234,131.910934,-61.6226959},q={0.331931472,-0.000880311418,0.943303108,-6.45684777e-05},outside=false}, -- 67608-rebirth-INGAME / Electrical Torch Post
   {id="5438-new_furniture_otto.mod",p={-5.63201523,188.045212,-55.4904785},q={0.331910014,-0.0102208257,0.943227589,-0.00729259243},outside=false}, -- 67610-rebirth-INGAME / Electrical Torch Post
+  -- 1.1.5: furniture changed by the author in game (save quicksave 2026-12-13 01:57);
+  -- GenMod "Кровать" (1542350-GenMod.mod) replaced by vanilla Кровать II 3460-otto.mod, same transform.
+  {id="5357-furniture_otto.mod",p={-22.9921875,131.906128,-46.4472656},q={-0.966505706,2.39365043e-08,-0.256646425,7.8376722e-08},outside=false}, -- 1966-zone24.35-INGAME / Ковёр
+  {id="5438-new_furniture_otto.mod",p={-22.6484375,131.957031,-44.7285156},q={0.331931442,-0.000880265667,0.943303108,-6.46516783e-05},outside=false}, -- 2038-zone24.35-INGAME / Electrical Torch Post (Cold)
+  {id="3460-otto.mod",p={-56.2890625,131.882019,4.8984375},q={-0.856827497,-0.000540182926,0.515602708,0.000321439176},outside=false}, -- 34772-zone24.35-INGAME / Кровать (was GenMod Кровать)
+  {id="3460-otto.mod",p={-65.0273438,131.887756,-34.6933594},q={-0.664703429,-0.000582181616,0.747106612,-0.000959271099},outside=false}, -- 34774-zone24.35-INGAME / Кровать (was GenMod Кровать)
+  {id="16845-nodes_otto1.mod",p={10.8710938,288.888123,13.3886719},q={-0.565641701,0.000107859843,-0.824650764,-0.000813030754},outside=false}, -- 35392-zone24.35-INGAME / Спальник
+  {id="3460-otto.mod",p={-35.6015625,4.25274658,-27.1347656},q={-0.999931574,-0,0.0117001897,-0},outside=false}, -- 35423-zone24.35-INGAME / Кровать (was GenMod Кровать)
+  {id="3460-otto.mod",p={-50.4921875,131.895691,-67.4882812},q={-0.416803628,-0.000588099356,0.908996224,-0.000658288365},outside=false}, -- 36222-zone24.35-INGAME / Кровать (was GenMod Кровать)
+  {id="16845-nodes_otto1.mod",p={50.2734375,289.101624,-0.3984375},q={-0.565635026,0.00402590772,-0.824640989,-0.00285419216},outside=false}, -- 36224-zone24.35-INGAME / Спальник
+  {id="3460-otto.mod",p={-15.2929688,131.934998,-85.5507812},q={0.992539406,-0.000653192401,0.121921264,-0.000706464052},outside=false}, -- 37672-zone24.35-INGAME / Кровать (was GenMod Кровать)
   -- exterior
   {id="43323-changes_otto.mod",p={-24.0569649,33.962616,71.9225464},q={0.703215182,-0.0103979008,-0.710882843,-0.00508018769},outside=true}, -- 67281-rebirth-INGAME / banner_bone
   {id="43323-changes_otto.mod",p={22.2592964,34.4190521,71.008049},q={0.704850912,-0.0110611189,-0.70919013,0.0105973957},outside=true}, -- 67283-rebirth-INGAME / banner_bone

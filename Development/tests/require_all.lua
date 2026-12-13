@@ -19,5 +19,5 @@ for _,m in ipairs(modules)do
  if not ok then failed[#failed+1]=m..': '..tostring(err)end
 end
 assert(#failed==0,table.concat(failed,'\n'))
-assert(require('FloorAssignment').validate()==456)
+assert(require('FloorAssignment').validate()==460)
 print('PASS all '..#modules..' modules load; furniture totals consistent')

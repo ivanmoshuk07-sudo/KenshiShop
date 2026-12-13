@@ -4,7 +4,7 @@
 local Log = require('Diagnostics')
 local layoutsOK, Layouts = pcall(require, 'Layouts')
 if not layoutsOK then Layouts = {} end
-local API = {version = '1.1.5-test4-evac'}
+local API = {version = '1.1.5-test5-tower'}
 local state = {
     started = false, core = 'not started', coreError = nil,
     tracked = {}, order = {},
@@ -18,7 +18,7 @@ local EXPECTED = {
     ['102-KenshiShop.mod']=61,
     ['103-KenshiShop.mod']=68,
     ['104-KenshiShop.mod']=17,
-    ['105-KenshiShop.mod']=61,
+    ['105-KenshiShop.mod']=65,
     ['106-KenshiShop.mod']=0,
     ['107-KenshiShop.mod']=107,
 }

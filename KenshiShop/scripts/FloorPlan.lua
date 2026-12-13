@@ -20,7 +20,7 @@ local EXPECTED = {
     ['102-KenshiShop.mod'] = 61,
     ['103-KenshiShop.mod'] = 68,
     ['104-KenshiShop.mod'] = 17,
-    ['105-KenshiShop.mod'] = 61,
+    ['105-KenshiShop.mod'] = 65, -- 1.1.5: author's tower furniture (58 interior + 7 exterior)
     ['107-KenshiShop.mod'] = 107, -- 1.1.4 vanilla Waystation bar: 105 interior + 2 signs
 }
 local cached = {}
