@@ -19,6 +19,8 @@ end
 children[#children+1]=item('old1','3472-otto.mod',{44.5,289.0,15.1})  -- old table on the roof
 children[#children+1]=item('old2','3468-otto.mod',{44.8,289.1,4.1})   -- old stool on the roof
 children[#children+1]=item('genmod','1542350-GenMod.mod',{-35.6,4.3,-27.1}) -- player's own bed
+children[#children+1]=item('campbed','16845-nodes_otto1.mod',{10.8710938,288.888123,13.3886719}) -- retired mod camp bed
+children[#children+1]=item('owncamp','16845-nodes_otto1.mod',{-40,4.3,-40}) -- player's own camp bed elsewhere
 package.loaded['Core.Ownership.Furniture']={
  geometry=function(_,l)
   local out={}
@@ -40,11 +42,11 @@ function getPlayerInterface()return nil end
 local Sync=require('Core.Police.Building.Sync')
 Sync.towers=function()return {tower}end
 local plan=assert(Sync.plan(tower))
-assert(plan.kept==#inside-3 and #plan.missing==3 and #plan.remove==2 and #plan.foreign==1,
+assert(plan.kept==#inside-3 and #plan.missing==3 and #plan.remove==3 and #plan.foreign==2,
  'kept='..plan.kept..' missing='..#plan.missing..' remove='..#plan.remove..' foreign='..#plan.foreign)
 local preview=table.concat(Sync.run(false),'\n')
-assert(preview:find('missing=3',1,true) and preview:find('remove=2',1,true) and not destroyed and not created,preview)
+assert(preview:find('missing=3',1,true) and preview:find('remove=3',1,true) and not destroyed and not created,preview)
 local out=table.concat(Sync.run(true),'\n')
-assert(destroyed==2 and #created==3,out)
-assert(out:find('after: building=tower layout_inside='..#inside..' kept='..#inside..' missing=0 remove=0 foreign_kept=1',1,true),out)
+assert(destroyed==3 and #created==3,out)
+assert(out:find('after: building=tower layout_inside='..#inside..' kept='..#inside..' missing=0 remove=0 foreign_kept=2',1,true),out)
 print('Tower sync tests passed')

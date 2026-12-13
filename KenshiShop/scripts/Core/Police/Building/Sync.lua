@@ -11,6 +11,12 @@ local Furniture=require('Core.Ownership.Furniture')
 local M={}
 local SID='105-KenshiShop.mod'
 local MATCH=0.5
+-- Mod furniture that a later layout replaced at the same place: removed only at
+-- these exact places (test10: the 2 roof camp beds became skeleton repair beds).
+local RETIRED={objects={
+ {id="16845-nodes_otto1.mod",p={10.8710938,288.888123,13.3886719},q={-0.565641701,0.000107859843,-0.824650764,-0.000813030754},outside=false},
+ {id="16845-nodes_otto1.mod",p={50.2734375,289.101624,-0.3984375},q={-0.565635026,0.00402590772,-0.824640989,-0.00285419216},outside=false},
+}}
 local function call(o,m,...)
  if not o then return nil end
  local ok,f=pcall(function()return o[m]end)
@@ -79,9 +85,16 @@ function M.plan(parent)
    if wUsed[wi] then plan.kept=plan.kept+1 else plan.missing[#plan.missing+1]=want.index end
   end
  end
+ local retired=Furniture.geometry(parent,RETIRED) or {}
+ local function isRetired(c)
+  for _,r in ipairs(retired)do
+   if c.model==r.id and c.pos and dist(r.pos,c.pos)<=MATCH then return true end
+  end
+  return false
+ end
  for ci,c in ipairs(items)do
   if not cUsed[ci] then
-   if c.model and modModels[c.model] then plan.remove[#plan.remove+1]=c
+   if c.model and (modModels[c.model] or isRetired(c)) then plan.remove[#plan.remove+1]=c
    else plan.foreign[#plan.foreign+1]=c end
   end
  end

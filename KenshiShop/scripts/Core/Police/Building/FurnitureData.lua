@@ -2,6 +2,7 @@
 -- Original 83 internal objects: 54 kept as physical furniture; 16 inventory objects, 4 loot nodes and 9 AI helper nodes excluded.
 -- 1.1.5: interior updated from the author's save: -5 (top-floor stool and table, 2 carpets, 1 torch post), +9
 -- (5 beds as vanilla Кровать II instead of GenMod, 2 camp beds, moved carpet and torch post) = 58 interior.
+-- 1.1.5-test10: the 2 camp beds are skeleton repair beds (64614-rebirth.mod, as in the robotics shop), same place.
 -- Core.NPC.PostData retains all nine AI positions for native navigation nodes.
 -- Original 7 exterior Police objects: all retained. Original position/quaternion unchanged.
 -- No objects from other shops are altered.
@@ -62,10 +63,10 @@ return {name='police',objects={
   {id="5438-new_furniture_otto.mod",p={-22.6484375,131.957031,-44.7285156},q={0.331931442,-0.000880265667,0.943303108,-6.46516783e-05},outside=false}, -- 2038-zone24.35-INGAME / Electrical Torch Post (Cold)
   {id="3460-otto.mod",p={-56.2890625,131.882019,4.8984375},q={-0.856827497,-0.000540182926,0.515602708,0.000321439176},outside=false}, -- 34772-zone24.35-INGAME / Кровать (was GenMod Кровать)
   {id="3460-otto.mod",p={-65.0273438,131.887756,-34.6933594},q={-0.664703429,-0.000582181616,0.747106612,-0.000959271099},outside=false}, -- 34774-zone24.35-INGAME / Кровать (was GenMod Кровать)
-  {id="16845-nodes_otto1.mod",p={10.8710938,288.888123,13.3886719},q={-0.565641701,0.000107859843,-0.824650764,-0.000813030754},outside=false}, -- 35392-zone24.35-INGAME / Спальник
+  {id="64614-rebirth.mod",p={10.8710938,288.888123,13.3886719},q={-0.565641701,0.000107859843,-0.824650764,-0.000813030754},outside=false}, -- 35392-zone24.35-INGAME / Skeleton Repair Bed (test10: was camp bed 16845)
   {id="3460-otto.mod",p={-35.6015625,4.25274658,-27.1347656},q={-0.999931574,-0,0.0117001897,-0},outside=false}, -- 35423-zone24.35-INGAME / Кровать (was GenMod Кровать)
   {id="3460-otto.mod",p={-50.4921875,131.895691,-67.4882812},q={-0.416803628,-0.000588099356,0.908996224,-0.000658288365},outside=false}, -- 36222-zone24.35-INGAME / Кровать (was GenMod Кровать)
-  {id="16845-nodes_otto1.mod",p={50.2734375,289.101624,-0.3984375},q={-0.565635026,0.00402590772,-0.824640989,-0.00285419216},outside=false}, -- 36224-zone24.35-INGAME / Спальник
+  {id="64614-rebirth.mod",p={50.2734375,289.101624,-0.3984375},q={-0.565635026,0.00402590772,-0.824640989,-0.00285419216},outside=false}, -- 36224-zone24.35-INGAME / Skeleton Repair Bed (test10: was camp bed 16845)
   {id="3460-otto.mod",p={-15.2929688,131.934998,-85.5507812},q={0.992539406,-0.000653192401,0.121921264,-0.000706464052},outside=false}, -- 37672-zone24.35-INGAME / Кровать (was GenMod Кровать)
   -- exterior
   {id="43323-changes_otto.mod",p={-24.0569649,33.962616,71.9225464},q={0.703215182,-0.0103979008,-0.710882843,-0.00508018769},outside=true}, -- 67281-rebirth-INGAME / banner_bone
