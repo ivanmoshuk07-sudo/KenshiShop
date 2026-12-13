@@ -1105,6 +1105,8 @@ end
 function M.tick()
  -- Removes departed NPC outside player towns; cheap unless squads departed.
  Despawn.tick()
+ -- 1.1.5-test9: replace the old bar rest package on any KenshiShop squad (bounded, logged).
+ pcall(require('Core.NPC.PatrolPackageFix').tick)
  local restoring=Store.ready() and (not indexed or next(recoverOrders) or next(recoverPatrols) or next(pendingTowers))
  local leaving=hooksInstalled and next(Store.get().evacuations)
  if #queue==0 and not restoring and not leaving then return end
@@ -1142,6 +1144,7 @@ function M.resetSession()
  indexed=false;recoverOrders={};recoverPatrols={};recoveryQueue={};pausedRecovery={}
  chiefs={};nextPatrolCensus={};pendingTowers={}
  Evacuation.reset();Roster.reset();Dialogue.resetSession();Store.reset();Despawn.reset()
+ pcall(require('Core.NPC.PatrolPackageFix').resetSession)
 end
 function M.buildingLoaded(key,shop)
  if key and shop=='police' then pendingTowers[key]=true;nextPatrolCensus[key]=nil end
