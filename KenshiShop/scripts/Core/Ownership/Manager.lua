@@ -209,8 +209,8 @@ function M.new(cfg,report)
   s.ownerOK=true
   s.stage='OWNER_OK';s.nextRole=s.frames+ROLE_STEP_FRAMES
   if cfg.hasInterior==false then return end
-  if cfg.shop=='bar' then
-   -- AFTER parent ownership was restored: bar-only, bounded 50/50 furniture repair.
+  if cfg.shop=='bar' or cfg.shop=='waystation' then
+   -- AFTER parent ownership was restored: bounded 50/50 furniture repair (bar; 1.1.5: also the waystation bar).
    local ok,restorer=pcall(require,'Core.Bar.Building.FurnitureRestore')
    if ok then
     local accepted,queued,detail=pcall(restorer.request,b,'OWNER_READY_'..s.origin)

@@ -4,7 +4,11 @@ local Log=require('Diagnostics')
 local Retirement=require('Core.Ownership.Retirement')
 local Interior=require('Core.Waystation.Building.Interior')
 local NPC=require('Core.Waystation.NPC.init')
-local M={sid=SID,npcStart=NPC.start,npcResume=NPC.resume,npcStatus=NPC.status,npcCheck=NPC.check,name='waystation',manifest=require('Core.Waystation.Manifest'),interior=Interior}
+-- 1.1.5: second bar: same 50/50 seating split modules as the bar.
+local LoadAudit=require('Core.Bar.Building.LoadAudit')
+local LiveFurniture=require('Core.Bar.Building.LiveFurniture')
+local Restore=require('Core.Bar.Building.FurnitureRestore')
+local M={sid=SID,npcStart=NPC.start,npcResume=NPC.resume,npcStatus=NPC.status,npcCheck=NPC.check,name='waystation',manifest=require('Core.Waystation.Manifest'),interior=Interior,furnitureLoad=LoadAudit.loaded}
 local pending={}
 local frameHook=nil
 function M.enqueue(building)
@@ -42,9 +46,8 @@ function M.enqueue(building)
       Log.console('NPC_SPAWN_SKIP shop=waystation building='..key..' reason=EXISTING_INTERIOR_ALREADY_FURNISHED; spawn_suppressed_on_load')
     elseif result and result.status=='INTERIOR_DONE' then
       Log.info('INTERIOR_WAYSTATION_RESULT '..tostring(result.status)..'; scheduling skeleton squads in game clock')
-      local okRestore,whyRestore=require('Core.Ownership.NPCFurnitureRestore').request(b,'POST_CREATE')
-      Log.console('NPC_FURN_POST_CREATE shop=waystation building='..key
-       ..' status='..tostring(okRestore)..' reason='..tostring(whyRestore))
+      local queued,detail=Restore.request(b,'POST_CREATE')
+      Log.console('BAR_SPLIT_POST_CREATE shop=waystation status='..(queued and 'QUEUED' or 'ERROR')..' '..tostring(detail))
       Log.console('NPC_AUTO_START shop=waystation building='..key..' after_interior_ready; first_after_1_game_minute; next_after_5_more_minutes')
       NPC.start(b)
     else
@@ -61,5 +64,8 @@ function M.resetSession()
  pending={}
  NPC.resetSession()
  Interior.resetSession()
+ LoadAudit.resetSession()
+ LiveFurniture.resetSession()
+ Restore.resetSession()
 end
 return M

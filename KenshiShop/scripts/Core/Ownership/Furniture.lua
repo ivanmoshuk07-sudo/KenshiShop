@@ -6,6 +6,8 @@ local M={}
 local MAX_FACTION_BUILDINGS=2500
 local MAX_CANDIDATES=4000
 local MATCH_RADIUS=4.0 -- position + exact template, plus parent link for inside furniture
+-- 1.1.5: the bar 50/50 seating split also applies to the second bar (KS: Путевая станция, 107).
+local SPLIT={['100-KenshiShop.mod']=true,['107-KenshiShop.mod']=true}
 local function call(obj,method,...)
  if not obj then return nil end
  local ok,fn=pcall(function() return obj[method] end)
@@ -193,7 +195,7 @@ end
 -- Read-only bar-only load inspection. All data from native game owner lists;
 -- never reassigns or creates furniture and cannot affect other shop interiors.
 function M.auditBar(parent)
- if id(parent)~='100-KenshiShop.mod' then return false,'NOT_BAR' end
+ if not SPLIT[id(parent)] then return false,'NOT_BAR' end
  local layout=Layouts[id(parent)]
  local w=getGameWorld()
  local ui=getPlayerInterface()
@@ -317,7 +319,7 @@ end
 -- No changes are permitted unless the ENTIRE layout is uniquely matched.
 function M.auditAllNPC(parent)
  local buildingID=id(parent)
- if buildingID=='100-KenshiShop.mod' then return false,'BAR_HAS_SPECIAL_POLICY' end
+ if SPLIT[buildingID] then return false,'BAR_HAS_SPECIAL_POLICY' end
  local layout=Layouts[buildingID]
  local parentKey=key(parent)
  if not layout or not parentKey then return false,'UNKNOWN_NON_BAR_SHOP' end

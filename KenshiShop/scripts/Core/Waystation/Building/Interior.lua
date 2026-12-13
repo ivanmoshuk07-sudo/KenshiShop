@@ -5,6 +5,9 @@ local Settings = require('Settings')
 local Transform = require('Transform')
 local Correction = require('Core.Waystation.Building.Calibration')
 local Log = require('Diagnostics')
+-- 1.1.5: the waystation is the second bar: same 50/50 seating split as the bar.
+local OwnerPolicy = require('Core.Bar.Building.OwnerPolicy')
+local LiveFurniture = require('Core.Bar.Building.LiveFurniture')
 local M = {}
 -- Rooftop furniture remains interior-linked but is flagged as outside furniture.
 
@@ -90,6 +93,7 @@ function M.complete(parent,explicitIndices)
     local placed,failed,corrected,unresolved,currentIndex,calls=0,0,0,0,0,0
     local floorRemapped,floorClamped,floorFixed,floorUnresolved=0,0,0,0
     local roofFlagged,roofUnresolved=0,0
+    local ownerPlayer,ownerNPC,ownerPending=0,0,0 -- 1.1.5 split counters
     local floorGroupsLogged={}
     attempted[key].status='running'
     local ok,err=pcall(function()
@@ -105,7 +109,22 @@ function M.complete(parent,explicitIndices)
         local world=getGameWorld()
         assert(world and world.theFactory and world.gamedata,'World factory unavailable')
         local town=safeInfo('TOWN_QUERY',function() return parent:getTown() end)
+        local ui=getPlayerInterface()
+        local playerFaction=ui and safeInfo('PLAYER_FACTION_QUERY',function() return ui:getFaction() end)
         local faction=assert(safeInfo('NPC_FACTION_QUERY',function() return world.factionMgr:getFactionByStringID('400-KenshiShop.mod') end),'NPC_FACTION_UNAVAILABLE')
+        assert(playerFaction,'WAYSTATION_PLAYER_FACTION_UNAVAILABLE; furniture creation not started')
+        local function factionID(f)
+            local d=f and f:getData()
+            return d and tostring(d.stringID) or 'UNKNOWN'
+        end
+        local playerID,npcID=factionID(playerFaction),factionID(faction)
+        assert(npcID=='400-KenshiShop.mod' and playerID~=npcID,'WAYSTATION_OWNER_FACTION_MISMATCH')
+        local ownerPlan,planError=OwnerPolicy.plan(layout,world.gamedata)
+        assert(ownerPlan,'WAYSTATION_FURN_OWNER_PLAN_FAIL '..tostring(planError))
+        Log.console('BAR_FURN_PLAN shop=waystation building='..key..' shared='..ownerPlan.sharedTotal
+          ..' shared_player='..ownerPlan.sharedPlayer..' shared_npc='..ownerPlan.sharedNPC
+          ..' other_npc='..(ownerPlan.npc-ownerPlan.sharedNPC)
+          ..' player_total='..ownerPlan.player..' npc_total='..ownerPlan.npc)
         local floors=safeInfo('FLOORS_QUERY',function() return parent:getNumFloors() end)
         -- Abort before any creation on incompatible building geometry.
         assert(type(floors)=='number' and floors>=2,
@@ -146,6 +165,9 @@ function M.complete(parent,explicitIndices)
                 assert(item and classification,'Missing item or floor plan')
                 local record=world.gamedata:getData(item.id,0)
                 assert(record,'Missing BUILDING record '..item.id)
+                local owner=assert(ownerPlan.owners[i],'WAYSTATION_OWNER_PLAN_MISSING_INDEX '..i)
+                local desiredFaction=owner=='PLAYER' and playerFaction or faction
+                local desiredID=owner=='PLAYER' and playerID or npcID
                 local target,q=Transform.world(origin,rotation,scale,item)
                 local assignment=FloorAssignment.resolve(shop,classification,floors)
                 local floor=assignment.native
@@ -167,7 +189,7 @@ function M.complete(parent,explicitIndices)
                 local inside=parent
                 if classification.outside then inside=nil end
                 local child,report=Correction.create({world=world,record=record,target=target,
-                    town=town,faction=faction,rotation=q,inside=inside,floor=floor,
+                    town=town,faction=desiredFaction,rotation=q,inside=inside,floor=floor,
                     outside=classification.outside,cache=insideCache,shop=layout.name,index=i})
                 calls=calls+(report and report.calls or 0)
                 if not child then error('Factory did not leave a live item '..i) end
@@ -175,28 +197,18 @@ function M.complete(parent,explicitIndices)
                 attempted[key].placed=placed
                 local zone=assignment.outside and 'exterior' or (assignment.roof and 'roof' or 'ground')
                 placedZones[zone]=placedZones[zone]+1
-                -- One direct owner attempt per exact new child, with bounded failure guard.
-                -- If the parent/anchor is not ready, the existing post-create recovery handles it.
-                local directOK,directWhy=require('Core.Ownership.NPCFurnitureCreate').apply(parent,child,layout.name,i)
-                if not directOK and directWhy~='DIRECT_TRANSFER_BLOCKED' then
-                  Log.info('NPC_FURN_CREATE_DEFER shop='..layout.name..' index='..i..' reason='..tostring(directWhy))
+                -- 1.1.5: as in the bar, the exact handle goes to the split pass
+                -- (BAR_SPLIT_POST_CREATE), which moves each item to its planned owner.
+                if owner=='PLAYER' then ownerPlayer=ownerPlayer+1 else ownerNPC=ownerNPC+1 end
+                local added,addWhy=LiveFurniture.register(parent,child,i,owner,item.id,classification.outside)
+                if not added then Log.error('WAYSTATION_FURN_HANDLE_REGISTER_FAILED index='..i..' '..tostring(addWhy)) end
+                local actualID=safeInfo('WAYSTATION_FURN_GET_FACTION',function() return factionID(child:getFaction()) end) or 'UNAVAILABLE'
+                local actualPlayer=safeInfo('WAYSTATION_FURN_IS_PLAYER',function() return child:isThePlayer() end)
+                if actualID~=desiredID or actualPlayer~=(owner=='PLAYER') then
+                    ownerPending=ownerPending+1
+                    Log.info('BAR_FURN_OWNER_MISMATCH shop=waystation index='..i..' id='..item.id
+                        ..' expected='..desiredID..' actual='..actualID..' pending_safe_transfer')
                 end
-                -- Alpha.39: verify native owner immediately; scheduled exact repair handles ignored faction arguments.
-                local actual=safeInfo('NPC_FURN_CREATED_OWNER',function()
-                  local fc=child:getFaction();local d=fc and fc:getData();return d and tostring(d.stringID)
-                end)
-                if actual~='400-KenshiShop.mod' then
-                  Log.console('NPC_FURN_CREATE_PENDING shop='..layout.name..' index='..i..' actual='..tostring(actual)..' expected=400-KenshiShop.mod; bounded_post_create_repair')
-                end
-                -- Alpha.38: record the FINAL factory object for isolated ownership audit.
-                -- No setter or placement changes. Failure never affects interior creation.
-                local handlesOK,handlesWhy=pcall(function()
-                    local yes,why=require('Core.Ownership.NPCFurnitureHandles').register(
-                        parent,child,i,item.id,classification.outside)
-                    if not yes then error(tostring(why)) end
-                end)
-                if not handlesOK then Log.error('NPC_FURN_HANDLE_WARN shop='..layout.name
-                    ..' index='..i..' reason='..tostring(handlesWhy)) end
                 if report and report.corrected then
                     corrected=corrected+1;attempted[key].corrected=corrected
                 end
@@ -283,6 +295,7 @@ function M.complete(parent,explicitIndices)
         return {status='stopped',placed=placed,failed=failed,corrected=corrected,unresolved=unresolved}
     end
     local status=(failed==0 and unresolved==0 and floorUnresolved==0 and roofUnresolved==0 and placed==#chosen) and 'INTERIOR_DONE' or 'INTERIOR_PARTIAL'
+    Log.console('BAR_FURN_OWNER_SUMMARY shop=waystation building='..key..' PLAYER='..ownerPlayer..' NPC='..ownerNPC..' pending='..ownerPending..' split_pass_follows')
     attempted[key].status=status
     Log.info(string.format('%s shop=%s handle=%s expected=%d placed=%d failed=%d corrected=%d unresolved=%d nativeCalls=%d floorRemapped=%d floorClamped=%d floorFixed=%d floorUnresolved=%d roofFlagged=%d roofUnresolved=%d',
         status,layout.name,key,#chosen,placed,failed,corrected,unresolved,calls,

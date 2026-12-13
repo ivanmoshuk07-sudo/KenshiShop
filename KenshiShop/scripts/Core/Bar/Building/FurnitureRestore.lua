@@ -1,6 +1,8 @@
 -- KenshiShop alpha.37: bar-only, bounded two-way furniture ownership repair.
 -- Exact layout/model/parent/position native match; NO creation, movement or bulk setters.
 local Log=require('Diagnostics')
+-- 1.1.5: the bar 50/50 seating split also applies to the second bar (KS: Путевая станция, 107).
+local SPLIT={['100-KenshiShop.mod']=true,['107-KenshiShop.mod']=true}
 local Audit=require('Core.Ownership.Furniture')
 local Retirement=require('Core.Ownership.Retirement')
 local M={}
@@ -76,7 +78,7 @@ local function inspect(items,plan,playerID)
  return pending,missing
 end
 function M.apply(parent,source)
- if id(parent)~='100-KenshiShop.mod' then return false,'NOT_BAR' end
+ if not SPLIT[id(parent)] then return false,'NOT_BAR' end
  local k=key(parent)
  if Retirement.retired(k) then return false,'BUILDING_RETIRED' end
  if not k then return false,'PARENT_HANDLE_UNAVAILABLE' end
@@ -142,7 +144,7 @@ function M.apply(parent,source)
  return status=='PASS',detail,status
 end
 function M.request(parent,source)
- if id(parent)~='100-KenshiShop.mod' then return false,'NOT_BAR' end
+ if not SPLIT[id(parent)] then return false,'NOT_BAR' end
  local k=key(parent)
  if Retirement.retired(k) then return false,'BUILDING_RETIRED' end
  local h=safe(parent,'getHandle')

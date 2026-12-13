@@ -1,5 +1,7 @@
 -- KenshiShop alpha.36: current-session exact handles of NEW bar furniture.
 -- Never searches/rewrites neighboring buildings. No pointers survive resetGame.
+-- 1.1.5: the bar 50/50 seating split also applies to the second bar (KS: Путевая станция, 107).
+local SPLIT={['100-KenshiShop.mod']=true,['107-KenshiShop.mod']=true}
 local M={}
 local states={}
 local MAX_ITEMS=110
@@ -33,7 +35,7 @@ local function valid(parent,item)
  return b
 end
 function M.register(parent,child,index,owner,id,outside)
- if sid(parent)~='100-KenshiShop.mod' then return false,'NOT_BAR' end
+ if not SPLIT[sid(parent)] then return false,'NOT_BAR' end
  local k=key(parent)
  local h=safe(child,'getHandle')
  if not k or not h then return false,'HANDLE_UNAVAILABLE' end
@@ -46,7 +48,7 @@ function M.register(parent,child,index,owner,id,outside)
  return true
 end
 function M.candidates(parent)
- if sid(parent)~='100-KenshiShop.mod' then return {},0 end
+ if not SPLIT[sid(parent)] then return {},0 end
  local s=states[key(parent)]
  local result={}
  if not s then return result,0 end
